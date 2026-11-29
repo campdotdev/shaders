@@ -300,14 +300,13 @@ const DEGREES_PER_UNIT: Record<string, number> = {
 const HUE_TOKEN = /^(.*?)(deg|grad|rad|turn)?$/;
 
 /**
- * Read an `oklch()` hue in any CSS angle unit, in degrees, or NaN. Every unit
- * lands in the same [0, 360) range, so `1turn` and `0deg` read the same.
+ * Read an `oklch()` hue in any CSS angle unit, in degrees, or NaN. The hue is
+ * scaled but not wrapped, so `1.5turn` reads 540 and `-30deg` reads -30.
  */
 function parseHue(token: string): number {
   const [, numberToken = '', unit = 'deg'] = HUE_TOKEN.exec(token) ?? [];
-  const degrees = parseNumber(numberToken) * (DEGREES_PER_UNIT[unit] ?? NaN);
 
-  return ((degrees % 360) + 360) % 360;
+  return parseNumber(numberToken) * (DEGREES_PER_UNIT[unit] ?? NaN);
 }
 
 /**
