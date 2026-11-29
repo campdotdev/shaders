@@ -8,6 +8,10 @@ describe('remap', () => {
     expect(remap(15, 0, 10, 0, 100)).toBe(150);
   });
 
+  it('maps across a reversed input range', () => {
+    expect(remap(5, 10, 0, 0, 100)).toBe(50);
+  });
+
   it('returns outMin when the input range is empty', () => {
     expect(remap(3, 2, 2, 7, 9)).toBe(7);
   });
