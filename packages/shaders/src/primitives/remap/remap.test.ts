@@ -1,0 +1,14 @@
+import { describe, expect, it } from 'vitest';
+
+import { remap } from './remap.js';
+
+describe('remap', () => {
+  it('maps a value across ranges without clamping', () => {
+    expect(remap(5, 0, 10, 0, 100)).toBe(50);
+    expect(remap(15, 0, 10, 0, 100)).toBe(150);
+  });
+
+  it('returns outMin when the input range is empty', () => {
+    expect(remap(3, 2, 2, 7, 9)).toBe(7);
+  });
+});
