@@ -215,7 +215,7 @@ describe('parseOklchString', () => {
   });
 
   it('reads a none hue as the same grey as a 0 hue', () => {
-    expect(parseColorString('oklch(0.6 0 0)')).toEqual(oklchToLinearSrgb(0.6, 0, 0));
+    expect(parseOklchString('oklch(0.6 0 none)')).toEqual([0.6, 0, 0]);
   });
 
   it('returns the hue as written, without wrapping it into [0, 360)', () => {
