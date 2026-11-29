@@ -10,13 +10,13 @@ import {
   length,
   max,
   modelViewMatrix,
-  screenSize,
   type ShaderNodeObject,
   uniform,
   varying,
   vec2,
   vec3,
   vec4,
+  viewport,
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 
@@ -110,16 +110,20 @@ export function extrudeStrand(
   // ---------------------------------------------
   // From clip space to CSS pixels
   // ---------------------------------------------
-  // screenSize is the size of what is being drawn into, in device pixels.
-  // Dividing by the renderer's pixel ratio gives CSS pixels, so a strandWidth of
-  // 4 looks the same on a 1x and a 2x display. The uniform reads the ratio
-  // from the renderer before each draw. vec2() wraps screenSize because it
-  // is a vec2 uniform (the vec-uniform gotcha in docs/agents/tsl.md).
+  // The viewport is the rectangle of the canvas being drawn into, and its z
+  // and w are that rectangle's width and height in device pixels. It is the
+  // whole canvas unless the scene sets a smaller one, such as one half of a
+  // split screen. Clip space stretches across the viewport, not the canvas,
+  // so the viewport's size is the one to measure pixels with. Dividing by
+  // the renderer's pixel ratio gives CSS pixels, so a strandWidth of 4 looks
+  // the same on a 1x and a 2x display. The uniform reads the ratio from the
+  // renderer before each draw. vec4() wraps viewport because it is a vec4
+  // uniform (the vec-uniform gotcha in docs/agents/tsl.md).
   const pixelRatio = uniform(1).onRenderUpdate(({ renderer }) => renderer?.getPixelRatio() ?? 1);
-  const canvasSize = vec2(screenSize).div(pixelRatio).toVar();
+  const canvasSize = vec4(viewport).zw.div(pixelRatio).toVar();
 
-  // Dividing clip x and y by w gives a place from -1 to 1 across the canvas.
-  // Half the canvas size scales that to pixels from the center. A point
+  // Dividing clip x and y by w gives a place from -1 to 1 across the viewport.
+  // Half the viewport size scales that to pixels from the center. A point
   // behind the camera has a w at or below 0 and lands nowhere sensible. The
   // GPU clips those triangles away, so keep a path in front of the camera.
   const toPixels = (clip: TSLValue) => clip.xy.div(clip.w).mul(canvasSize).mul(0.5);
@@ -153,10 +157,20 @@ export function extrudeStrand(
   const push = normal.mul(edgeDistance).div(canvasSize).mul(2).mul(center.w);
   const position = vec4(center.xy.add(push), center.zw);
 
-  // varying() works the value out per vertex and has the GPU blend it across
-  // each triangle. It is -halfWidth on one edge and +halfWidth on the other,
-  // so a pixel between them reads its own distance from the center line.
-  const distance = varying(edgeDistance);
+  // varying() works a value out per vertex and has the GPU blend it across
+  // each triangle. The distance is -halfWidth on one edge and +halfWidth on
+  // the other, so a pixel between them reads its own distance from the
+  // center line.
+  //
+  // The GPU's blend is perspective-correct: it weights each vertex by 1 / w,
+  // which is right for a value that lives on a 3D surface. This distance is
+  // measured on screen instead, so where w changes along a strand the blend
+  // would pull the zero line off the center. Multiplying a varying by w
+  // cancels the GPU's 1 / w weight, and the blended w beside it carries the
+  // same weight, so dividing one by the other leaves a blend that is even
+  // across the screen. With one w everywhere, as under an orthographic
+  // camera, the two cancel and nothing changes.
+  const distance = varying(edgeDistance.mul(center.w)).div(varying(center.w));
 
   return { position, distance };
 }
