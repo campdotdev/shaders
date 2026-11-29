@@ -15,7 +15,7 @@ export function remap(
   outMin: number,
   outMax: number,
 ): number {
-  if (inMin === inMax) return outMin;
+  if (inMin === inMax) return outMax;
 
   return outMin + ((value - inMin) * (outMax - outMin)) / (inMax - inMin);
 }
