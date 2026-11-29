@@ -371,9 +371,10 @@ function parseOklabColor(value: string, input: string): [number, number, number]
 /**
  * Parse a color string to **extended** linear-sRGB. Accepts `#rrggbb` and
  * `#rrggbbaa` (alpha parsed and dropped), `oklab(L a b)`, and `oklch(L C H)`
- * (CSS Color 4 syntax: L/C may be percentages, H may carry a `deg` suffix, an
- * optional `/ alpha` is parsed and dropped). Throws on any other syntax, on
- * components that are not numbers, and on hex that is not six or eight digits.
+ * (CSS Color 4 syntax: L/C may be percentages, H may carry a `deg`, `grad`,
+ * `rad`, or `turn` suffix and reads in degrees, an optional `/ alpha` is parsed
+ * and dropped). Throws on any other syntax, on components that are not
+ * numbers, and on hex that is not six or eight digits.
  */
 export function parseColorString(input: string): [number, number, number] {
   const value = input.trim();
