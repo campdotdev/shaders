@@ -315,7 +315,8 @@ function parseHue(token: string): number {
  * 0.4, as in CSS, and the hue comes back as written, not wrapped into
  * [0, 360). A color picker uses this to set its sliders from a typed value,
  * which a round trip through linear-sRGB would drift in the last decimal.
- * Throws on any other syntax and on components that are not numbers.
+ * A `none` hue reads as 0, as in CSS. Throws on any other syntax and on any
+ * other component that is not a number.
  */
 export function parseOklchString(input: string): [number, number, number] {
   const value = input.trim();
@@ -373,9 +374,10 @@ function parseOklabColor(value: string, input: string): [number, number, number]
  * Parse a color string to **extended** linear-sRGB. Accepts `#rrggbb` and
  * `#rrggbbaa` (alpha parsed and dropped), `oklab(L a b)`, and `oklch(L C H)`
  * (CSS Color 4 syntax: L/C may be percentages, H may carry a `deg`, `grad`,
- * `rad`, or `turn` suffix and reads in degrees, an optional `/ alpha` is parsed
- * and dropped). Throws on any other syntax, on components that are not
- * numbers, and on hex that is not six or eight digits.
+ * `rad`, or `turn` suffix and reads in degrees, or be `none`, which reads as 0,
+ * and an optional `/ alpha` is parsed and dropped). Throws on any other syntax,
+ * on any other component that is not a number, and on hex that is not six or
+ * eight digits.
  */
 export function parseColorString(input: string): [number, number, number] {
   const value = input.trim();
