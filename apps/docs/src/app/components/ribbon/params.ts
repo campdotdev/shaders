@@ -1,10 +1,55 @@
+import type { RibbonTuning } from '@camp-dev/shaders';
+
 export interface RibbonParams {
   strandCount: number;
   strandWidth: number;
+  width: number;
+  swing: number;
+  wavelength: number;
+  angle: number;
+  twist: number;
+  curl: number;
+  speed: number;
+  twistRoll: number;
+  depthContrast: number;
+  /** TEMPORARY (build-phase tuning only). Removed at the defaults gate. */
+  tuning: Required<RibbonTuning>;
 }
 
-// Keep in sync with the Ribbon defaults.
+// First guesses, to be set by eye at the defaults gate. Keep in sync with
+// the Ribbon defaults.
 export const INITIAL: RibbonParams = {
   strandCount: 64,
   strandWidth: 3,
+  width: 0.25,
+  swing: 0.15,
+  wavelength: 1.6,
+  angle: 12,
+  twist: 0.8,
+  curl: 0.3,
+  speed: 1,
+  twistRoll: 0.12,
+  depthContrast: 0.7,
+  // TEMPORARY: the feel constants' starting values, copied from
+  // RIBBON_TUNING_DEFAULTS in the package's components/ribbon/tuning.ts and
+  // DEFAULT_SAMPLE_COUNT beside it. The package root can't be imported here
+  // for values, because this file also loads on the server (the SSR gotcha
+  // in docs/agents/docs-site.md).
+  tuning: {
+    swayRatio2: 1.83,
+    swayRatio3: 2.9,
+    swayShare2: 0.27,
+    swayShare3: 0.13,
+    depthSway: 0.35,
+    spacingShift: 0.012,
+    wobbleSize: 0.006,
+    wobbleRate: 3.3,
+    brightnessSpread: 0.4,
+    strandEnergy: 0.3,
+    exposure: 1.2,
+    peak: 2.5,
+    nearWiden: 0.6,
+    nearBrighten: 0.6,
+    sampleCount: 361,
+  },
 };

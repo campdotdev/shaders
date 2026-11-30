@@ -4,7 +4,7 @@
 // pass (src/runtime/mesh-pass). The Ribbon's quad in ./shader.tsx then
 // reads the texture. No React here, so the lifecycle in shader.tsx stays
 // one effect.
-import { max, type ShaderNodeObject, uniform, varying, vec4 } from 'three/tsl';
+import { max, mix, type ShaderNodeObject, uniform, varying, vec4 } from 'three/tsl';
 import {
   AdditiveBlending,
   HalfFloatType,
@@ -27,6 +27,7 @@ import {
 import type { ShaderContextValue } from '../../react/context/shader-context.js';
 import type { ResizeSignal, ResizeValue } from '../../react/hooks/use-resize/use-resize.js';
 import { createMeshPass } from '../../runtime/mesh-pass/mesh-pass.js';
+import type { RibbonTuningUniforms } from './tuning.js';
 
 type TSLValue = ShaderNodeObject<Node>;
 
@@ -34,48 +35,10 @@ type TSLValue = ShaderNodeObject<Node>;
 // Constants
 // ----------------------------------------------------------------------------
 
-// How many points along each strand the mesh holds. The ribbon is drawn as
-// straight segments between them, so more follow a tight bend more smoothly
-// and cost more vertices. At 361 a segment is a few pixels long on a wide
-// canvas.
-const SAMPLE_COUNT = 361;
-
-// The ribbon's shape, in ribbonPath's units, where one unit is the canvas
-// height. These become props at a later gate of SHA-333.
-//   - WIDTH: the ribbon's width where it lies flat.
-//   - SWING: how far its center line strays to either side.
-//   - WAVELENGTH: the length of its longest wave.
-//   - TWIST: turn-overs per unit, each one a knot.
-//   - CURL: the bend across its width, 0 flat to 1 a shallow trough.
-const WIDTH = 0.25;
-const SWING = 0.15;
-const WAVELENGTH = 1.6;
-const TWIST = 0.8;
-const CURL = 0.3;
-
-// How far the ribbon is turned on the canvas, in degrees, counter-clockwise
-// from level.
-const ANGLE = 12;
-
-// How much energy one strand adds at its center line. Energy is this
-// Source's word for the summed light before it is shaped into a color. At
-// 0.3, a lone strand is dim, and four or more crossing at one pixel pass 1.
-// Higher brightens every strand and widens the knots' burnt-out cores.
-const STRAND_ENERGY = 0.3;
-
-// How strongly the far side fades, from 0 to 1. It scales every depth cue
-// below. At 0 the ribbon has none: every strand draws alike. At 1 the
-// farthest strand vanishes. This becomes a prop at a later gate of SHA-333.
-const FAR_SIDE_FADE = 0.7;
-
-// The depth cues, each at full fade. A strand as near as it gets draws
-// NEAR_WIDEN wider and NEAR_BRIGHTEN brighter than one level with the
-// ribbon's center line: 0.6 is 60% more. A strand as far as it gets draws
-// FAR_THIN thinner: 0.5 is half the width. Raising any of them makes the
-// ribbon read as more solid, and past about 1 the near edge looks like a
-// separate band.
-const NEAR_WIDEN = 0.6;
-const NEAR_BRIGHTEN = 0.6;
+// How much thinner a strand draws at its farthest than level with the
+// ribbon's center line, at a depthContrast of 1. 0.5 is half the width. Higher
+// makes the far side finer, and strandProfile dims what it can't draw
+// thinner.
 const FAR_THIN = 0.5;
 
 // How far the ribbon runs past the longest line across the canvas at each
@@ -93,6 +56,29 @@ const CAMERA_REACH = 1000;
 // The pass
 // ----------------------------------------------------------------------------
 
+/** The Ribbon's shape props, each a float uniform the shader reads. */
+export interface RibbonShape {
+  /** How thick one strand is, in CSS pixels. */
+  strandWidth: TSLNode;
+  /** How wide the ribbon is where it lies flat, in units of the canvas height. */
+  width: TSLNode;
+  /** How far the ribbon's center line strays to either side, in units. */
+  swing: TSLNode;
+  /** The length of the ribbon's longest wave, in units. */
+  wavelength: TSLNode;
+  /**
+   * How far the ribbon is turned on the canvas, in degrees. Read on the CPU
+   * before each draw, so it needs the uniform's value and not just its node.
+   */
+  angle: { value: number };
+  /** How many times the ribbon turns over per unit of its length. */
+  twist: TSLNode;
+  /** The bend across the ribbon's width, 0 flat to 1 a shallow trough. */
+  curl: TSLNode;
+  /** How strongly the near and far sides differ, 0 for no depth cue to 1 where the farthest strand vanishes. */
+  depthContrast: TSLNode;
+}
+
 export interface StrandPassInputs {
   /** The scene's plumbing: the renderer, the scheduler, and the pre-pass registry. */
   shaderContext: ShaderContextValue;
@@ -100,12 +86,16 @@ export interface StrandPassInputs {
   resize: ResizeSignal;
   /** How many strands the mesh holds. A change builds a new pass. */
   strandCount: number;
-  /** How thick one strand is, in CSS pixels, as a float node. */
-  strandWidth: TSLNode;
+  /** How many points along each strand the mesh holds. A change builds a new pass. */
+  sampleCount: number;
+  /** The shape props, as uniforms. */
+  shape: RibbonShape;
   /** The drift phase that moves the ribbon's waves, as a float node. */
   driftPhase: TSLNode;
   /** How far the twist has rolled along the ribbon, in turn-overs, as a float node. */
   twistPhase: TSLNode;
+  /** TEMPORARY: the feel constants, as uniforms (./tuning.ts). */
+  tuning: RibbonTuningUniforms;
 }
 
 export interface StrandPass {
@@ -127,9 +117,11 @@ export function createStrandPass({
   shaderContext,
   resize,
   strandCount,
-  strandWidth,
+  sampleCount,
+  shape,
   driftPhase,
   twistPhase,
+  tuning,
 }: StrandPassInputs): StrandPass | null {
   const renderer = shaderContext.renderer.three;
 
@@ -139,7 +131,7 @@ export function createStrandPass({
   // One strip of triangles per strand. The mesh holds no positions, only
   // each vertex's place on its strand, and the material below decides where
   // every vertex lands.
-  const geometry = createStrandGeometry({ strands: strandCount, samples: SAMPLE_COUNT });
+  const geometry = createStrandGeometry({ strands: strandCount, samples: sampleCount });
 
   // How long the ribbon is, in units. `fit` below sets it from the canvas's
   // shape. A uniform is a value the shader reads that JS can change without
@@ -152,12 +144,23 @@ export function createStrandPass({
   const ribbonAt = (along: TSLValue, across: TSLValue, seed: TSLValue) =>
     ribbonPath(along, across, seed, driftPhase, {
       length: ribbonLength,
-      width: WIDTH,
-      swing: SWING,
-      wavelength: WAVELENGTH,
-      twist: TWIST,
+      width: shape.width,
+      swing: shape.swing,
+      wavelength: shape.wavelength,
+      twist: shape.twist,
       twistPhase,
-      curl: CURL,
+      curl: shape.curl,
+      // TEMPORARY: only the path's own feel constants, by name.
+      tuning: {
+        swayRatio2: tuning.swayRatio2,
+        swayRatio3: tuning.swayRatio3,
+        swayShare2: tuning.swayShare2,
+        swayShare3: tuning.swayShare3,
+        depthSway: tuning.depthSway,
+        spacingShift: tuning.spacingShift,
+        wobbleSize: tuning.wobbleSize,
+        wobbleRate: tuning.wobbleRate,
+      },
     });
 
   // ---------------------------------------------
@@ -174,21 +177,34 @@ export function createStrandPass({
   const far = max(nearSide.negate(), 0);
 
   // The strand's own width: wider toward the viewer and thinner away. Each
-  // term is a share of the width, scaled by the fade. Level with the center
-  // line both terms are 0 and the width is strandWidth as given. This runs
+  // term is a share of the width, scaled by depthContrast, which scales every
+  // depth cue here: at 0 the ribbon has none and every strand draws alike,
+  // and at 1 the farthest strand vanishes. Level with the center line both
+  // terms are 0 and the width is strandWidth as given. This runs
   // per vertex, so one strand swells and thins along its length as the
   // twist carries it around. strandProfile dims a strand asked to be
   // thinner than it can be drawn, so the far side loses light this way too.
-  const widthScale = near.mul(NEAR_WIDEN).sub(far.mul(FAR_THIN)).mul(FAR_SIDE_FADE).add(1);
-  const widthHere = widthScale.mul(strandWidth);
+  const widthScale = near
+    .mul(tuning.nearWiden)
+    .sub(far.mul(FAR_THIN))
+    .mul(shape.depthContrast)
+    .add(1);
+  const widthHere = widthScale.mul(shape.strandWidth);
 
   // The strand's brightness: up toward the viewer, and down to nothing at
-  // the farthest point when the fade is 1. oneMinus() flips the far
+  // the farthest point when depthContrast is 1. oneMinus() flips the far
   // amount, so 0 keeps all the light and 1 keeps none.
-  const brightness = near
-    .mul(NEAR_BRIGHTEN * FAR_SIDE_FADE)
+  const depthCue = near
+    .mul(tuning.nearBrighten)
+    .mul(shape.depthContrast)
     .add(1)
-    .mul(far.mul(FAR_SIDE_FADE).oneMinus());
+    .mul(far.mul(shape.depthContrast).oneMinus());
+
+  // Each strand's own brightness, so single strands stand out where they
+  // bunch. The seed is a random number from 0 to 1 that is fixed per
+  // strand, and mix() places the strand between the dimmest, 1 minus the
+  // spread, and the brightest, 1.
+  const brightness = depthCue.mul(mix(tuning.brightnessSpread.oneMinus(), 1, seed));
 
   // ---------------------------------------------
   // The vertex and pixel stages
@@ -209,7 +225,7 @@ export function createStrandPass({
   // each triangle, so no pixel runs the path again.
   const energy = strandProfile(strand.distance, varying(widthHere))
     .mul(varying(brightness))
-    .mul(STRAND_ENERGY);
+    .mul(tuning.strandEnergy);
 
   const material = new NodeMaterial();
 
@@ -234,8 +250,13 @@ export function createStrandPass({
   const mesh = new Mesh(geometry, material);
 
   // The path runs along x. Turning the mesh about z, the axis that points
-  // out of the canvas, tilts the ribbon on screen. three takes radians.
-  mesh.rotation.z = (ANGLE * Math.PI) / 180;
+  // out of the canvas, tilts the ribbon on screen, counter-clockwise for a
+  // positive angle. A mesh's rotation is not a uniform, so it is copied
+  // from the angle's uniform before every draw, which keeps an animated
+  // angle in step. three takes radians.
+  const turnMesh = () => {
+    mesh.rotation.z = (shape.angle.value * Math.PI) / 180;
+  };
 
   // ---------------------------------------------
   // The camera
@@ -311,7 +332,10 @@ export function createStrandPass({
   // frame, so the quad always reads this frame's strands, and the redraw
   // after a resize draws them at the new size first (the draw-order gotcha
   // in docs/agents/tsl.md).
-  const removePrePass = shaderContext.registerPrePass(pass.render);
+  const removePrePass = shaderContext.registerPrePass(() => {
+    turnMesh();
+    pass.render();
+  });
 
   return {
     texture: strandTexture,

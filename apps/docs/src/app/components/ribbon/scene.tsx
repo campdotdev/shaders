@@ -15,7 +15,20 @@ export default function RibbonScene({
 } = {}) {
   return (
     <ShaderScene>
-      <Ribbon strandCount={params.strandCount} strandWidth={params.strandWidth} />
+      <Ribbon
+        angle={params.angle}
+        curl={params.curl}
+        depthContrast={params.depthContrast}
+        speed={params.speed}
+        strandCount={params.strandCount}
+        strandWidth={params.strandWidth}
+        swing={params.swing}
+        tuning={params.tuning}
+        twist={params.twist}
+        twistRoll={params.twistRoll}
+        wavelength={params.wavelength}
+        width={params.width}
+      />
       {children}
     </ShaderScene>
   );

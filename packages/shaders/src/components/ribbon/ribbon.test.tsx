@@ -228,6 +228,52 @@ describe('Ribbon', () => {
   });
 });
 
+// The scene parks when every component votes still. The Ribbon moves by two
+// rates, so it is still only when both are a literal 0.
+describe('Ribbon idle vote', () => {
+  it('votes animated at its defaults', () => {
+    const scene = makeScene(makeRenderer());
+
+    render(<Ribbon />, { wrapper: scene.Wrapper });
+
+    expect(scene.scheduler.setIdle).toHaveBeenLastCalledWith(false);
+  });
+
+  it('votes animated while either rate is not 0', () => {
+    const scene = makeScene(makeRenderer());
+    const { rerender } = render(<Ribbon speed={0} twistRoll={0.1} />, { wrapper: scene.Wrapper });
+
+    expect(scene.scheduler.setIdle).toHaveBeenLastCalledWith(false);
+
+    rerender(<Ribbon speed={0.5} twistRoll={0} />);
+    expect(scene.scheduler.setIdle).toHaveBeenLastCalledWith(false);
+  });
+
+  it('votes idle when speed and twistRoll are both 0', () => {
+    const scene = makeScene(makeRenderer());
+
+    render(<Ribbon speed={0} twistRoll={0} />, { wrapper: scene.Wrapper });
+
+    expect(scene.scheduler.setIdle).toHaveBeenLastCalledWith(true);
+  });
+});
+
+// TEMPORARY: the tuning rig. Removed at the defaults gate.
+describe('Ribbon tuning', () => {
+  it('rebuilds the strand mesh when the sample count changes, and not for a uniform', () => {
+    const renderer = makeRenderer();
+    const scene = makeScene(renderer);
+    const { rerender } = render(<Ribbon tuning={{ peak: 2 }} />, { wrapper: scene.Wrapper });
+    const first = scene.livePrePasses()[0]!;
+
+    rerender(<Ribbon tuning={{ peak: 3 }} />);
+    expect(scene.livePrePasses()).toEqual([first]);
+
+    rerender(<Ribbon tuning={{ peak: 3, sampleCount: 101 }} />);
+    expect(scene.livePrePasses()[0]).not.toBe(first);
+  });
+});
+
 // The Ribbon has no other way to draw its strands, so without float targets
 // it draws them into 8 bits, where a crossing clips at 1 (ADR 0008).
 describe('Ribbon without half-float targets', () => {

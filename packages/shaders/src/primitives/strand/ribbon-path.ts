@@ -46,7 +46,23 @@ export interface RibbonPathOptions {
    * its middle.
    */
   curl: TSLNode | number;
+  /**
+   * TEMPORARY (build-phase tuning only): overrides for the feel constants.
+   * Removed at the defaults gate. Do not use.
+   */
+  tuning?: RibbonPathTuning;
 }
+
+/**
+ * TEMPORARY (build-phase tuning only): the path's feel constants, each a
+ * float as a number or a node, so the Ribbon's "Tuning (dev)" panel can
+ * drive them through uniforms. A field left out keeps its value in
+ * RIBBON_PATH_TUNING_DEFAULTS, where each one is described. Removed at the
+ * defaults gate.
+ */
+export type RibbonPathTuning = Partial<
+  Record<keyof typeof RIBBON_PATH_TUNING_DEFAULTS, TSLNode | number>
+>;
 
 export interface RibbonPathResult {
   /**
@@ -80,9 +96,9 @@ interface SpineWave {
    * multiples of each other, so the sum never repeats along the ribbon the
    * way a chord of harmonics would.
    */
-  ratio: number;
+  ratio: TSLNode | number;
   /** This wave's share of the total height. A set of waves' shares add to 1. */
-  share: number;
+  share: TSLNode | number;
   /**
    * How fast the wave travels, in radians per unit of `time`. The sign sets
    * the direction. Each wave has its own, so the sum changes shape as time
@@ -93,14 +109,6 @@ interface SpineWave {
   phase: number;
 }
 
-// The sideways sway of the center line: one long wave and two smaller,
-// faster ones riding on it.
-const SWAY_WAVES: SpineWave[] = [
-  { ratio: 1, share: 0.6, drift: 1, phase: 0 },
-  { ratio: 1.83, share: 0.27, drift: -0.7, phase: 1.3 },
-  { ratio: 2.9, share: 0.13, drift: 1.4, phase: 4.1 },
-];
-
 // The center line's sway in depth, toward and away from the viewer. It has
 // its own ratios, so it doesn't rise and fall in step with the sideways
 // sway.
@@ -109,23 +117,37 @@ const DEPTH_WAVES: SpineWave[] = [
   { ratio: 1.47, share: 0.35, drift: -1.1, phase: 5 },
 ];
 
-// How far the center line sways in depth, as a share of `swing`. An
-// orthographic camera looking down z, as Mode 1's does, can't see this. A
-// perspective camera can. 0 keeps the center line in one plane.
-const DEPTH_SWAY = 0.35;
-
-// How far a strand's seed moves it from its even place across the ribbon,
-// as a share of the ribbon's width. With 64 strands the even gap is about
-// 0.016, so this moves a strand by up to about a third of a gap either way.
-// 0 spaces the strands evenly, and higher lets neighbors bunch and part.
-const SEED_SPACING_SHIFT = 0.012;
-
-// The small wave each strand rides on its own, across the ribbon. The size
-// is a share of the ribbon's width, and the rate is how many wobbles fit in
-// one `wavelength`. Higher size frays the ribbon, and higher rate makes the
-// fraying finer.
-const WOBBLE_SIZE = 0.006;
-const WOBBLE_RATE = 3.3;
+/**
+ * The path's feel constants. TEMPORARY as an export: the Ribbon's tuning rig
+ * reads them as its starting values, and the defaults gate turns them back
+ * into private constants.
+ */
+export const RIBBON_PATH_TUNING_DEFAULTS = {
+  // How many of the second and third sway waves fit in one `wavelength`.
+  // Not whole numbers, so the three waves never line up the same way twice.
+  swayRatio2: 1.83,
+  swayRatio3: 2.9,
+  // The second and third sway waves' shares of the swing. The long wave
+  // gets the rest, 0.6 here. Higher makes the center line busier.
+  swayShare2: 0.27,
+  swayShare3: 0.13,
+  // How far the center line sways in depth, as a share of `swing`. An
+  // orthographic camera looking down z, as Mode 1's does, can't see this. A
+  // perspective camera can. 0 keeps the center line in one plane.
+  depthSway: 0.35,
+  // How far a strand's seed moves it from its even place across the ribbon,
+  // as a share of the ribbon's width. With 64 strands the even gap is about
+  // 0.016, so 0.012 moves a strand by up to about a third of a gap either
+  // way. 0 spaces the strands evenly, and higher lets neighbors bunch and
+  // part.
+  spacingShift: 0.012,
+  // The small wave each strand rides on its own, across the ribbon. The
+  // size is a share of the ribbon's width, and the rate is how many wobbles
+  // fit in one `wavelength`. Higher size frays the ribbon, and higher rate
+  // makes the fraying finer.
+  wobbleSize: 0.006,
+  wobbleRate: 3.3,
+};
 
 // How far the ribbon's edges rise above its middle at a curl of 1, as a
 // share of half the ribbon's width. 0.5 is a quarter of the whole width.
@@ -190,14 +212,33 @@ export function ribbonPath(
   const halfWidth = float(options.width).mul(0.5);
   const strandSeed = float(seed);
 
+  // A feel constant: the tuning rig's value when it sends one, or else the
+  // default. TEMPORARY, removed at the defaults gate.
+  const tuned = (name: keyof typeof RIBBON_PATH_TUNING_DEFAULTS) =>
+    float(options.tuning?.[name] ?? RIBBON_PATH_TUNING_DEFAULTS[name]);
+  const swayShare2 = tuned('swayShare2');
+  const swayShare3 = tuned('swayShare3');
+
+  // The sideways sway of the center line: one long wave and two smaller,
+  // faster ones riding on it. The long wave's ratio is 1, because it is the
+  // wave `wavelength` measures, and its share is what the other two leave:
+  // oneMinus() of their sum, so the three always add to 1.
+  const swayWaves: SpineWave[] = [
+    { ratio: 1, share: swayShare2.add(swayShare3).oneMinus(), drift: 1, phase: 0 },
+    { ratio: tuned('swayRatio2'), share: swayShare2, drift: -0.7, phase: 1.3 },
+    { ratio: tuned('swayRatio3'), share: swayShare3, drift: 1.4, phase: 4.1 },
+  ];
+
   // How far along the ribbon this point is, in units, with 0 at the middle.
   // along 0 gives -length / 2 and along 1 gives length / 2.
   const distance = float(along).sub(0.5).mul(options.length);
 
   // The center line, or spine: where the middle of the ribbon runs. Each sum
   // is within -1 to 1, so `swing` is the furthest the spine ever strays.
-  const sway = sumWaves(SWAY_WAVES, distance, wavelength, now).mul(swing);
-  const depthSway = sumWaves(DEPTH_WAVES, distance, wavelength, now).mul(swing).mul(DEPTH_SWAY);
+  const sway = sumWaves(swayWaves, distance, wavelength, now).mul(swing);
+  const depthSway = sumWaves(DEPTH_WAVES, distance, wavelength, now)
+    .mul(swing)
+    .mul(tuned('depthSway'));
 
   // ---------------------------------------------
   // The strand's place across the ribbon
@@ -212,14 +253,15 @@ export function ribbonPath(
   //     `time` makes it crawl.
   // All three are shares of the ribbon's width, so doubling the sum gives
   // shares of half the width.
-  const shift = strandSeed.sub(0.5).mul(SEED_SPACING_SHIFT);
+  const shift = strandSeed.sub(0.5).mul(tuned('spacingShift'));
   const wobble = sin(
     distance
       .div(wavelength)
-      .mul(WOBBLE_RATE * FULL_TURN)
+      .mul(tuned('wobbleRate'))
+      .mul(FULL_TURN)
       .add(strandSeed.mul(FULL_TURN))
       .add(now),
-  ).mul(WOBBLE_SIZE);
+  ).mul(tuned('wobbleSize'));
   const edge = float(across).sub(0.5).add(shift).add(wobble).mul(2);
 
   // ---------------------------------------------
