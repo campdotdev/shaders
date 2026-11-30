@@ -6,7 +6,7 @@
 // this hook owns one Vector2 for the lifetime of the component and writes
 // incoming pairs into it. It also resolves the `'cursor'` shorthand every
 // position prop accepts, by reading the scene's shared cursor through
-// useCursor.
+// useCursor. Outside a scene, a `'cursor'` point holds its start.
 import { useEffect, useMemo, useState } from 'react';
 
 import { uniform } from 'three/tsl';
@@ -56,8 +56,14 @@ export function useAnimatablePoint(
   // signal attaches no listener and joins no frame loop. The cursor signal
   // then goes through the same path as any other signal below, so the
   // screenOrigin conversion and the scheduler poke apply to it unchanged.
+  // Outside a scene, `enabled` stays false too. useCursor would fall back to
+  // a private window listener and frame loop there, though a Mode 1
+  // component has nowhere to draw, so the point holds at cursorInitial.
   const followsCursor = value === 'cursor';
-  const cursor = useCursor({ enabled: followsCursor, initial: cursorInitial });
+  const cursor = useCursor({
+    enabled: followsCursor && shaderContext !== null,
+    initial: cursorInitial,
+  });
 
   // Split the prop into a signal reference and two plain numbers. The effect
   // below depends on these rather than on `value` itself, because a wrapper's
