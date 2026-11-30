@@ -4,7 +4,7 @@
 // pass (src/runtime/mesh-pass). The Ribbon's quad in ./shader.tsx then
 // reads the texture. No React here, so the lifecycle in shader.tsx stays
 // one effect.
-import { type ShaderNodeObject, uniform, vec4 } from 'three/tsl';
+import { max, type ShaderNodeObject, uniform, varying, vec4 } from 'three/tsl';
 import {
   AdditiveBlending,
   HalfFloatType,
@@ -20,6 +20,7 @@ import {
   createStrandGeometry,
   extrudeStrand,
   ribbonPath,
+  strandAttributes,
   strandProfile,
   type TSLNode,
 } from '../../engine.js';
@@ -61,6 +62,21 @@ const ANGLE = 12;
 // 0.3, a lone strand is dim, and four or more crossing at one pixel pass 1.
 // Higher brightens every strand and widens the knots' burnt-out cores.
 const STRAND_ENERGY = 0.3;
+
+// How strongly the far side fades, from 0 to 1. It scales every depth cue
+// below. At 0 the ribbon has none: every strand draws alike. At 1 the
+// farthest strand vanishes. This becomes a prop at a later gate of SHA-333.
+const FAR_SIDE_FADE = 0.7;
+
+// The depth cues, each at full fade. A strand as near as it gets draws
+// NEAR_WIDEN wider and NEAR_BRIGHTEN brighter than one level with the
+// ribbon's center line: 0.6 is 60% more. A strand as far as it gets draws
+// FAR_THIN thinner: 0.5 is half the width. Raising any of them makes the
+// ribbon read as more solid, and past about 1 the near edge looks like a
+// separate band.
+const NEAR_WIDEN = 0.6;
+const NEAR_BRIGHTEN = 0.6;
+const FAR_THIN = 0.5;
 
 // How far the ribbon runs past the longest line across the canvas at each
 // end, in units, so no strand's end ever shows.
@@ -130,27 +146,70 @@ export function createStrandPass({
   // a rebuild.
   const ribbonLength = uniform(1);
 
-  // The vertex stage: the part of a shader that runs once per vertex and
+  // The ribbon at a point: one call for the strand's position and one for
+  // its near-side amount. The shader only keeps the math an output it uses
+  // depends on, so asking twice costs no more than each answer does alone.
+  const ribbonAt = (along: TSLValue, across: TSLValue, seed: TSLValue) =>
+    ribbonPath(along, across, seed, driftPhase, {
+      length: ribbonLength,
+      width: WIDTH,
+      swing: SWING,
+      wavelength: WAVELENGTH,
+      twist: TWIST,
+      twistPhase,
+      curl: CURL,
+    });
+
+  // ---------------------------------------------
+  // The near side
+  // ---------------------------------------------
+  // An orthographic camera draws a far strand exactly like a near one, so
+  // the depth has to be painted on. nearSide runs from -1, as far from the
+  // viewer as a strand gets, to 1, as near. max() splits it into two
+  // amounts from 0 to 1, of which at most one is above 0: how near the
+  // strand is, and how far.
+  const { across, seed, along } = strandAttributes();
+  const { nearSide } = ribbonAt(along, across, seed);
+  const near = max(nearSide, 0);
+  const far = max(nearSide.negate(), 0);
+
+  // The strand's own width: wider toward the viewer and thinner away. Each
+  // term is a share of the width, scaled by the fade. Level with the center
+  // line both terms are 0 and the width is strandWidth as given. This runs
+  // per vertex, so one strand swells and thins along its length as the
+  // twist carries it around. strandProfile dims a strand asked to be
+  // thinner than it can be drawn, so the far side loses light this way too.
+  const widthScale = near.mul(NEAR_WIDEN).sub(far.mul(FAR_THIN)).mul(FAR_SIDE_FADE).add(1);
+  const widthHere = widthScale.mul(strandWidth);
+
+  // The strand's brightness: up toward the viewer, and down to nothing at
+  // the farthest point when the fade is 1. oneMinus() flips the far
+  // amount, so 0 keeps all the light and 1 keeps none.
+  const brightness = near
+    .mul(NEAR_BRIGHTEN * FAR_SIDE_FADE)
+    .add(1)
+    .mul(far.mul(FAR_SIDE_FADE).oneMinus());
+
+  // ---------------------------------------------
+  // The vertex and pixel stages
+  // ---------------------------------------------
+  // The vertex stage is the part of a shader that runs once per vertex and
   // says where it lands. extrudeStrand asks the path where the strand is,
   // projects that through the camera, and pushes the vertex sideways to
-  // make a strip strandWidth CSS pixels thick.
+  // make a strip widthHere CSS pixels thick.
   const strand = extrudeStrand(
-    (along: TSLValue, across: TSLValue, seed: TSLValue) =>
-      ribbonPath(along, across, seed, driftPhase, {
-        length: ribbonLength,
-        width: WIDTH,
-        swing: SWING,
-        wavelength: WAVELENGTH,
-        twist: TWIST,
-        twistPhase,
-        curl: CURL,
-      }).position,
-    { strandWidth },
+    (pathAlong: TSLValue, pathAcross: TSLValue, pathSeed: TSLValue) =>
+      ribbonAt(pathAlong, pathAcross, pathSeed).position,
+    { strandWidth: widthHere },
   );
 
   // The pixel stage: a bell curve across the strip, 1 on the strand's center
-  // line and about 0 at its edges, times the strand's energy.
-  const energy = strandProfile(strand.distance, strandWidth).mul(STRAND_ENERGY);
+  // line and about 0 at its edges, times the strand's energy. varying()
+  // carries a value worked out per vertex to the pixels, blended across
+  // each triangle, so no pixel runs the path again.
+  const energy = strandProfile(strand.distance, varying(widthHere))
+    .mul(varying(brightness))
+    .mul(STRAND_ENERGY);
 
   const material = new NodeMaterial();
 
