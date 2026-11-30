@@ -15,6 +15,14 @@
 // draw over it, and every strand keeps its width however far away it is.
 // The paired spec is visual/strand.spec.ts.
 //
+// `?path=ribbon` swaps the sine waves for ribbonPath (SHA-333): 64 strands
+// that wave, twist, and crowd into knots. Its flat view is what a Mode 1
+// Ribbon will show, and its perspective view looks down the ribbon from
+// above one end, to judge how the twist turns in 3D. Strands on the near
+// side are tinted warm and strands on the far side blue. Its own params,
+// in ribbonPath's units: `?width=`, `?swing=`, `?wavelength=`, `?twist=`,
+// `?curl=`, `?speed=`, `?twistRoll=`, and `?angle=` in degrees.
+//
 // Query params: `?strandWidth=` sets how thick a strand is in CSS pixels,
 // `?strands=` the strand count, `?spread=` how far apart the strands sit,
 // and `?scatter=` how far each strand strays from its neighbors. `?mesh=0`
@@ -27,12 +35,13 @@ import {
   createStrandGeometry,
   extrudeStrand,
   type GpuRenderer,
+  ribbonPath,
   strandAttributes,
   type StrandPath,
   strandProfile,
   useShaderMaterial,
 } from '@camp-dev/shaders';
-import { mix, type ShaderNodeObject, sin, uniform, vec3 } from 'three/tsl';
+import { mix, type ShaderNodeObject, sin, uniform, varying, vec3 } from 'three/tsl';
 import { Mesh, OrthographicCamera, PerspectiveCamera, Scene, SphereGeometry } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 
@@ -51,17 +60,20 @@ const numberParam = (name: string, fallback: number) => {
 
 const VISUAL_TEST = params.get('visualTest') === '1';
 const PERSPECTIVE = params.get('camera') === 'perspective';
-const SHOW_BALL = PERSPECTIVE && params.get('mesh') !== '0';
+const RIBBON = params.get('path') === 'ribbon';
+const SHOW_BALL = PERSPECTIVE && !RIBBON && params.get('mesh') !== '0';
 
 // How many strands, and how many points along each one. 256 samples keep a
 // strand smooth across a wide canvas: each segment is a few pixels long.
-const STRANDS = Math.max(1, Math.round(numberParam('strands', 24)));
-const SAMPLES = 256;
+// The ribbon bends more tightly than the sine waves, so it gets more of
+// both: the counts the Ribbon Source will default to.
+const STRANDS = Math.max(1, Math.round(numberParam('strands', RIBBON ? 64 : 24)));
+const SAMPLES = RIBBON ? 361 : 256;
 
 // Uniforms: values the shader reads that JS can change without rebuilding
 // the material. `time` is in seconds, and `strandWidth` in CSS pixels.
 const time = uniform(0);
-const strandWidth = uniform(numberParam('strandWidth', 3));
+const strandWidth = uniform(numberParam('strandWidth', RIBBON ? 2 : 3));
 
 // How far apart the first and last strands sit, in the path's own units. In
 // the flat view the canvas is 2 units wide, and at 0 every strand shares one
@@ -160,6 +172,74 @@ const depthPath: StrandPath = (along, across, seed) => {
   return vec3(x, waveHeight(x, across, seed).add(FLOOR_Y), z);
 };
 
+// ----------------------------------------------------------------------------
+// The ribbon path
+// ----------------------------------------------------------------------------
+
+// The ribbon's shape, in ribbonPath's units. In the flat view one unit is
+// the canvas height, as it will be in a Mode 1 scene, so a `width` of 0.25
+// is a quarter of the canvas tall where the ribbon lies flat.
+const RIBBON_SHAPE = {
+  // Set by fitCamera, so the ribbon runs past both edges of the canvas.
+  length: uniform(4),
+  width: uniform(numberParam('width', 0.25)),
+  swing: uniform(numberParam('swing', 0.15)),
+  wavelength: uniform(numberParam('wavelength', 1.6)),
+  // Turn-overs per unit. At 0.8 a canvas twice as wide as it is tall shows
+  // one or two knots.
+  twist: uniform(numberParam('twist', 0.8)),
+  curl: uniform(numberParam('curl', 0.3)),
+};
+
+// How fast the ribbon's waves drift, as a multiple of clock time, and how
+// fast its twist rolls along it, in turn-overs per second.
+const RIBBON_SPEED = numberParam('speed', 0.15);
+const RIBBON_TWIST_ROLL = numberParam('twistRoll', 0.05);
+
+// How far the ribbon is turned on the canvas, in degrees. The mesh turns,
+// not the path.
+const RIBBON_ANGLE = numberParam('angle', 0);
+
+// How far the ribbon runs past the canvas at each end in the flat view, in
+// units, and its whole length in the perspective view.
+const RIBBON_OVERHANG = 0.2;
+const RIBBON_PERSPECTIVE_LENGTH = 5;
+
+// One call for both of ribbonPath's outputs. time x speed is fine here,
+// where the speed never changes. A Source integrates its speed instead
+// (useAnimatableSpeed), so a change of speed doesn't jump the ribbon.
+const ribbonAt = (along: TSLValue, across: TSLValue, seed: TSLValue) =>
+  ribbonPath(along, across, seed, time.mul(RIBBON_SPEED), {
+    ...RIBBON_SHAPE,
+    twistPhase: time.mul(RIBBON_TWIST_ROLL),
+  });
+
+const ribbonStrandPath: StrandPath = (along, across, seed) =>
+  ribbonAt(along, across, seed).position;
+
+// What a strand adds on the far side and on the near side, per color
+// channel. A probe tint, to make the near-side amount visible: a strand
+// swings from blue to warm as the twist carries it toward the viewer.
+const FAR_LIGHT = [0.05, 0.12, 0.4] as const;
+const NEAR_LIGHT = [0.5, 0.3, 0.12] as const;
+
+const buildRibbon = () => {
+  const strand = extrudeStrand(ribbonStrandPath, { strandWidth });
+  const { across, seed, along } = strandAttributes();
+
+  // The near-side amount is worked out per vertex and blended across each
+  // triangle by varying(), so the pixel stage doesn't run the path again.
+  // It runs from -1 to 1, and halving it and adding 0.5 makes that 0 to 1
+  // for mix().
+  const nearSide = varying(ribbonAt(along, across, seed).nearSide);
+  const light = mix(vec3(...FAR_LIGHT), vec3(...NEAR_LIGHT), nearSide.mul(0.5).add(0.5));
+
+  return {
+    color: light.mul(strandProfile(strand.distance, strandWidth)),
+    vertex: strand.position,
+  };
+};
+
 // Hoisted so its reference is stable: useShaderMaterial rebuilds the
 // material whenever the build callback changes (the build-callback gotcha in
 // docs/agents/tsl.md).
@@ -192,7 +272,9 @@ const BALL_RADIUS = 0.8;
 
 export default function ProbeScene() {
   const containerRef = useRef<HTMLDivElement>(null);
-  const material = useShaderMaterial(buildStrands, { blending: 'additive' });
+  const material = useShaderMaterial(RIBBON ? buildRibbon : buildStrands, {
+    blending: 'additive',
+  });
   const ballMaterial = useShaderMaterial(buildBall);
 
   // Owns everything a Mode 2 user's own app would: the canvas, the renderer,
@@ -212,7 +294,12 @@ export default function ProbeScene() {
     const geometry = createStrandGeometry({ strands: STRANDS, samples: SAMPLES });
     const scene = new Scene();
 
-    scene.add(new Mesh(geometry, material));
+    const strands = new Mesh(geometry, material);
+
+    // three's rotation is in radians. Turning the mesh about z turns the
+    // ribbon on the canvas in the flat view.
+    if (RIBBON) strands.rotation.z = (RIBBON_ANGLE * Math.PI) / 180;
+    scene.add(strands);
 
     // The ball, in the perspective view only. three draws solid meshes
     // before transparent ones, so the ball is on the canvas, with its
@@ -238,7 +325,12 @@ export default function ProbeScene() {
       ? new PerspectiveCamera(50, 1, 0.1, 100)
       : new OrthographicCamera(-1, 1, 1, -1, 0, 10);
 
-    if (PERSPECTIVE) {
+    if (PERSPECTIVE && RIBBON) {
+      // Above the ribbon and off to one end, so it runs away from the
+      // camera and both its sides show as it turns over.
+      camera.position.set(-1.6, 0.7, 1.3);
+      camera.lookAt(0.2, 0, 0);
+    } else if (PERSPECTIVE) {
       camera.position.set(0, 1.2, 4);
       camera.lookAt(0, -0.2, -3);
     } else {
@@ -256,6 +348,17 @@ export default function ProbeScene() {
 
       if (camera instanceof PerspectiveCamera) {
         camera.aspect = aspect;
+        RIBBON_SHAPE.length.value = RIBBON_PERSPECTIVE_LENGTH;
+      } else if (RIBBON) {
+        // One unit is the canvas height: y runs from -0.5 to 0.5, and x
+        // shows as many units as the canvas is wide for its height. The
+        // canvas's diagonal is the longest line across it, so a ribbon that
+        // long passes both edges at any angle.
+        camera.left = -aspect / 2;
+        camera.right = aspect / 2;
+        camera.top = 0.5;
+        camera.bottom = -0.5;
+        RIBBON_SHAPE.length.value = Math.hypot(aspect, 1) + RIBBON_OVERHANG * 2;
       } else {
         camera.top = 1 / aspect;
         camera.bottom = -1 / aspect;
