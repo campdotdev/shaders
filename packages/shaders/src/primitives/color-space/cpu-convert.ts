@@ -289,6 +289,26 @@ function parseHexColor(value: string, input: string): [number, number, number] {
   ];
 }
 
+/** Degrees in one of each CSS angle unit. A bare number is degrees. */
+const DEGREES_PER_UNIT: Record<string, number> = {
+  deg: 1,
+  grad: 360 / 400,
+  rad: 180 / Math.PI,
+  turn: 360,
+};
+
+const HUE_TOKEN = /^(.*?)(deg|grad|rad|turn)?$/;
+
+/**
+ * Read an `oklch()` hue in any CSS angle unit, in degrees, or NaN. The hue is
+ * scaled but not wrapped, so `1.5turn` reads 540 and `-30deg` reads -30.
+ */
+function parseHue(token: string): number {
+  const [, numberToken = '', unit = 'deg'] = HUE_TOKEN.exec(token) ?? [];
+
+  return parseNumber(numberToken) * (DEGREES_PER_UNIT[unit] ?? NaN);
+}
+
 /**
  * Read an `oklch(L C H)` string into its three numbers, with no conversion:
  * `[lightness, chroma, hueDegrees]`. 100% lightness is 1 and 100% chroma is
@@ -312,7 +332,7 @@ export function parseOklchString(input: string): [number, number, number] {
 
   const lightness = parseComponent(lightnessToken, 1);
   const chroma = parseComponent(chromaToken, 0.4);
-  const hueDegrees = parseNumber(hueToken.replace(/deg$/, ''));
+  const hueDegrees = parseHue(hueToken);
 
   // parseNumber answers NaN for a non-numeric token rather than throwing, and
   // NaN does not fail loudly: it rides into colorRamp or mixColor, gets baked
@@ -351,9 +371,10 @@ function parseOklabColor(value: string, input: string): [number, number, number]
 /**
  * Parse a color string to **extended** linear-sRGB. Accepts `#rrggbb` and
  * `#rrggbbaa` (alpha parsed and dropped), `oklab(L a b)`, and `oklch(L C H)`
- * (CSS Color 4 syntax: L/C may be percentages, H may carry a `deg` suffix, an
- * optional `/ alpha` is parsed and dropped). Throws on any other syntax, on
- * components that are not numbers, and on hex that is not six or eight digits.
+ * (CSS Color 4 syntax: L/C may be percentages, H may carry a `deg`, `grad`,
+ * `rad`, or `turn` suffix and reads in degrees, an optional `/ alpha` is parsed
+ * and dropped). Throws on any other syntax, on components that are not
+ * numbers, and on hex that is not six or eight digits.
  */
 export function parseColorString(input: string): [number, number, number] {
   const value = input.trim();
