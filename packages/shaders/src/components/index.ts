@@ -79,6 +79,9 @@ export type { RadialGradientProps } from './radial-gradient/radial-gradient.js';
 export { RadialWipe } from './radial-wipe/radial-wipe.js';
 export type { RadialWipeProps } from './radial-wipe/radial-wipe.js';
 
+export { Ribbon } from './ribbon/ribbon.js';
+export type { RibbonProps } from './ribbon/ribbon.js';
+
 export { SimplexNoise } from './simplex-noise/simplex-noise.js';
 export type { SimplexNoiseProps } from './simplex-noise/simplex-noise.js';
 

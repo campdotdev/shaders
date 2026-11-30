@@ -1,0 +1,8 @@
+/* Styles owned by the Ribbon demo island; the surrounding page shell is
+   styled by the shared components/[slug] template. */
+
+/* The near-black field the ribbon's light is meant for. The Ribbon draws
+   only its strands, so this shows wherever no strand does. */
+.demoBackdrop {
+  background: linear-gradient(to bottom, #07060d, #100d1f);
+}
