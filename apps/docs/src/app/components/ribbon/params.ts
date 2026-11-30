@@ -16,6 +16,9 @@ export interface RibbonParams {
   tuning: Required<RibbonTuning>;
 }
 
+// The poster the demo shows before the scene's first frame.
+export const POSTER_SRC = '/posters/ribbon.jpg';
+
 // First guesses, to be set by eye at the defaults gate. Keep in sync with
 // the Ribbon defaults.
 export const INITIAL: RibbonParams = {

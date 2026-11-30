@@ -18,10 +18,11 @@ import {
   SliderInput,
   useSnapshot,
 } from '@/components/controls';
+import { DemoPoster } from '@/components/DemoPoster';
 import { VisualTestPause } from '@/lib/visualTestHooks';
 
 import styles from './demo.module.css';
-import { INITIAL, type RibbonParams } from './params';
+import { INITIAL, POSTER_SRC, type RibbonParams } from './params';
 
 const RibbonScene = dynamic(() => import('./scene'), { ssr: false });
 
@@ -31,13 +32,24 @@ const RibbonScene = dynamic(() => import('./scene'), { ssr: false });
  * scene, so a slider drag re-renders only the scene (the demo-store gotcha
  * in docs/agents/docs-site.md).
  */
-function RibbonDemo() {
+function LiveRibbonScene() {
   const params = useSnapshot<RibbonParams>();
 
   return (
     <RibbonScene params={params}>
       <VisualTestPause />
     </RibbonScene>
+  );
+}
+
+function RibbonDemo() {
+  return (
+    <DemoPoster
+      alt="Ribbon shader preview: a band of fine violet strands waving across a dark backdrop, pinched into bright knots where it turns over"
+      src={POSTER_SRC}
+    >
+      <LiveRibbonScene />
+    </DemoPoster>
   );
 }
 
