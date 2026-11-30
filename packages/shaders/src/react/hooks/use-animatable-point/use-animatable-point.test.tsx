@@ -382,6 +382,19 @@ describe('useAnimatablePoint', () => {
       expect(countPointerListeners()).toBe(0);
     });
 
+    // Outside a scene a Mode 1 component has nowhere to draw, so a 'cursor'
+    // point would track the pointer for nothing. It holds its start instead.
+    it("holds a 'cursor' point at cursorInitial outside a ShaderScene, listening to nothing", () => {
+      const { result } = renderHook(() =>
+        useAnimatablePoint('cursor', { cursorInitial: [0.5, 2] }),
+      );
+
+      expect(countPointerListeners()).toBe(0);
+      expect(frames).toHaveLength(0);
+      expect(read(result.current).x).toBe(0.5);
+      expect(read(result.current).y).toBe(2);
+    });
+
     it('keeps one uniform across tuple, cursor, and signal, and stops following when switched away', () => {
       const scene = makeScene();
       const { signal } = makeSignal<readonly [number, number]>([0.9, 0.1]);
