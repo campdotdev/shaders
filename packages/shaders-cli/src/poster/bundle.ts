@@ -4,9 +4,9 @@
 // is injected by path through an esbuild `define` placeholder, and all
 // imports resolve against the USER's project (absWorkingDir/nodePaths), so
 // the poster renders with the exact package versions their app uses.
-import { build } from 'esbuild';
+import { build, type Plugin } from 'esbuild';
 import { access, readFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export interface BundlePosterOpts {
@@ -119,6 +119,44 @@ async function fileExists(path: string): Promise<boolean> {
 }
 
 // ---------------------------------------------
+// One engine
+// ---------------------------------------------
+
+const ENGINE_IMPORT = /^@camp-dev\/shaders$/;
+
+// Marks the plugin's own lookup, so the hook lets esbuild answer it.
+const FROM_SCENE = Symbol('fromScene');
+
+// The harness imports `@camp-dev/shaders` to pause the clock, and the paused
+// policy lives in module state, so it must reach the same copy of the engine
+// the scene imports. From its own folder, the harness can land on another
+// copy: in this repo, the docs app's tsconfig maps the package to its source,
+// while the harness gets the built `dist`. This plugin resolves the harness's
+// import from the scene's folder, as if the scene had written it. When the
+// scene's folder can't resolve the package, esbuild's own lookup from the
+// harness stands.
+function engineFromScene(harnessDir: string, scenePath: string): Plugin {
+  return {
+    name: 'engine-from-scene',
+    setup(pluginBuild) {
+      pluginBuild.onResolve({ filter: ENGINE_IMPORT }, async (args) => {
+        if (args.pluginData === FROM_SCENE || !args.importer.startsWith(harnessDir + sep)) {
+          return undefined;
+        }
+        const resolved = await pluginBuild.resolve(args.path, {
+          kind: args.kind,
+          importer: scenePath,
+          resolveDir: dirname(scenePath),
+          pluginData: FROM_SCENE,
+        });
+
+        return resolved.errors.length > 0 ? undefined : resolved;
+      });
+    },
+  };
+}
+
+// ---------------------------------------------
 // Bundle
 // ---------------------------------------------
 
@@ -149,6 +187,7 @@ export async function bundlePoster(opts: BundlePosterOpts): Promise<BundlePoster
       __SHADERS_USER_MODULE_PATH: JSON.stringify(opts.from),
       __SHADERS_EXPORT_NAME: JSON.stringify(opts.exportName),
     },
+    plugins: [engineFromScene(harnessDir, opts.from)],
     write: false,
     sourcemap: 'inline',
     logLevel: 'silent',
