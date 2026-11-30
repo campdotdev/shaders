@@ -5,7 +5,7 @@
 // that pass and the full-canvas quad that reads the texture, shapes the
 // summed energy into colored light, and adds it to the scene. The scene
 // pass still holds one quad per Source (ADR 0008).
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { exp, texture, uv, vec3, vec4 } from 'three/tsl';
 import { Mesh, MeshBasicNodeMaterial, PlaneGeometry } from 'three/webgpu';
@@ -154,16 +154,45 @@ export function RibbonShader({
   const resize = useResize();
 
   // ---------------------------------------------
-  // Mount the pre-pass and the quad
+  // Mount the quad
+  // ---------------------------------------------
+  // The quad is mounted once and kept across strand rebuilds. three draws
+  // transparent meshes in the order they were created when nothing else
+  // separates them, and the Ribbon's quad is transparent. A rebuild that made
+  // a new quad would draw the Ribbon after a Source later in the JSX, such as
+  // Aurora, and cover it. The quad stays hidden until the effect below,
+  // which runs right after this one in the same commit, hands it a material.
+  const meshRef = useRef<Mesh | null>(null);
+
+  useEffect(() => {
+    if (!shaderContext) return;
+
+    const mesh = new Mesh(new PlaneGeometry(2, 2));
+
+    mesh.visible = false;
+    meshRef.current = mesh;
+    shaderContext.scene.add(mesh);
+
+    return () => {
+      meshRef.current = null;
+      shaderContext.scene.remove(mesh);
+      mesh.geometry.dispose();
+    };
+  }, [shaderContext]);
+
+  // ---------------------------------------------
+  // Mount the pre-pass and the quad's material
   // ---------------------------------------------
   // Runs once per mount, and again only when the strand count or the sample
-  // count changes, because they set how many vertices the mesh holds.
-  // Everything else flows through uniforms. The pass and the quad are
+  // count changes, because they set how many vertices the strand mesh holds.
+  // Everything else flows through uniforms. The pass and the material are
   // created and disposed here together, so a Strict Mode remount builds
   // fresh ones (the Strict Mode gotcha in docs/agents/tsl.md).
   useEffect(() => {
+    const mesh = meshRef.current;
+
     // Outside a ShaderScene there is no renderer to draw the strands with.
-    if (!shaderContext) return;
+    if (!shaderContext || !mesh) return;
 
     const strands = createStrandPass({
       shaderContext,
@@ -246,13 +275,11 @@ export function RibbonShader({
     material.premultipliedAlpha = true;
     material.colorNode = vec4(light, 0);
 
-    const mesh = new Mesh(new PlaneGeometry(2, 2), material);
-
-    shaderContext.scene.add(mesh);
+    mesh.material = material;
+    mesh.visible = true;
 
     return () => {
-      shaderContext.scene.remove(mesh);
-      mesh.geometry.dispose();
+      mesh.visible = false;
       try {
         material.dispose();
       } catch {

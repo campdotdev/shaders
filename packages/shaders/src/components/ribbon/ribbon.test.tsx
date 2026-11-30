@@ -4,6 +4,7 @@ import { render } from '@testing-library/react';
 import {
   type Color,
   HalfFloatType,
+  type Mesh,
   RedFormat,
   type RenderTarget,
   Scene,
@@ -225,6 +226,21 @@ describe('Ribbon', () => {
     expect(live).toHaveLength(1);
     expect(live[0]).not.toBe(first);
     expect(strandsIn(drawPrePass(renderer, live[0]!).drawn)).toBe(12);
+  });
+
+  // three draws transparent meshes in the order they were created when
+  // nothing else separates them. A strand rebuild that made a new quad would
+  // move the Ribbon in front of a later Source that the JSX order put on top.
+  it('keeps the same quad when the strand mesh rebuilds', () => {
+    const scene = makeScene(makeRenderer());
+    const { rerender } = render(<Ribbon strandCount={8} />, { wrapper: scene.Wrapper });
+    const quad = scene.scene.children[0] as Mesh;
+    const { material } = quad;
+
+    rerender(<Ribbon strandCount={12} />);
+
+    expect(scene.scene.children).toEqual([quad]);
+    expect(quad.material).not.toBe(material);
   });
 });
 
