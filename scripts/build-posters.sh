@@ -95,6 +95,7 @@ for pair in \
   "radial-wipe:jpg:#0b0f0d" \
   "dissolve:jpg:#0b0f0d" \
   "palette-map:jpg" \
+  "ribbon:jpg:#0b0915" \
   "swells:jpg:#0b0f0d:::4"; do
   IFS=':' read -r name format background size crop delay <<< "$pair"
   width="$WIDTH"

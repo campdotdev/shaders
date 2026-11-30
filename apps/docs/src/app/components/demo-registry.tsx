@@ -31,6 +31,7 @@ import { MeshGradientIsland } from './mesh-gradient/demo';
 import { PaletteMapIsland } from './palette-map/demo';
 import { RadialGradientIsland } from './radial-gradient/demo';
 import { RadialWipeIsland } from './radial-wipe/demo';
+import { RibbonIsland } from './ribbon/demo';
 import { SimplexNoiseIsland } from './simplex-noise/demo';
 import { SwellsIsland } from './swells/demo';
 import { VignetteIsland } from './vignette/demo';
@@ -485,6 +486,12 @@ export const COMPONENT_PAGES: Record<string, ComponentPageEntry> = {
         transparent, so the page shows through. Stack a Dissolve after it to grain the soft edge.
       </>
     ),
+  },
+  ribbon: {
+    Island: RibbonIsland,
+    usageSnippet: `<ShaderScene>
+  <Ribbon />
+</ShaderScene>`,
   },
   'simplex-noise': {
     Island: SimplexNoiseIsland,

@@ -97,6 +97,8 @@ export type {
   StrandPath,
 } from './primitives/strand/extrude-strand.js';
 export { MIN_STRAND_HALF_WIDTH, strandProfile } from './primitives/strand/strand-profile.js';
+export { ribbonPath } from './primitives/strand/ribbon-path.js';
+export type { RibbonPathOptions, RibbonPathResult } from './primitives/strand/ribbon-path.js';
 
 export { cursorRipple } from './primitives/cursor-ripple/cursor-ripple.js';
 export type { CursorRippleOptions } from './primitives/cursor-ripple/cursor-ripple.js';

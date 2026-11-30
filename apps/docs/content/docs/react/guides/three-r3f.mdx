@@ -101,6 +101,30 @@ Four primitives do the work:
 
 The path must depend only on its inputs and on uniforms. To animate it, read a time uniform inside it.
 
+### Draw a ribbon
+
+`ribbonPath` is a ready-made path: the twisting band of strands that `<Ribbon>` draws. To use it, replace the sine path in `buildStrands`:
+
+```tsx
+import { elapsedTime, extrudeStrand, ribbonPath } from '@camp-dev/shaders'
+
+const strand = extrudeStrand(
+  (along, across, seed) =>
+    ribbonPath(along, across, seed, elapsedTime.mul(0.15), {
+      length: 6,
+      width: 0.8,
+      swing: 0.4,
+      wavelength: 3,
+      twist: 0.5,
+      twistPhase: 0,
+      curl: 0.3,
+    }).position,
+  { strandWidth: STRAND_WIDTH },
+)
+```
+
+The lengths are in your scene's units. `twist` is how many times the ribbon turns over per unit of its length. Where it turns edge-on to the camera, its strands crowd into a bright knot. `ribbonPath` also returns `nearSide`, from -1 to 1, which says how far a strand is turned toward a viewer who looks down the z axis. `<Ribbon>` uses it to widen and brighten the near strands.
+
 ## When to use Mode 2
 
 - You're building a 3D scene (geometry, lights, cameras) that also wants shader-y materials.

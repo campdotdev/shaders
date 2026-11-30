@@ -1,0 +1,123 @@
+'use client';
+
+// Public face of the Ribbon: owns the props, their JSDoc, and their
+// defaults, then delegates to RibbonShader (./shader.tsx), which draws a
+// band of fine strands that waves along its length and turns over on
+// itself. Where the ribbon turns edge-on, its strands crowd into a bright
+// knot. The Ribbon emits light over a transparent background, so stack it
+// above a dark Source inside a <ShaderScene>.
+import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
+import { RibbonShader } from './shader.js';
+import type { RibbonTuning } from './tuning.js';
+
+export type { RibbonTuning } from './tuning.js';
+
+export interface RibbonProps {
+  /**
+   * How many strands the ribbon has, a whole number above 0. A change
+   * rebuilds the strands' mesh. Defaults to 64.
+   */
+  strandCount?: number;
+  /**
+   * How thick one strand is, in CSS pixels, from edge to edge. Its bright
+   * core is about 40% of that. Below 3 a strand keeps its width and dims
+   * instead. Defaults to 3. Accepts a static value or an animation signal.
+   */
+  strandWidth?: AnimatableProp<number>;
+  /**
+   * How wide the ribbon is where it lies flat, from its first strand to its
+   * last, in units of the canvas height. 0.25 is a quarter of the canvas
+   * tall. Defaults to 0.25. Accepts a static value or an animation signal.
+   */
+  width?: AnimatableProp<number>;
+  /**
+   * How far the ribbon's center line strays to either side at most, in
+   * units of the canvas height. 0 runs it straight. Defaults to 0.15.
+   * Accepts a static value or an animation signal.
+   */
+  swing?: AnimatableProp<number>;
+  /**
+   * The length of the ribbon's longest wave, in units of the canvas height,
+   * above 0. Shorter packs more bends into the canvas. Defaults to 1.6.
+   * Accepts a static value or an animation signal.
+   */
+  wavelength?: AnimatableProp<number>;
+  /**
+   * How far the ribbon is turned on the canvas, in degrees,
+   * counter-clockwise. 0 runs it level and 90 runs it upright. Defaults to
+   * 12. Accepts a static value or an animation signal.
+   */
+  angle?: AnimatableProp<number>;
+  /**
+   * How many times the ribbon turns over per unit of its length, where a
+   * unit is the canvas height. Each turn-over is half a turn and makes one
+   * knot. 0 leaves the ribbon flat, and a negative twist turns it the other
+   * way. Defaults to 0.8. Accepts a static value or an animation signal.
+   */
+  twist?: AnimatableProp<number>;
+  /**
+   * The bend across the ribbon's width, from 0 to 1. 0 is flat, and 1 is a
+   * shallow trough whose edges rise a quarter of the ribbon's width.
+   * Defaults to 0.3. Accepts a static value or an animation signal.
+   */
+  curl?: AnimatableProp<number>;
+  /**
+   * How fast the ribbon's waves drift and change shape. 0 holds them still,
+   * and a negative speed runs them backward. Defaults to 1. Accepts a
+   * static value or an animation signal.
+   */
+  speed?: AnimatableProp<number>;
+  /**
+   * How fast the twist rolls along the ribbon, in turn-overs per second,
+   * which carries the knots with it. 0 holds the knots in place, and a
+   * negative roll sends them the other way. Defaults to 0.12. Accepts a
+   * static value or an animation signal.
+   */
+  twistRoll?: AnimatableProp<number>;
+  /**
+   * How different the near and far sides look, from 0 to 1. 0 draws every
+   * strand alike, with no depth cue. Higher widens and brightens strands on
+   * the near side and thins and dims strands on the far side, and at 1 the
+   * farthest strand vanishes. Defaults to 0.7. Accepts a static value or an
+   * animation signal.
+   */
+  depthContrast?: AnimatableProp<number>;
+  /**
+   * TEMPORARY (build-phase tuning only): dev overrides for the feel
+   * constants. Removed at the defaults gate. Do not use.
+   */
+  tuning?: RibbonTuning;
+}
+
+// First guesses, to be set by eye at the defaults gate.
+export function Ribbon({
+  strandCount = 64,
+  strandWidth = 3,
+  width = 0.25,
+  swing = 0.15,
+  wavelength = 1.6,
+  angle = 12,
+  twist = 0.8,
+  curl = 0.3,
+  speed = 1,
+  twistRoll = 0.12,
+  depthContrast = 0.7,
+  tuning,
+}: RibbonProps) {
+  return (
+    <RibbonShader
+      angle={angle}
+      curl={curl}
+      depthContrast={depthContrast}
+      speed={speed}
+      strandCount={strandCount}
+      strandWidth={strandWidth}
+      swing={swing}
+      tuning={tuning}
+      twist={twist}
+      twistRoll={twistRoll}
+      wavelength={wavelength}
+      width={width}
+    />
+  );
+}

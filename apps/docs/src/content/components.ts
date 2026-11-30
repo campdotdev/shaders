@@ -133,6 +133,11 @@ export const COMPONENTS = {
       'Reveals or hides the scene from a point with a feathered edge. Stack a Dissolve after it to grain that edge. Stacks on top of any base component inside <ShaderScene>.',
     category: 'transitions',
   },
+  ribbon: {
+    description:
+      'A band of fine glowing strands that waves along its length and turns over on itself. Where it turns edge-on, the strands crowd into a bright knot. Draws only its strands, so the page or a Source beneath shows through.',
+    category: 'scenes',
+  },
   'simplex-noise': {
     description:
       'Evolving 3D simplex noise with color ramp, contour bands, and brightness/contrast histogram shaping.',
