@@ -147,7 +147,7 @@ One of the fine curves of light a ribbon is made of. Every strand keeps its plac
 _Avoid_: Wire, fiber, filament, line, thread
 
 **Twist**:
-How many times a ribbon turns over along its length. Where the ribbon turns edge-on, its strands crowd into one bright knot.
+How tightly a ribbon turns over along its length. A longer ribbon with the same twist turns over more times. Where the ribbon turns edge-on, its strands crowd into one bright knot.
 _Avoid_: Rotation, roll, spin
 
 **Curl**:
@@ -155,8 +155,8 @@ The bend across a ribbon's width, from flat to a shallow trough. A ribbon has a 
 _Avoid_: Cross-section, profile, cup
 
 **Near side**:
-The face of a ribbon turned toward the viewer at a given point along it. Strands on the near side draw wider and brighter than strands on the far side.
-_Avoid_: Front, back, facing
+The part of a ribbon turned toward the viewer at a given point along it. As the ribbon turns over, one edge swings near and the other swings away. Strands on the near side draw wider and brighter than strands on the far side. A flat ribbon with no curl has no near side.
+_Avoid_: Front, back, facing, face
 
 ### Compositions
 
