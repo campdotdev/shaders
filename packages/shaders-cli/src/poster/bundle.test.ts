@@ -1,6 +1,6 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ancestorDirs, bundlePoster, resolveHarnessDir } from './bundle.js';
@@ -69,6 +69,66 @@ describe('bundlePoster — image imports', () => {
     },
   );
 });
+
+// A docs scene imports `@camp-dev/shaders` through its tsconfig's path
+// mapping, so it gets the package's source. The harness has to land on that
+// same copy of the engine, or its paused policy pauses a copy the scene never
+// reads.
+describe('bundlePoster — one engine', () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'shaders-bundle-engine-'));
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("resolves the harness's @camp-dev/shaders import the way the scene resolves it", async () => {
+    await writeFile(
+      join(dir, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: { baseUrl: '.', paths: { '@camp-dev/shaders': ['./engine.ts'] } },
+      }),
+    );
+    await writeFile(
+      join(dir, 'engine.ts'),
+      `export function setReducedMotionPolicy(policy: string): void { void policy; }\nexport const engineName = 'mapped';`,
+    );
+    const scene = join(dir, 'scene.tsx');
+
+    await writeFile(
+      scene,
+      `import { engineName } from '@camp-dev/shaders';\nexport default function Scene() { return <p>{engineName}</p>; }`,
+    );
+
+    const projectRoot = new URL('../../', import.meta.url).pathname;
+    const result = await bundlePoster({ from: scene, exportName: 'default', projectRoot });
+    const sources = bundledSources(result.js).map((source) => resolve(projectRoot, source));
+
+    expect(sources).toContain(join(await realpath(dir), 'engine.ts'));
+    expect(sources.filter((source) => source.startsWith(SHADERS_PACKAGE_DIR))).toEqual([]);
+  });
+});
+
+// The workspace's @camp-dev/shaders. esbuild follows the source maps in its
+// dist, so a bundled copy of the package shows up as files under src/ here.
+const SHADERS_PACKAGE_DIR = new URL('../../../shaders/', import.meta.url).pathname;
+
+// The modules in a bundle, read from the inline source map bundlePoster
+// writes. Each path is relative to the project root.
+function bundledSources(js: string): string[] {
+  const prefix = '//# sourceMappingURL=data:application/json;base64,';
+  const line = js.split('\n').find((candidate) => candidate.startsWith(prefix));
+
+  if (line === undefined) throw new Error('bundle has no inline source map');
+  const map = JSON.parse(Buffer.from(line.slice(prefix.length), 'base64').toString('utf-8')) as {
+    sources: string[];
+  };
+
+  return map.sources;
+}
 
 describe('bundlePoster — error messages', () => {
   it('surfaces a TS/JSX syntax error with the user file path', async () => {
