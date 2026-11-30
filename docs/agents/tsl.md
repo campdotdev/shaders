@@ -96,7 +96,7 @@ The GPU's own compiler may already move a loop-invariant expression out of the l
 
 ## Draw into render targets the renderer can bind, and read them cheaply
 
-The texture pass, the wave field, and the output stage each draw into a render target, a texture the GPU draws into instead of the canvas. A shader then reads it back through a texture node. Five gotchas apply.
+The texture pass, the mesh pass, the wave field, and the output stage each draw into a render target, a texture the GPU draws into instead of the canvas. A shader then reads it back through a texture node. `createTexturePass` draws one quad. To draw a mesh of your own, as the Ribbon draws its strands, use `createMeshPass` from `runtime/mesh-pass/`, which handles its target the same way. Five gotchas apply.
 
 ### The draw-order gotcha: draw a texture the scene reads in a pre-pass
 

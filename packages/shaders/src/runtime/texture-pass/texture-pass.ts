@@ -5,12 +5,10 @@
 // written against three's renderer alone, with no React.
 import type { ShaderNodeObject } from 'three/tsl';
 import {
-  ClampToEdgeWrapping,
   type Node,
   NodeMaterial,
   QuadMesh,
   type RedFormat,
-  RenderTarget,
   RGBAFormat,
   type Texture,
   type WebGPURenderer,
@@ -19,10 +17,10 @@ import {
 import {
   canRenderTo,
   isDeviceLost,
-  maxTextureSide,
   type TargetFilter,
   type TargetType,
 } from '../renderer-capabilities/renderer-capabilities.js';
+import { createPassTarget } from './pass-target.js';
 
 export interface TexturePassOptions {
   /**
@@ -115,30 +113,8 @@ export function createTexturePass(
   if (!canRenderTo(renderer, type, filter) || isDeviceLost(renderer)) return inertPass;
 
   // ----------------------------------------------------------------------------
-  // The target and the quad
+  // The quad and the target
   // ----------------------------------------------------------------------------
-
-  // A render target is a texture the GPU can draw into instead of the canvas.
-  // Every backend that renders to a texel type renders to its one-channel
-  // and four-channel formats alike, so the format needs no check of its own.
-  // Clamping keeps a read past the edge on the edge texel. Nothing here
-  // tests depth, and the texture is read at the one size it was drawn at,
-  // so it keeps no depth buffer and no mipmaps (smaller copies for reading
-  // it shrunk). A side past the device's limit would fail to allocate, so
-  // every size is clamped to it.
-  const maxSide = maxTextureSide(renderer);
-  const clampSide = (side: number) => Math.min(side, maxSide);
-  let target: RenderTarget | null = new RenderTarget(clampSide(width), clampSide(height), {
-    type,
-    format,
-    minFilter: filter,
-    magFilter: filter,
-    wrapS: ClampToEdgeWrapping,
-    wrapT: ClampToEdgeWrapping,
-    depthBuffer: false,
-    stencilBuffer: false,
-    generateMipmaps: false,
-  });
 
   // One quad that covers the target, so the node runs once per texel. Inside
   // the node, uv() is that texel's 0..1 position. fragmentNode replaces the
@@ -150,12 +126,10 @@ export function createTexturePass(
   material.fragmentNode = node;
   const quad = new QuadMesh(material);
 
-  // ----------------------------------------------------------------------------
-  // Going inert
-  // ----------------------------------------------------------------------------
-
-  // Release the target and the material and forget them. Nothing recreates
-  // them, so from here `texture` reads null and every later call is a no-op.
+  // The target, from the helper the mesh pass shares (./pass-target.ts). It
+  // clamps the size, notices a lost device, and drops the target when a
+  // draw throws. When the target goes, the material goes with it, and from
+  // there `texture` reads null and every call is a no-op.
   //
   // The material dispose can throw. Disposing three's renderer clears its
   // records of every material it drew, and a later dispose of one of those
@@ -164,83 +138,47 @@ export function createTexturePass(
   // disposes this pass on unmount always meets that case. The renderer has
   // already dropped its references to the material's pipeline by then, so
   // swallowing the throw leaves nothing behind.
-  const dropTarget = () => {
-    if (target === null) return;
-    target.dispose();
-    target = null;
+  const passTarget = createPassTarget(renderer, { width, height, type, filter, format }, () => {
     try {
       material.dispose();
     } catch {
       // The renderer is already gone, see above.
     }
-  };
-
-  // Whether the pass still has its target. A lost device is noticed here, on
-  // whichever call comes first, so `texture` goes null without waiting for a
-  // render: three only flags the loss and turns later draws into no-ops.
-  const alive = () => {
-    if (target !== null && isDeviceLost(renderer)) dropTarget();
-
-    return target !== null;
-  };
+  });
 
   return {
     get texture() {
-      alive();
-
-      return target?.texture ?? null;
+      return passTarget.target?.texture ?? null;
     },
 
     get width() {
-      return alive() && target !== null ? target.width : 0;
+      return passTarget.target?.width ?? 0;
     },
 
     get height() {
-      return alive() && target !== null ? target.height : 0;
+      return passTarget.target?.height ?? 0;
     },
 
-    // Bind the target, draw the quad into it, and put back whatever target
-    // was bound before, in a finally block so a draw that throws (a lost
-    // device) cannot leave the scene drawing into this texture. The throw
-    // is swallowed and the pass dropped, so the caller's frame carries on.
     render() {
-      if (!alive() || target === null) return;
-      const previousTarget = renderer.getRenderTarget();
-
-      try {
-        renderer.setRenderTarget(target);
+      passTarget.drawInto(() => {
         quad.render(renderer);
-      } catch {
-        dropTarget();
-      } finally {
-        renderer.setRenderTarget(previousTarget);
-      }
+      });
     },
 
     // needsUpdate is what makes the renderer compile the material's program
     // again on its next draw, as it does for the output stage's quad.
     setNode(nextNode) {
-      if (!alive()) return;
+      if (passTarget.target === null) return;
       material.fragmentNode = nextNode;
       material.needsUpdate = true;
     },
 
-    // setSize keeps the texture object and frees its GPU memory, which three
-    // allocates again at the new size on the next draw into it. Marking the
-    // texture for update lets a shader that samples it before that draw bind
-    // the new allocation (the resize-rebind gotcha in docs/agents/tsl.md).
     resize(nextWidth, nextHeight) {
-      if (!alive() || target === null) return;
-      const sideX = clampSide(nextWidth);
-      const sideY = clampSide(nextHeight);
-
-      if (sideX === target.width && sideY === target.height) return;
-      target.setSize(sideX, sideY);
-      target.texture.needsUpdate = true;
+      passTarget.resize(nextWidth, nextHeight);
     },
 
     dispose() {
-      dropTarget();
+      passTarget.drop();
     },
   };
 }
