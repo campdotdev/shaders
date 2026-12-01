@@ -261,6 +261,20 @@ describe('Ribbon', () => {
     expect(scene.scene.children).toEqual([quad]);
     expect(quad.material).not.toBe(material);
   });
+
+  // Glow and ink are two different outputs of the quad, so the mode is
+  // baked into its material. The quad itself stays, for the draw order.
+  it('builds a new quad material when the mode changes, on the same quad', () => {
+    const scene = makeScene(makeRenderer());
+    const { rerender } = render(<Ribbon mode="glow" />, { wrapper: scene.Wrapper });
+    const quad = scene.scene.children[0] as Mesh;
+    const { material } = quad;
+
+    rerender(<Ribbon mode="ink" />);
+
+    expect(scene.scene.children).toEqual([quad]);
+    expect(quad.material).not.toBe(material);
+  });
 });
 
 // The scene parks when every component votes still. The Ribbon moves by

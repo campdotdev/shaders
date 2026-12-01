@@ -50,6 +50,11 @@ const RIBBON_TUNING_DEFAULTS = {
   // every strand takes one of the three colors outright. At 1 the stripes
   // melt into each other and most strands are a blend.
   stripeSoftness: 0.6,
+  // Ink mode only: how fast energy turns into coverage. Coverage reaches
+  // about 63% where energy x inkDensity is 1. Higher makes each strand a
+  // more solid line and fills the knots in sooner. Lower thins the ink
+  // toward a wash.
+  inkDensity: 4,
 };
 
 /** The feel constants that ride uniforms. */
@@ -95,6 +100,7 @@ const TUNING_NAMES = [
   'nearBrighten',
   'deepShade',
   'stripeSoftness',
+  'inkDensity',
 ] as const satisfies readonly TuningName[];
 
 /**
@@ -126,6 +132,7 @@ export function useRibbonTuning(tuning: RibbonTuning | undefined): RibbonTuningU
       nearBrighten: uniform(start.nearBrighten),
       deepShade: uniform(start.deepShade),
       stripeSoftness: uniform(start.stripeSoftness),
+      inkDensity: uniform(start.inkDensity),
     };
   }, []);
 

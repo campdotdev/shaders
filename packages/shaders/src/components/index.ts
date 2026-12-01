@@ -80,7 +80,7 @@ export { RadialWipe } from './radial-wipe/radial-wipe.js';
 export type { RadialWipeProps } from './radial-wipe/radial-wipe.js';
 
 export { Ribbon } from './ribbon/ribbon.js';
-export type { RibbonProps, RibbonTuning } from './ribbon/ribbon.js';
+export type { RibbonMode, RibbonProps, RibbonTuning } from './ribbon/ribbon.js';
 
 export { SimplexNoise } from './simplex-noise/simplex-noise.js';
 export type { SimplexNoiseProps } from './simplex-noise/simplex-noise.js';

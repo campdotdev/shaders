@@ -6,6 +6,7 @@ export interface RibbonParams {
   colors: [string, string];
   stripeCount: number;
   stripeDrift: number;
+  mode: 'glow' | 'ink';
   width: number;
   swing: number;
   wavelength: number;
@@ -30,6 +31,7 @@ export const INITIAL: RibbonParams = {
   colors: ['oklch(0.62 0.24 295)', 'oklch(0.68 0.19 250)'],
   stripeCount: 2,
   stripeDrift: 1,
+  mode: 'glow',
   width: 0.25,
   swing: 0.15,
   wavelength: 1.6,
@@ -61,6 +63,7 @@ export const INITIAL: RibbonParams = {
     nearBrighten: 0.6,
     deepShade: 0.6,
     stripeSoftness: 0.6,
+    inkDensity: 4,
     sampleCount: 361,
   },
 };

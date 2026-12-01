@@ -16,6 +16,7 @@ import {
   createControlStore,
   DemoLayout,
   Section,
+  SelectInput,
   SliderInput,
   useSnapshot,
 } from '@/components/controls';
@@ -43,6 +44,13 @@ function LiveRibbonScene() {
   );
 }
 
+// Glow adds light and ink covers. The scene puts a sheet of paper under the
+// ribbon in ink mode (./scene.tsx).
+const MODE_OPTIONS = [
+  { label: 'Glow', value: 'glow' },
+  { label: 'Ink', value: 'ink' },
+];
+
 function RibbonDemo() {
   return (
     <DemoPoster
@@ -63,6 +71,7 @@ function RibbonFields() {
         <SliderInput label="Strand width" max={12} min={0.5} path="strandWidth" step={0.1} />
       </Section>
       <Section title="Color">
+        <SelectInput label="Mode" options={MODE_OPTIONS} path="mode" />
         <ColorInput label="First color" path="colors.0" />
         <ColorInput label="Second color" path="colors.1" />
         <SliderInput label="Stripe count" max={8} min={0} path="stripeCount" step={0.1} />
@@ -123,6 +132,7 @@ function RibbonFields() {
           path="tuning.stripeSoftness"
           step={0.01}
         />
+        <SliderInput label="Ink density" max={20} min={0.2} path="tuning.inkDensity" step={0.1} />
         <SliderInput label="Sample count" max={721} min={16} path="tuning.sampleCount" step={1} />
       </Section>
     </>

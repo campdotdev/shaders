@@ -2,9 +2,10 @@
 
 // The Ribbon's lifecycle and its one quad. The strands are a mesh, drawn in
 // a pre-pass into a texture of their own (./strands.ts). This file mounts
-// that pass and the full-canvas quad that reads the texture, shapes the
-// summed colored light, and adds it to the scene. The scene pass still
-// holds one quad per Source (ADR 0008).
+// that pass and the full-canvas quad that reads the texture and shapes the
+// summed colored light. In glow mode the quad adds it to the scene as
+// light, and in ink mode it lays it over the scene as ink. The scene pass
+// still holds one quad per Source (ADR 0008).
 import { useEffect, useMemo, useRef } from 'react';
 
 import { exp, max, texture, uniform, uv, vec4 } from 'three/tsl';
@@ -37,6 +38,9 @@ const STRIPE_PACE = 0.04;
 /** Whether a rate is a literal 0. An animation signal might move later, so it never counts. */
 const isStill = (rate: AnimatableProp<number>) => typeof rate === 'number' && rate === 0;
 
+/** How the Ribbon draws: as light, or as ink. */
+export type RibbonMode = 'glow' | 'ink';
+
 export interface RibbonShaderProps {
   /** How many strands the ribbon has, a whole number above 0. */
   strandCount: number;
@@ -64,6 +68,13 @@ export interface RibbonShaderProps {
    * value or an animation signal.
    */
   stripeDrift: AnimatableProp<number>;
+  /**
+   * How the ribbon draws over what is beneath it. `'glow'` adds its colors
+   * as light, for a dark Source or page, and its knots burn out to white.
+   * `'ink'` lays its colors over what is beneath, for a light one, and its
+   * knots fill in solid. A change rebuilds the material.
+   */
+  mode: RibbonMode;
   /**
    * How wide the ribbon is where it lies flat, from its first strand to its
    * last, in units of the canvas height. Accepts a static value or an
@@ -131,6 +142,7 @@ export function RibbonShader({
   colors,
   stripeCount,
   stripeDrift,
+  mode,
   width,
   swing,
   wavelength,
@@ -229,9 +241,10 @@ export function RibbonShader({
   // ---------------------------------------------
   // Mount the pre-pass and the quad's material
   // ---------------------------------------------
-  // Runs once per mount, and again only when the strand count or the sample
-  // count changes, because they set how many vertices the strand mesh holds.
-  // Everything else flows through uniforms. The pass and the material are
+  // Runs once per mount, and again only when the strand count, the sample
+  // count, or the mode changes. The counts set how many vertices the strand
+  // mesh holds, and the mode picks which math the quad's material is built
+  // from. Everything else flows through uniforms. The pass and the material are
   // created and disposed here together, so a Strict Mode remount builds
   // fresh ones (the Strict Mode gotcha in docs/agents/tsl.md).
   useEffect(() => {
@@ -280,54 +293,92 @@ export function RibbonShader({
     // the ribbon draws mirrored top to bottom, and tilts the wrong way.
     //
     // The coordinate goes in when the node is built (the texture-matrix
-    // gotcha in docs/agents/tsl.md). `.rgb` is the summed colored light:
-    // every strand that crosses the pixel added its color times its energy.
-    // max() holds each channel at 0 or above for the curve below.
-    const summed = max(texture(strands.texture, uv().flipY()).rgb, 0);
-
-    // ---------------------------------------------
-    // The tone curve
-    // ---------------------------------------------
-    // The sum has no upper limit: a knot can reach 10 or more. The tone
-    // curve squeezes it into 0..peak:
-    //
-    //   light = peak x (1 - exp(-summed x exposure))
-    //
-    // exp(-x) is 1 at x = 0 and falls toward 0 as x grows, so the light is 0
-    // with nothing summed, rises almost in a straight line while the sum is
-    // small, and levels off at peak. It can never pass peak, so a knot
-    // doesn't clip to a flat blob the way the raw sum would.
-    //
-    // The sum is a color, so the curve runs once per channel, each on its
-    // own amount. A lone strand sums to little, where the curve is still a
-    // straight line, so its light is its own stripe's color. In a knot
-    // every channel has leveled off at peak, the weak ones later than the
-    // strong ones, so the knot burns out through a pale tint to white.
-    //
-    // exposure and peak are feel constants, described in ./tuning.ts.
-    const light = exp(summed.negate().mul(tuningUniforms.exposure))
-      .oneMinus()
-      .mul(tuningUniforms.peak);
+    // gotcha in docs/agents/tsl.md). The texel holds four sums over every
+    // strand that crosses the pixel: `.rgb` is their colored light, each
+    // strand's color times its energy, and `.a` is their energy alone.
+    // max() holds each at 0 or above for the curves below.
+    const texel = texture(strands.texture, uv().flipY());
+    const summed = max(texel.rgb, 0);
+    const energy = max(texel.a, 0);
 
     const material = new MeshBasicNodeMaterial();
 
-    // ---------------------------------------------
-    // Emit light over whatever is beneath
-    // ---------------------------------------------
-    // Alpha says how much of what is beneath a pixel it covers. The Ribbon
-    // is light, which covers nothing, so its alpha is 0. With
-    // premultipliedAlpha set, three blends a pixel as
+    // Both modes write premultiplied color: rgb that already counts the
+    // alpha. Alpha says how much of what is beneath a pixel it covers, and
+    // with premultipliedAlpha set, three blends a pixel as
     //
     //   result = color + beneath x (1 - alpha)
     //
-    // which at alpha 0 is color + beneath: the light adds to the Source
-    // under the Ribbon in the stack, or to the page behind the canvas.
-    // Without the flag three would multiply the color by the alpha first,
-    // and at 0 nothing would draw (the premultiplied-alpha gotcha in
-    // docs/agents/tsl.md).
+    // Without the flag three would multiply the color by the alpha once
+    // more (the premultiplied-alpha gotcha in docs/agents/tsl.md).
     material.transparent = true;
     material.premultipliedAlpha = true;
-    material.colorNode = vec4(light, 0);
+
+    if (mode === 'glow') {
+      // ---------------------------------------------
+      // Glow: the tone curve
+      // ---------------------------------------------
+      // The sum has no upper limit: a knot can reach 10 or more. The tone
+      // curve squeezes it into 0..peak:
+      //
+      //   light = peak x (1 - exp(-summed x exposure))
+      //
+      // exp(-x) is 1 at x = 0 and falls toward 0 as x grows, so the light
+      // is 0 with nothing summed, rises almost in a straight line while the
+      // sum is small, and levels off at peak. It can never pass peak, so a
+      // knot doesn't clip to a flat blob the way the raw sum would.
+      //
+      // The sum is a color, so the curve runs once per channel, each on its
+      // own amount. A lone strand sums to little, where the curve is still
+      // a straight line, so its light is its own stripe's color. In a knot
+      // every channel has leveled off at peak, the weak ones later than the
+      // strong ones, so the knot burns out through a pale tint to white.
+      //
+      // exposure and peak are feel constants, described in ./tuning.ts.
+      const light = exp(summed.negate().mul(tuningUniforms.exposure))
+        .oneMinus()
+        .mul(tuningUniforms.peak);
+
+      // Light covers nothing, so its alpha is 0, and the blend above comes
+      // to color + beneath: the light adds to the Source under the Ribbon
+      // in the stack, or to the page behind the canvas.
+      material.colorNode = vec4(light, 0);
+    } else {
+      // ---------------------------------------------
+      // Ink: coverage
+      // ---------------------------------------------
+      // Ink hides what is beneath it, where light adds to it. Over a light
+      // Source added light has nowhere to go, since white plus anything is
+      // still white, but ink shows. So the energy becomes coverage, the
+      // share of the pixel the ink hides, from 0 to 1:
+      //
+      //   coverage = 1 - exp(-energy x inkDensity)
+      //
+      // The same curve as the glow's, for the same reason: energy has no
+      // upper limit and coverage must stop at 1. A lone strand covers part
+      // of its pixels, and a knot levels off at solid ink. It is also how
+      // real layers of ink stack: each one hides the same share of what
+      // still shows through. inkDensity is a feel constant, described in
+      // ./tuning.ts.
+      const coverage = exp(energy.negate().mul(tuningUniforms.inkDensity)).oneMinus();
+
+      // The ink's color. `summed` is color times energy, added up, so
+      // dividing by the energy, added up, takes the energy back out: what
+      // is left is the average color of the strands on this pixel, each
+      // counted by how much energy it brought. A knot of mixed stripes is
+      // their mix, and it stays a color. It never burns to white, because
+      // ink has no light of its own to pile up.
+      //
+      // Where no strand drew, both sums are 0 and the division would be 0
+      // by 0. max() keeps the bottom a hair above 0, and the top is 0
+      // there, so the answer is 0 and the pixel stays empty.
+      const inkColor = summed.div(max(energy, 0.0001));
+
+      // Premultiplied: the color times its coverage, and the coverage. The
+      // blend above then comes to ink x coverage + beneath x (1 - coverage),
+      // a plain mix from what is beneath toward the ink.
+      material.colorNode = vec4(inkColor.mul(coverage), coverage);
+    }
 
     mesh.material = material;
     mesh.visible = true;
@@ -347,6 +398,7 @@ export function RibbonShader({
     resize,
     strandCount,
     sampleCount,
+    mode,
     strandWidthUniform,
     widthUniform,
     swingUniform,

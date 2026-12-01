@@ -4,13 +4,14 @@
 // defaults, then delegates to RibbonShader (./shader.tsx), which draws a
 // band of fine strands that waves along its length and turns over on
 // itself. Where the ribbon turns edge-on, its strands crowd into a bright
-// knot. Stripes of color run down its strands. The Ribbon emits light over
-// a transparent background, so stack it above a dark Source inside a
-// <ShaderScene>.
+// knot. Stripes of color run down its strands. The Ribbon draws only its
+// strands, as light in glow mode and as ink in ink mode, so stack it above
+// a dark Source or a light one inside a <ShaderScene>.
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
-import { RibbonShader } from './shader.js';
+import { type RibbonMode, RibbonShader } from './shader.js';
 import type { RibbonTuning } from './tuning.js';
 
+export type { RibbonMode } from './shader.js';
 export type { RibbonTuning } from './tuning.js';
 
 export interface RibbonProps {
@@ -45,6 +46,14 @@ export interface RibbonProps {
    * Accepts a static value or an animation signal.
    */
   stripeDrift?: AnimatableProp<number>;
+  /**
+   * How the ribbon draws over what is beneath it. `'glow'` adds its colors
+   * as light, for a dark Source or page, and its knots burn out to white.
+   * `'ink'` lays its colors over what is beneath, for a light one, and its
+   * knots fill in solid. A change rebuilds the material. Defaults to
+   * `'glow'`.
+   */
+  mode?: RibbonMode;
   /**
    * How wide the ribbon is where it lies flat, from its first strand to its
    * last, in units of the canvas height. 0.25 is a quarter of the canvas
@@ -121,6 +130,7 @@ export function Ribbon({
   colors = DEFAULT_COLORS,
   stripeCount = 2,
   stripeDrift = 1,
+  mode = 'glow',
   width = 0.25,
   swing = 0.15,
   wavelength = 1.6,
@@ -138,6 +148,7 @@ export function Ribbon({
       colors={colors}
       curl={curl}
       depthContrast={depthContrast}
+      mode={mode}
       speed={speed}
       strandCount={strandCount}
       strandWidth={strandWidth}
