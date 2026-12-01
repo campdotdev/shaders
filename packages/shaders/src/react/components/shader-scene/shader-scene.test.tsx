@@ -408,6 +408,28 @@ describe('ShaderScene', () => {
     };
   }
 
+  // Returns a function that fires the pixel-density media query the scene's
+  // canvas size watches, as a zoom or a display move does. Other media
+  // queries reach the real matchMedia.
+  function stubDensityQuery(): () => void {
+    const densityListeners: Array<() => void> = [];
+    const realMatchMedia = window.matchMedia.bind(window);
+
+    vi.stubGlobal('matchMedia', (query: string) => {
+      if (!query.startsWith('(resolution:')) return realMatchMedia(query);
+
+      return {
+        matches: true,
+        addEventListener: (_event: string, listener: () => void) => {
+          densityListeners.push(listener);
+        },
+        removeEventListener: () => {},
+      };
+    });
+
+    return () => densityListeners.at(-1)?.();
+  }
+
   // Returns a function that tells the scene its canvas has scrolled in or
   // out of view.
   function stubIntersectionObserver(): (inView: boolean) => void {
@@ -756,6 +778,50 @@ describe('ShaderScene', () => {
       fireResize();
 
       expect(widthAtRender).toEqual([800]);
+    });
+
+    // A pixel-density change, from a page zoom or a move to a display with
+    // another scale, can leave the canvas's CSS size alone, so the resize
+    // observer never fires. The renderer must still take up the new ratio
+    // before the children read it into their uniforms, and the scene must
+    // redraw at it.
+    it('resizes the renderer before the children hear of a pixel-density change', async () => {
+      stubResizeObserver();
+      const frames = captureFrames();
+      const fireDensityChange = stubDensityQuery();
+      const { gpuRenderer } = rendererWithClock();
+      const rendererResizedFirst: boolean[] = [];
+
+      function DensityChild() {
+        const resize = useResize();
+
+        useEffect(
+          () =>
+            resize.on('change', () => {
+              rendererResizedFirst.push(vi.mocked(gpuRenderer.resize).mock.calls.length > 0);
+            }),
+          [resize],
+        );
+
+        return <MeshChild />;
+      }
+
+      vi.stubGlobal('devicePixelRatio', 1);
+      const { getByTestId } = render(
+        <ShaderScene>
+          <DensityChild />
+        </ShaderScene>,
+      );
+
+      await waitFor(() => expect(getByTestId('child')).toBeInTheDocument());
+      runFrames(frames, 16);
+      vi.mocked(gpuRenderer.resize).mockClear();
+      vi.mocked(gpuRenderer.three.render).mockClear();
+      vi.stubGlobal('devicePixelRatio', 2);
+      fireDensityChange();
+
+      expect(rendererResizedFirst).toEqual([true]);
+      expect(gpuRenderer.three.render).toHaveBeenCalledTimes(1);
     });
 
     // The loop is paused while the canvas is out of view, and a redraw no

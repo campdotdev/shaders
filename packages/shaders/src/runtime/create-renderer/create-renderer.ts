@@ -43,7 +43,7 @@ export interface GpuRenderer {
   backend: GpuBackend;
   /** Tear down the renderer and release GPU resources. */
   dispose: () => void;
-  /** Resize the renderer to the canvas's current client dimensions. */
+  /** Resize the renderer to the canvas's current client dimensions and the display's pixel ratio. */
   resize: () => void;
 }
 
@@ -85,7 +85,11 @@ export async function createRenderer(
 
   three.outputColorSpace = gamutToColorSpace(gamut);
 
-  three.setPixelRatio(Math.min(window.devicePixelRatio, maxDPR));
+  // The display's pixel ratio, capped at maxDPR. It changes on a page zoom or
+  // a move to a display with another scale, so resize() reads it again.
+  const cappedPixelRatio = () => Math.min(window.devicePixelRatio, maxDPR);
+
+  three.setPixelRatio(cappedPixelRatio());
   const resolvedClearColor = clearColor instanceof Color ? clearColor : new Color(clearColor);
 
   three.setClearColor(resolvedClearColor, clearAlpha);
@@ -98,6 +102,12 @@ export async function createRenderer(
     // Ignore zero-size (canvas not yet laid out); a ResizeObserver will call
     // back once it has real dimensions.
     if (canvasWidth === 0 || canvasHeight === 0) return;
+
+    // A zoom or a display move can change the ratio and leave the CSS size
+    // alone. setPixelRatio resizes the drawing buffer to match.
+    const pixelRatio = cappedPixelRatio();
+
+    if (three.getPixelRatio() !== pixelRatio) three.setPixelRatio(pixelRatio);
 
     // Compare against the renderer's *logical* size (getSize), NOT canvas.width.
     // The backend can set the canvas drawing buffer during init while the

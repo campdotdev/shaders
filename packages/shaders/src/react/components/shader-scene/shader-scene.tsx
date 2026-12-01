@@ -490,7 +490,11 @@ function watchCanvas(
   scheduler: FrameScheduler,
   redraw: () => void,
 ): CanvasWatch {
-  const canvasSize = createCanvasSize(canvas);
+  // A pixel-density change, from a zoom or a display move, can leave the
+  // canvas's CSS size alone, so the resize observer below never fires. It
+  // takes the observer's path instead: the renderer takes up the new ratio
+  // before the children read it, and the scene redraws.
+  const canvasSize = createCanvasSize(canvas, () => onCanvasChange());
   // Subscribed before the pause watcher exists, because it pauses the loop
   // as it starts when the canvas is already out of view.
   let loopPaused = false;
@@ -522,7 +526,7 @@ function watchCanvas(
   // scene's loop has parked and would otherwise never draw again. A scene
   // paused by its prop has no loop to draw it, so it redraws even out of
   // view.
-  const resizeObserver = new ResizeObserver(() => {
+  const onCanvasChange = () => {
     renderer.resize();
     canvasSize.update();
     if (loopPaused && !pausedByProp) {
@@ -531,7 +535,8 @@ function watchCanvas(
       return;
     }
     redraw();
-  });
+  };
+  const resizeObserver = new ResizeObserver(onCanvasChange);
 
   resizeObserver.observe(canvas);
 

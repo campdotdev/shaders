@@ -4,7 +4,8 @@
 // redraws, so every size uniform a child writes from this signal is current
 // in the frame the scene draws. useResize hands the signal to components.
 // Pixel-density changes (browser zoom, or the window dragged to a monitor
-// with different scaling) update it on their own.
+// with different scaling) call `onDensityChange`, which is `update` unless
+// the owner passes its own, so ShaderScene can resize its renderer first.
 
 // ----------------------------------------------------------------------------
 // The signal's shape
@@ -26,7 +27,14 @@ export interface CanvasSize {
   dispose: () => void;
 }
 
-export function createCanvasSize(canvas: HTMLCanvasElement): CanvasSize {
+/**
+ * Watch a canvas's size and pixel density. `onDensityChange` runs when the
+ * density changes, in place of `update`, and must call `update` itself.
+ */
+export function createCanvasSize(
+  canvas: HTMLCanvasElement,
+  onDensityChange?: () => void,
+): CanvasSize {
   const listeners = new Set<(value: ResizeValue) => void>();
 
   // --------------------------------------------------------------------------
@@ -58,14 +66,14 @@ export function createCanvasSize(canvas: HTMLCanvasElement): CanvasSize {
   // pinned to the NEW density (tearing down the spent one), and the watch
   // keeps working across any number of zoom levels or monitor moves.
   let mediaQueryList: MediaQueryList | null = null;
-  const onDensityChange = () => {
-    update();
+  const onDensityQueryChange = () => {
+    (onDensityChange ?? update)();
     watchDensity();
   };
   const watchDensity = () => {
-    mediaQueryList?.removeEventListener('change', onDensityChange);
+    mediaQueryList?.removeEventListener('change', onDensityQueryChange);
     mediaQueryList = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
-    mediaQueryList.addEventListener('change', onDensityChange);
+    mediaQueryList.addEventListener('change', onDensityQueryChange);
   };
 
   watchDensity();
@@ -87,7 +95,7 @@ export function createCanvasSize(canvas: HTMLCanvasElement): CanvasSize {
     },
     update,
     dispose() {
-      mediaQueryList?.removeEventListener('change', onDensityChange);
+      mediaQueryList?.removeEventListener('change', onDensityQueryChange);
       mediaQueryList = null;
       listeners.clear();
     },
