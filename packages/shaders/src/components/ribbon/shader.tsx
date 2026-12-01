@@ -3,13 +3,14 @@
 // The Ribbon's lifecycle and its one quad. The strands are a mesh, drawn in
 // a pre-pass into a texture of their own (./strands.ts). This file mounts
 // that pass and the full-canvas quad that reads the texture, shapes the
-// summed energy into colored light, and adds it to the scene. The scene
-// pass still holds one quad per Source (ADR 0008).
-import { useEffect, useRef } from 'react';
+// summed colored light, and adds it to the scene. The scene pass still
+// holds one quad per Source (ADR 0008).
+import { useEffect, useMemo, useRef } from 'react';
 
-import { exp, texture, uv, vec3, vec4 } from 'three/tsl';
-import { Mesh, MeshBasicNodeMaterial, PlaneGeometry } from 'three/webgpu';
+import { exp, max, texture, uniform, uv, vec4 } from 'three/tsl';
+import { Mesh, MeshBasicNodeMaterial, PlaneGeometry, Vector3 } from 'three/webgpu';
 
+import { linearSrgbToOklab } from '../../primitives/color-space/cpu-convert.js';
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
 import { useAnimatableSpeed } from '../../react/hooks/use-animatable-speed/use-animatable-speed.js';
 import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/use-animatable-uniform.js';
@@ -27,12 +28,6 @@ import { DEFAULT_SAMPLE_COUNT, type RibbonTuning, useRibbonTuning } from './tuni
 // Higher makes a `speed` of 1 livelier.
 const DRIFT_PACE = 0.15;
 
-// The ribbon's color, a violet near hue 295. SHA-334 turns it into props.
-// parseColor gives linear rgb, and an oklch() color can land a little
-// outside sRGB with a channel below 0, which the tone curve below can't
-// take, so each channel is held at 0 or above.
-const RIBBON_COLOR = parseColor('oklch(0.62 0.24 295)').map((channel) => Math.max(channel, 0));
-
 /** Whether a rate is a literal 0. An animation signal might move later, so it never counts. */
 const isStill = (rate: AnimatableProp<number>) => typeof rate === 'number' && rate === 0;
 
@@ -45,6 +40,18 @@ export interface RibbonShaderProps {
    * signal.
    */
   strandWidth: AnimatableProp<number>;
+  /**
+   * The ribbon's two colors. Stripes of the first color, the second, and a
+   * deep shade of the first repeat across the strands. Accepts hex,
+   * `oklch()`, or `oklab()` strings.
+   */
+  colors: readonly [string, string];
+  /**
+   * How many times the three stripes repeat across the ribbon's width. 0
+   * draws every strand in the first color, and a part of a repeat is
+   * allowed. Accepts a static value or an animation signal.
+   */
+  stripeCount: AnimatableProp<number>;
   /**
    * How wide the ribbon is where it lies flat, from its first strand to its
    * last, in units of the canvas height. Accepts a static value or an
@@ -109,6 +116,8 @@ export interface RibbonShaderProps {
 export function RibbonShader({
   strandCount,
   strandWidth,
+  colors,
+  stripeCount,
   width,
   swing,
   wavelength,
@@ -138,6 +147,29 @@ export function RibbonShader({
   const twistUniform = useAnimatableUniform<number>(twist);
   const curlUniform = useAnimatableUniform<number>(curl);
   const depthContrastUniform = useAnimatableUniform<number>(depthContrast);
+  const stripeCountUniform = useAnimatableUniform<number>(stripeCount);
+
+  // The two colors, each a vec3 uniform made once. A color is three numbers,
+  // and the stripes blend in OKLab (./stripes.ts), so the uniforms hold
+  // OKLab and the shader skips that conversion on every vertex.
+  const palette = useMemo(
+    () => ({ first: uniform(new Vector3()), second: uniform(new Vector3()) }),
+    [],
+  );
+
+  // Copy the colors into the uniforms. The array is new on every render,
+  // so the effect keys on its text instead (the array-props gotcha in
+  // docs/agents/tsl.md). parseColor reads the string into linear rgb, the
+  // amounts of light, and linearSrgbToOklab turns that into OKLab. Nothing
+  // recompiles. The write asks for a frame, because a parked scene repaints
+  // nothing on its own (the bare-uniform-write gotcha, same file).
+  const [firstColor, secondColor] = colors;
+
+  useEffect(() => {
+    palette.first.value.set(...linearSrgbToOklab(...parseColor(firstColor)));
+    palette.second.value.set(...linearSrgbToOklab(...parseColor(secondColor)));
+    shaderContext?.scheduler.requestRender();
+  }, [shaderContext, palette, firstColor, secondColor]);
 
   // Each rate is integrated on the CPU into a phase uniform (rate x delta
   // per frame), so a change of rate speeds the ribbon up from where it is
@@ -209,6 +241,11 @@ export function RibbonShader({
         curl: curlUniform,
         depthContrast: depthContrastUniform,
       },
+      stripes: {
+        first: palette.first,
+        second: palette.second,
+        stripeCount: stripeCountUniform,
+      },
       // Scaling the phase makes a `speed` of 1 drift at DRIFT_PACE.
       driftPhase: driftPhase.mul(DRIFT_PACE),
       twistPhase,
@@ -227,33 +264,34 @@ export function RibbonShader({
     // the ribbon draws mirrored top to bottom, and tilts the wrong way.
     //
     // The coordinate goes in when the node is built (the texture-matrix
-    // gotcha in docs/agents/tsl.md). `.r` is the one channel the texture
-    // holds: the summed energy.
-    const energy = texture(strands.texture, uv().flipY()).r;
+    // gotcha in docs/agents/tsl.md). `.rgb` is the summed colored light:
+    // every strand that crosses the pixel added its color times its energy.
+    // max() holds each channel at 0 or above for the curve below.
+    const summed = max(texture(strands.texture, uv().flipY()).rgb, 0);
 
     // ---------------------------------------------
     // The tone curve
     // ---------------------------------------------
-    // Energy has no upper limit: a knot can sum to 10 or more. The tone
+    // The sum has no upper limit: a knot can reach 10 or more. The tone
     // curve squeezes it into 0..peak:
     //
-    //   light = peak x (1 - exp(-energy x exposure x color))
+    //   light = peak x (1 - exp(-summed x exposure))
     //
     // exp(-x) is 1 at x = 0 and falls toward 0 as x grows, so the light is 0
-    // with no energy, rises almost in a straight line while the energy is
+    // with nothing summed, rises almost in a straight line while the sum is
     // small, and levels off at peak. It can never pass peak, so a knot
-    // doesn't clip to a flat blob the way the raw sum did.
+    // doesn't clip to a flat blob the way the raw sum would.
     //
-    // The color goes inside the exponent, which runs the curve once per
-    // channel, each at its own rate. A lone strand has little energy, where
-    // the curve is still a straight line, so its light is the energy times
-    // the color: violet. In a knot every channel has leveled off at peak,
-    // the weak ones later than the strong ones, so the knot burns out
-    // through lavender to white.
+    // The sum is a color, so the curve runs once per channel, each on its
+    // own amount. A lone strand sums to little, where the curve is still a
+    // straight line, so its light is its own stripe's color. In a knot
+    // every channel has leveled off at peak, the weak ones later than the
+    // strong ones, so the knot burns out through a pale tint to white.
     //
     // exposure and peak are feel constants, described in ./tuning.ts.
-    const rate = vec3(...RIBBON_COLOR).mul(tuningUniforms.exposure);
-    const light = exp(energy.negate().mul(rate)).oneMinus().mul(tuningUniforms.peak);
+    const light = exp(summed.negate().mul(tuningUniforms.exposure))
+      .oneMinus()
+      .mul(tuningUniforms.peak);
 
     const material = new MeshBasicNodeMaterial();
 
@@ -301,6 +339,8 @@ export function RibbonShader({
     twistUniform,
     curlUniform,
     depthContrastUniform,
+    stripeCountUniform,
+    palette,
     driftPhase,
     twistPhase,
     tuningUniforms,

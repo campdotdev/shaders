@@ -1,9 +1,9 @@
 // The Ribbon's pre-pass: everything that draws the strands into a texture
 // before the scene draws. It builds the strand mesh, the material that
-// places and lights each strand, and the camera, and hands them to a mesh
-// pass (src/runtime/mesh-pass). The Ribbon's quad in ./shader.tsx then
-// reads the texture. No React here, so the lifecycle in shader.tsx stays
-// one effect.
+// places, colors, and lights each strand, and the camera, and hands them to
+// a mesh pass (src/runtime/mesh-pass). The Ribbon's quad in ./shader.tsx
+// then reads the texture. No React here, so the lifecycle in shader.tsx
+// stays one effect.
 import { max, mix, type ShaderNodeObject, uniform, varying, vec4 } from 'three/tsl';
 import {
   AdditiveBlending,
@@ -12,7 +12,6 @@ import {
   type Node,
   NodeMaterial,
   OrthographicCamera,
-  RedFormat,
   type Texture,
 } from 'three/webgpu';
 
@@ -27,6 +26,7 @@ import {
 import type { ShaderContextValue } from '../../react/context/shader-context.js';
 import type { ResizeSignal, ResizeValue } from '../../react/hooks/use-resize/use-resize.js';
 import { createMeshPass } from '../../runtime/mesh-pass/mesh-pass.js';
+import { stripeColor } from './stripes.js';
 import type { RibbonTuningUniforms } from './tuning.js';
 
 type TSLValue = ShaderNodeObject<Node>;
@@ -79,6 +79,16 @@ export interface RibbonShape {
   depthContrast: TSLNode;
 }
 
+/** The Ribbon's color props, each a uniform the shader reads. */
+export interface RibbonStripes {
+  /** The first color, as a vec3 uniform that holds OKLab, not rgb. */
+  first: TSLNode;
+  /** The second color, in OKLab the same way. */
+  second: TSLNode;
+  /** How many times the palette repeats across the ribbon. */
+  stripeCount: TSLNode;
+}
+
 export interface StrandPassInputs {
   /** The scene's plumbing: the renderer, the scheduler, and the pre-pass registry. */
   shaderContext: ShaderContextValue;
@@ -90,6 +100,8 @@ export interface StrandPassInputs {
   sampleCount: number;
   /** The shape props, as uniforms. */
   shape: RibbonShape;
+  /** The color props, as uniforms. */
+  stripes: RibbonStripes;
   /** The drift phase that moves the ribbon's waves, as a float node. */
   driftPhase: TSLNode;
   /** How far the twist has rolled along the ribbon, in turn-overs, as a float node. */
@@ -100,9 +112,12 @@ export interface StrandPassInputs {
 
 export interface StrandPass {
   /**
-   * The strands' summed energy, one channel, at the canvas's size in device
-   * pixels. A half float where the renderer can draw into one, so crossings
-   * keep sums past 1. Otherwise 8 bits, which clip at 1 (ADR 0008).
+   * The strands' summed light, at the canvas's size in device pixels. Red,
+   * green, and blue hold each strand's color times its energy, added up
+   * over every strand that crosses the texel. Alpha holds the energy alone,
+   * added up the same way. A half float where the renderer can draw into
+   * one, so crossings keep sums past 1. Otherwise 8 bits, which clip at 1
+   * (ADR 0008).
    */
   texture: Texture;
   /** Stop drawing and release the mesh, the material, and the texture. */
@@ -119,6 +134,7 @@ export function createStrandPass({
   strandCount,
   sampleCount,
   shape,
+  stripes,
   driftPhase,
   twistPhase,
   tuning,
@@ -207,6 +223,28 @@ export function createStrandPass({
   const brightness = depthCue.mul(mix(tuning.brightnessSpread.oneMinus(), 1, seed));
 
   // ---------------------------------------------
+  // The strand's color
+  // ---------------------------------------------
+  // Which stripe the strand is in, from its place across the ribbon
+  // (./stripes.ts). `across` is the same at every vertex of a strand, so the
+  // strand is one color from end to end.
+  //
+  // The blend between two stripes can land a little outside what a display
+  // shows, with a channel below 0, and so can a vivid oklch() color. Light
+  // can't be negative, and one negative strand would take light away from
+  // the strands it crosses, so each channel is held at 0 or above.
+  const color = max(
+    stripeColor(across, {
+      first: stripes.first,
+      second: stripes.second,
+      stripeCount: stripes.stripeCount,
+      deepShade: tuning.deepShade,
+      softness: tuning.stripeSoftness,
+    }),
+    0,
+  );
+
+  // ---------------------------------------------
   // The vertex and pixel stages
   // ---------------------------------------------
   // The vertex stage is the part of a shader that runs once per vertex and
@@ -222,7 +260,7 @@ export function createStrandPass({
   // The pixel stage: a bell curve across the strip, 1 on the strand's center
   // line and about 0 at its edges, times the strand's energy. varying()
   // carries a value worked out per vertex to the pixels, blended across
-  // each triangle, so no pixel runs the path again.
+  // each triangle, so no pixel runs the path or the stripes again.
   const energy = strandProfile(strand.distance, varying(widthHere))
     .mul(varying(brightness))
     .mul(tuning.strandEnergy);
@@ -231,18 +269,27 @@ export function createStrandPass({
 
   material.name = 'RibbonStrands';
   material.vertexNode = strand.position;
-  // fragmentNode replaces the material's whole output, so the energy lands
-  // in the texel as is. The texture has one channel, red, and the other
-  // three components go nowhere. Alpha is 1 because three's additive blend
-  // multiplies the color by it.
-  material.fragmentNode = vec4(energy, 0, 0, 1);
+  // fragmentNode replaces the material's whole output, so these four numbers
+  // land in the texel as they are. Red, green, and blue get the strand's
+  // color scaled by its energy: colored light. Alpha gets the energy with
+  // no color in it. The quad can't work the energy back out of the rgb,
+  // because a dark stripe and a faint strand store the same rgb, and ink
+  // mode needs to know how much strand covers a pixel whatever its color.
+  material.fragmentNode = vec4(varying(color).mul(energy), energy);
   // Additive blending adds each pixel a strand draws to what is already in
-  // the texture, instead of replacing it. Where strands cross, their
-  // energies sum, which is what makes a knot bright. three treats a blended
-  // material as transparent. Nothing here tests or writes depth: every
-  // strand adds its light whichever is in front, the same on both backends
-  // (the no-depth gotcha in docs/agents/tsl.md).
+  // the texture, instead of replacing it. Where strands cross, their light
+  // sums, channel by channel, which is what makes a knot bright, and a knot
+  // of mixed stripes sums to the mix of their colors. three treats a
+  // blended material as transparent. Nothing here tests or writes depth:
+  // every strand adds its light whichever is in front, the same on both
+  // backends (the no-depth gotcha in docs/agents/tsl.md).
+  //
+  // premultipliedAlpha tells three the rgb is final. Without it, three's
+  // additive blend multiplies the rgb by the alpha first, which here would
+  // scale the light by the energy a second time. With it, all four channels
+  // are added as they are, on both backends.
   material.blending = AdditiveBlending;
+  material.premultipliedAlpha = true;
   material.transparent = true;
   material.depthTest = false;
   material.depthWrite = false;
@@ -273,16 +320,10 @@ export function createStrandPass({
   // ---------------------------------------------
   // The texture
   // ---------------------------------------------
-  // One channel of half floats. A half float holds values past 1, so a knot
-  // where twenty strands cross keeps its real sum for the quad to shape. An
-  // 8-bit channel would clip at 1. One channel stores a quarter of the
-  // bytes an RGBA texel would.
-  const pass = createMeshPass(renderer, {
-    mesh,
-    camera,
-    type: HalfFloatType,
-    format: RedFormat,
-  });
+  // Four channels of half floats, the mesh pass's default format. A half
+  // float holds values past 1, so a knot where twenty strands cross keeps
+  // its real sum for the quad to shape. An 8-bit channel would clip at 1.
+  const pass = createMeshPass(renderer, { mesh, camera, type: HalfFloatType });
   const strandTexture = pass.texture;
 
   const release = () => {

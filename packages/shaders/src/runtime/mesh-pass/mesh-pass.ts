@@ -1,7 +1,7 @@
 // Draws one mesh into a texture of its own, through a camera, so a shader
 // can read back the finished drawing. The texture pass beside it draws a
 // single quad, which is no use for geometry: the Ribbon draws its strand
-// mesh into one of these and then tints the summed light in its quad (ADR
+// mesh into one of these and then shapes the summed light in its quad (ADR
 // 0008). It shares the texture pass's target handling, and like it is
 // written against three's renderer alone, with no React.
 import {

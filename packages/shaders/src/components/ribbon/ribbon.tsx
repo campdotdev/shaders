@@ -4,8 +4,9 @@
 // defaults, then delegates to RibbonShader (./shader.tsx), which draws a
 // band of fine strands that waves along its length and turns over on
 // itself. Where the ribbon turns edge-on, its strands crowd into a bright
-// knot. The Ribbon emits light over a transparent background, so stack it
-// above a dark Source inside a <ShaderScene>.
+// knot. Stripes of color run down its strands. The Ribbon emits light over
+// a transparent background, so stack it above a dark Source inside a
+// <ShaderScene>.
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
 import { RibbonShader } from './shader.js';
 import type { RibbonTuning } from './tuning.js';
@@ -24,6 +25,19 @@ export interface RibbonProps {
    * instead. Defaults to 3. Accepts a static value or an animation signal.
    */
   strandWidth?: AnimatableProp<number>;
+  /**
+   * The ribbon's two colors. Stripes of the first color, the second, and a
+   * deep shade of the first repeat across the strands. Accepts hex,
+   * `oklch()`, or `oklab()` strings. Defaults to a violet and an electric
+   * blue.
+   */
+  colors?: readonly [string, string];
+  /**
+   * How many times the three stripes repeat across the ribbon's width. 0
+   * draws every strand in the first color, and a part of a repeat is
+   * allowed. Defaults to 2. Accepts a static value or an animation signal.
+   */
+  stripeCount?: AnimatableProp<number>;
   /**
    * How wide the ribbon is where it lies flat, from its first strand to its
    * last, in units of the canvas height. 0.25 is a quarter of the canvas
@@ -89,10 +103,16 @@ export interface RibbonProps {
   tuning?: RibbonTuning;
 }
 
+// The default colors: a violet near hue 295 and an electric blue near hue
+// 250. Hoisted so the default is one array, not a new one per render.
+const DEFAULT_COLORS: readonly [string, string] = ['oklch(0.62 0.24 295)', 'oklch(0.68 0.19 250)'];
+
 // First guesses, to be set by eye at the defaults gate.
 export function Ribbon({
   strandCount = 64,
   strandWidth = 3,
+  colors = DEFAULT_COLORS,
+  stripeCount = 2,
   width = 0.25,
   swing = 0.15,
   wavelength = 1.6,
@@ -107,11 +127,13 @@ export function Ribbon({
   return (
     <RibbonShader
       angle={angle}
+      colors={colors}
       curl={curl}
       depthContrast={depthContrast}
       speed={speed}
       strandCount={strandCount}
       strandWidth={strandWidth}
+      stripeCount={stripeCount}
       swing={swing}
       tuning={tuning}
       twist={twist}

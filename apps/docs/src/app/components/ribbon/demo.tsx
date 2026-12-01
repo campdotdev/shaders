@@ -10,6 +10,7 @@ import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
 import {
+  ColorInput,
   ControlPanel,
   ControlsProvider,
   createControlStore,
@@ -61,6 +62,11 @@ function RibbonFields() {
         <SliderInput label="Strand count" max={160} min={1} path="strandCount" step={1} />
         <SliderInput label="Strand width" max={12} min={0.5} path="strandWidth" step={0.1} />
       </Section>
+      <Section title="Color">
+        <ColorInput label="First color" path="colors.0" />
+        <ColorInput label="Second color" path="colors.1" />
+        <SliderInput label="Stripe count" max={8} min={0} path="stripeCount" step={0.1} />
+      </Section>
       <Section title="Shape">
         <SliderInput label="Width" max={0.8} min={0.02} path="width" step={0.01} />
         <SliderInput label="Swing" max={0.5} min={0} path="swing" step={0.01} />
@@ -108,6 +114,14 @@ function RibbonFields() {
         <SliderInput label="Peak" max={5} min={1} path="tuning.peak" step={0.01} />
         <SliderInput label="Near widen" max={2} min={0} path="tuning.nearWiden" step={0.01} />
         <SliderInput label="Near brighten" max={2} min={0} path="tuning.nearBrighten" step={0.01} />
+        <SliderInput label="Deep shade" max={1} min={0} path="tuning.deepShade" step={0.01} />
+        <SliderInput
+          label="Stripe softness"
+          max={1}
+          min={0.01}
+          path="tuning.stripeSoftness"
+          step={0.01}
+        />
         <SliderInput label="Sample count" max={721} min={16} path="tuning.sampleCount" step={1} />
       </Section>
     </>

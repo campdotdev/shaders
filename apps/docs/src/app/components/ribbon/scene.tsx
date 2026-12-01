@@ -17,11 +17,13 @@ export default function RibbonScene({
     <ShaderScene>
       <Ribbon
         angle={params.angle}
+        colors={params.colors}
         curl={params.curl}
         depthContrast={params.depthContrast}
         speed={params.speed}
         strandCount={params.strandCount}
         strandWidth={params.strandWidth}
+        stripeCount={params.stripeCount}
         swing={params.swing}
         tuning={params.tuning}
         twist={params.twist}
