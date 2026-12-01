@@ -57,10 +57,8 @@ fi
 # six of its 60-pixel cells across.
 #
 # delay is how many seconds to wait after the first frame before the capture.
-# Only a component whose opening frames differ from its usual look needs one.
-# Swells' intro raises the surface out of thick haze over 3 seconds, and the
-# harness's paused policy doesn't reach docs scenes yet (SHA-342), so its
-# poster waits 4 seconds to show the finished surface.
+# The harness pins time at 0, so waiting doesn't move time-driven motion
+# along. No entry needs one today.
 #
 # radial-gradient is the exception to "flat means png": PNG's row filters
 # predict each pixel from its left and upper neighbours, which crushes a linear
@@ -96,7 +94,7 @@ for pair in \
   "dissolve:jpg:#0b0f0d" \
   "palette-map:jpg" \
   "ribbon:jpg:#0b0915" \
-  "swells:jpg:#0b0f0d:::4"; do
+  "swells:jpg:#0b0f0d"; do
   IFS=':' read -r name format background size crop delay <<< "$pair"
   width="$WIDTH"
   height="$HEIGHT"
