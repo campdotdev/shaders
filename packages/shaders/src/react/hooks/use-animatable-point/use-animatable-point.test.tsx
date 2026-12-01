@@ -408,10 +408,10 @@ describe('useAnimatablePoint', () => {
       act(() => {
         window.dispatchEvent(new PointerEvent('pointermove', { clientX: 900, clientY: 500 }));
       });
-      const ret = recordUntilParked(result.current);
+      const comeBack = recordUntilParked(result.current);
 
-      expect(ret.at(-1)).toBeCloseTo(0.9, 3);
-      expect(ret.filter((x) => x > 0.5 && x < 0.89).length).toBeGreaterThan(3);
+      expect(comeBack.at(-1)).toBeCloseTo(0.9, 3);
+      expect(comeBack.filter((x) => x > 0.5 && x < 0.89).length).toBeGreaterThan(3);
       scene.dispose();
     });
 
