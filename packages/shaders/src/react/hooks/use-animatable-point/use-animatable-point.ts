@@ -6,14 +6,19 @@
 // this hook owns one Vector2 for the lifetime of the component and writes
 // incoming pairs into it. It also resolves the `'cursor'` shorthand every
 // position prop accepts, by reading the scene's shared cursor through
-// useCursor. Outside a scene, a `'cursor'` point holds its start.
+// useCursor. A `'cursor'` point follows the pointer only while it is over the
+// canvas, and rests at its start otherwise, including outside a scene.
 import { useEffect, useMemo, useState } from 'react';
 
 import { uniform } from 'three/tsl';
 import { Vector2 } from 'three/webgpu';
 
-import { isSignal, type PositionProp } from '../animatable-signal/animatable-signal.js';
-import { useCursor } from '../use-cursor/use-cursor.js';
+import {
+  type AnimatableSignal,
+  isSignal,
+  type PositionProp,
+} from '../animatable-signal/animatable-signal.js';
+import { type CursorSignal, useCursor } from '../use-cursor/use-cursor.js';
 import { useShaderContext } from '../use-shader-context/use-shader-context.js';
 
 export interface AnimatablePointOptions {
@@ -26,9 +31,10 @@ export interface AnimatablePointOptions {
    */
   screenOrigin?: boolean;
   /**
-   * Where a `'cursor'` point sits before the pointer first moves, in the
-   * same frame as the pair itself. Read once, at mount. Ignored for a
-   * tuple or a signal. Defaults to the canvas center, `[0.5, 0.5]`.
+   * Where a `'cursor'` point rests while the pointer is off the canvas,
+   * before its first move included, in the same frame as the pair itself.
+   * Read once, at mount. Ignored for a tuple or a signal. Defaults to the
+   * canvas center, `[0.5, 0.5]`.
    */
   cursorInitial?: readonly [number, number];
 }
@@ -36,6 +42,53 @@ export interface AnimatablePointOptions {
 // Where a `'cursor'` point starts when the caller passes no cursorInitial:
 // the middle of the canvas, in the 0..1 frame the pair itself uses.
 const CANVAS_CENTER = [0.5, 0.5] as const;
+
+const clampToCanvas = (value: number) => Math.min(Math.max(value, 0), 1);
+
+// ----------------------------------------------------------------------------
+// The cursor's reach
+// ----------------------------------------------------------------------------
+
+// The point a `'cursor'` prop draws at: the rest point, pulled toward the
+// pointer by the cursor's presence. Presence eases from 0 to 1 over about a
+// quarter second as the pointer enters the canvas, and back as it leaves, so
+// the point glides between the two rather than jumping at the edge. At
+// presence 0, off the canvas or before the first move, it sits exactly on
+// the rest point however the pointer moves.
+//
+// The pointer is clamped to the canvas first. CursorInput keeps extrapolating
+// past the edges, so an unclamped pointer that leaves fast would drag the
+// point well past the edge while presence fades out. Clamped, the point
+// settles from the edge the pointer left by. Only the pointer is clamped: a
+// rest point parked off the canvas, like LedWall's, stays where it is.
+const pullTowardPointer = (
+  cursor: CursorSignal,
+  rest: readonly [number, number],
+): AnimatableSignal<readonly [number, number]> => {
+  const get = (): readonly [number, number] => {
+    const [x, y] = cursor.get();
+    const presence = cursor.presence.get();
+
+    return [
+      rest[0] + (clampToCanvas(x) - rest[0]) * presence,
+      rest[1] + (clampToCanvas(y) - rest[1]) * presence,
+    ];
+  };
+
+  return {
+    get,
+    on: (_event, listener) => {
+      const emit = () => listener(get());
+      const stopPosition = cursor.on('change', emit);
+      const stopPresence = cursor.presence.on('change', emit);
+
+      return () => {
+        stopPosition();
+        stopPresence();
+      };
+    },
+  };
+};
 
 export function useAnimatablePoint(
   value: PositionProp,
@@ -53,24 +106,29 @@ export function useAnimatablePoint(
 
   // The `'cursor'` shorthand. Hooks cannot be called conditionally, so every
   // point calls useCursor, and `enabled` is what keeps it free: a tuple or a
-  // signal attaches no listener and joins no frame loop. The cursor signal
-  // then goes through the same path as any other signal below, so the
-  // screenOrigin conversion and the scheduler poke apply to it unchanged.
-  // Outside a scene, `enabled` stays false too. useCursor would fall back to
-  // a private window listener and frame loop there, though a Mode 1
-  // component has nowhere to draw, so the point holds at cursorInitial.
+  // signal attaches no listener and joins no frame loop. The cursor signal,
+  // pulled toward the rest point by presence, then goes through the same
+  // path as any other signal below, so the screenOrigin conversion and the
+  // scheduler poke apply to it unchanged. Outside a scene, `enabled` stays
+  // false too. useCursor would fall back to a private window listener and
+  // frame loop there, though a Mode 1 component has nowhere to draw. Its
+  // stub's presence is 0, so the point holds at cursorInitial.
   const followsCursor = value === 'cursor';
   const cursor = useCursor({
     enabled: followsCursor && shaderContext !== null,
     initial: cursorInitial,
   });
+  const cursorPoint = useMemo(
+    () => pullTowardPointer(cursor, cursorInitial),
+    [cursor, cursorInitial],
+  );
 
   // Split the prop into a signal reference and two plain numbers. The effect
   // below depends on these rather than on `value` itself, because a wrapper's
   // `center = [0.5, 0.5]` default allocates a new array on every render - and
   // depending on that identity would re-subscribe, and wake an idle scene, on
   // every unrelated re-render (the array-props gotcha in docs/agents/tsl.md).
-  const pair = followsCursor ? cursor : value;
+  const pair = followsCursor ? cursorPoint : value;
   const signal = isSignal(pair) ? pair : null;
   const [staticX, staticY] = isSignal(pair) ? [0, 0] : pair;
 

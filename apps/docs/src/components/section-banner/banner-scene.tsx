@@ -99,11 +99,10 @@ const BANNER_SPEED = 1.8;
 /**
  * Two layers in mount order: the glow, then the wall screening it, breathing
  * and swelling toward the pointer. `swellCenter="cursor"` reads the scene's
- * shared cursor, which listens on the window and normalizes against the
- * canvas, so a pointer anywhere on the page steers the swell, and one far
- * below the header lands well outside its reach and moves no dot. Until the
- * first move, LedWall parks the swell below the canvas, so no dots swell on
- * load. Swell strength and reach are LedWall's own tuned defaults.
+ * shared cursor, so the swell follows the pointer while it is over the
+ * banner. When the pointer leaves, and until its first move, LedWall parks
+ * the swell below the canvas, so no dots swell. Swell strength and reach are
+ * LedWall's own tuned defaults.
  *
  * The poster in banner-shader.tsx is captured from this scene at its first
  * frame, and ShaderScene rewinds the clock and the breath phases on that
