@@ -2,7 +2,7 @@
 '@camp-dev/shaders': minor
 ---
 
-Add `<Ribbon>`, a Source that draws a band of fine strands of light. The band waves along its length and turns over on itself, and where it turns edge-on its strands crowd into a bright knot. The Ribbon emits violet light over a transparent background, so stack it above a dark Source or put it on a dark page.
+Add `<Ribbon>`, a Source that draws a band of fine strands of light. The band waves along its length and turns over on itself, and where it turns edge-on its strands crowd into a bright knot. The Ribbon draws only its strands, so stack it above a Source or put it on a page that suits its `mode`.
 
 - `strandCount` and `strandWidth` set how many strands the ribbon has and how thick each one is, in CSS pixels.
 - `width`, `swing`, `wavelength`, and `angle` set the ribbon's shape and where it runs. One unit is the canvas height.

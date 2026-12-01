@@ -158,6 +158,18 @@ _Avoid_: Cross-section, profile, cup
 The part of a ribbon turned toward the viewer at a given point along it. As the ribbon turns over, one edge swings near and the other swings away. Strands on the near side draw wider and brighter than strands on the far side. A flat ribbon with no curl has no near side.
 _Avoid_: Front, back, facing, face
 
+**Stripe**:
+A run of neighboring strands in one color. A stripe runs the ribbon's whole length. The stripes repeat across the ribbon's width in three colors: the Ribbon's first color, its second, and a deep shade of the first. Over time they drift sideways, from strand to strand.
+_Avoid_: Band, flute
+
+**Glow**:
+The Ribbon's mode that draws its strands as light, added to whatever is beneath. Its knots burn out to white. Glow suits a dark Source or page, and added light vanishes over a light one.
+_Avoid_: Additive mode, light mode, emissive
+
+**Ink**:
+The Ribbon's mode that draws its strands as color laid over whatever is beneath, so they show on a light Source. Its knots fill in solid and never turn white.
+_Avoid_: Paint, dark mode, subtractive mode
+
 ### Compositions
 
 **Composition**:
