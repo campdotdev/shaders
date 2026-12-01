@@ -33,13 +33,17 @@ const RibbonScene = dynamic(() => import('./scene'), { ssr: false });
  * whole-object subscriber, kept in a component with nothing under it but the
  * scene, so a slider drag re-renders only the scene (the demo-store gotcha
  * in docs/agents/docs-site.md).
+ *
+ * VisualTestPause holds the scene on one frame for a visual spec. Keyed on
+ * the mode, it remounts when the mode changes and holds a new frame, so a
+ * spec can capture ink after glow.
  */
 function LiveRibbonScene() {
   const params = useSnapshot<RibbonParams>();
 
   return (
     <RibbonScene params={params}>
-      <VisualTestPause />
+      <VisualTestPause key={params.mode} />
     </RibbonScene>
   );
 }
@@ -54,7 +58,7 @@ const MODE_OPTIONS = [
 function RibbonDemo() {
   return (
     <DemoPoster
-      alt="Ribbon shader preview: a band of fine violet strands waving across a dark backdrop, pinched into bright knots where it turns over"
+      alt="Ribbon shader preview: a band of fine violet and blue strands waving across a dark backdrop, pinched into bright knots where it turns over"
       src={POSTER_SRC}
     >
       <LiveRibbonScene />
