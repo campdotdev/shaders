@@ -741,15 +741,18 @@ describe('Swells', () => {
 
   // Mode 1 only: outside a scene there is nowhere to draw, so Swells follows
   // its signals without a scheduler to wake and listens to nothing on the
-  // page.
+  // page, not even with a sway that follows the pointer.
   it('does nothing outside a ShaderScene', () => {
     const addListener = vi.spyOn(window, 'addEventListener');
+    const requestFrame = vi.fn(() => 0);
     const altitude = makeSignal(1);
 
-    render(<Swells altitude={altitude.signal} />);
+    vi.stubGlobal('requestAnimationFrame', requestFrame);
+    render(<Swells altitude={altitude.signal} parallax={1} parallaxCenter="cursor" />);
 
     expect(() => altitude.set(2)).not.toThrow();
     expect(addListener).not.toHaveBeenCalled();
+    expect(requestFrame).not.toHaveBeenCalled();
   });
 });
 
