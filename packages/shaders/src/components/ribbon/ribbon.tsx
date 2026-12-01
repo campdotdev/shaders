@@ -2,11 +2,9 @@
 
 // Public face of the Ribbon: owns the props, their JSDoc, and their
 // defaults, then delegates to RibbonShader (./shader.tsx), which draws a
-// band of fine strands that waves along its length and turns over on
-// itself. Where the ribbon turns edge-on, its strands crowd into a bright
-// knot. Stripes of color run down its strands. The Ribbon draws only its
-// strands, as light in glow mode and as ink in ink mode, so stack it above
-// a dark Source or a light one inside a <ShaderScene>.
+// band of fine striped strands that waves and turns over on itself. The
+// Ribbon draws only its strands, as light in glow mode and as ink in ink
+// mode, so stack it above a dark Source or a light one in a <ShaderScene>.
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
 import { type RibbonMode, RibbonShader } from './shader.js';
 import type { RibbonTuning } from './tuning.js';
@@ -40,8 +38,8 @@ export interface RibbonProps {
    */
   stripeCount?: AnimatableProp<number>;
   /**
-   * How fast the stripes drift sideways across the strands. At 1 a stripe
-   * crosses the whole ribbon in about 25 seconds. 0 holds the stripes
+   * How fast the stripes drift sideways across the strands. At 1 the three
+   * stripes move by one repeat in about 12 seconds. 0 holds the stripes
    * still, and a negative drift sends them the other way. Defaults to 1.
    * Accepts a static value or an animation signal.
    */

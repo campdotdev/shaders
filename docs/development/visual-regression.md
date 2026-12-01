@@ -14,7 +14,7 @@ Three changes do invalidate baselines: a change to the shader's output, to the a
 
 ## Two platform baselines
 
-Each baseline has two committed snapshots. `<spec>` is the spec file's name, and `<snapshot>` is the name the spec passes to `toHaveScreenshot`. That name is usually `<spec>-default`, but `cursor-ripple`, `strand`, and `wave-field` use `-probe`, `cursor-spotlight` uses `-lit`, `cursor-trail` uses `-moving` and `-held`, and `fractal-noise` adds `-angle-stretch`.
+Each baseline has two committed snapshots. `<spec>` is the spec file's name, and `<snapshot>` is the name the spec passes to `toHaveScreenshot`. That name is usually `<spec>-default`, but `cursor-ripple`, `strand`, and `wave-field` use `-probe`, `cursor-spotlight` uses `-lit`, `cursor-trail` uses `-moving` and `-held`, `fractal-noise` adds `-angle-stretch`, and `ribbon` adds `-ink`.
 
 ```
 visual/<spec>.spec.ts-snapshots/

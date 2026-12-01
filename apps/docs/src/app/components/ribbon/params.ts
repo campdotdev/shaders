@@ -1,4 +1,4 @@
-import type { RibbonTuning } from '@camp-dev/shaders';
+import type { RibbonMode, RibbonTuning } from '@camp-dev/shaders';
 
 export interface RibbonParams {
   strandCount: number;
@@ -6,7 +6,7 @@ export interface RibbonParams {
   colors: [string, string];
   stripeCount: number;
   stripeDrift: number;
-  mode: 'glow' | 'ink';
+  mode: RibbonMode;
   width: number;
   swing: number;
   wavelength: number;

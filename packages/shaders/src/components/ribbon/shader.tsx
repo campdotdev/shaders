@@ -2,9 +2,8 @@
 
 // The Ribbon's lifecycle and its one quad. The strands are a mesh, drawn in
 // a pre-pass into a texture of their own (./strands.ts). This file mounts
-// that pass and the full-canvas quad that reads the texture and shapes the
-// summed colored light. In glow mode the quad adds it to the scene as
-// light, and in ink mode it lays it over the scene as ink. The scene pass
+// that pass and the full-canvas quad that reads the texture and turns the
+// summed colored light into light for glow or into ink. The scene pass
 // still holds one quad per Source (ADR 0008).
 import { useEffect, useMemo, useRef } from 'react';
 
@@ -34,11 +33,13 @@ import {
 // Higher makes a `speed` of 1 livelier.
 const DRIFT_PACE = 0.15;
 
-// How fast the stripes cross the ribbon at a `stripeDrift` of 1, in ribbon
-// widths per second. At 0.04 a stripe takes 25 seconds to go from the first
-// strand to the last: slow enough to miss at a glance, like the waves'
-// drift. Higher makes a `stripeDrift` of 1 livelier.
-const STRIPE_PACE = 0.04;
+// How fast the stripes move at a `stripeDrift` of 1, in repeats of the
+// three-stripe palette per second. At 0.08 the pattern moves one repeat
+// every 12.5 seconds, so at a `stripeCount` of 2 a stripe takes 25 seconds
+// to go from the first strand to the last: slow enough to miss at a
+// glance, like the waves' drift. Higher makes a `stripeDrift` of 1
+// livelier.
+const STRIPE_PACE = 0.08;
 
 /** Whether a rate is a literal 0. An animation signal might move later, so it never counts. */
 const isStill = (rate: AnimatableProp<number>) => typeof rate === 'number' && rate === 0;
@@ -420,7 +421,7 @@ export function RibbonShader({
         first: palette.first,
         second: palette.second,
         stripeCount: stripeCountUniform,
-        // Scaling the phase makes a `stripeDrift` of 1 cross at STRIPE_PACE.
+        // Scaling the phase makes a `stripeDrift` of 1 move at STRIPE_PACE.
         drift: stripePhase.mul(STRIPE_PACE),
       },
       // Scaling the phase makes a `speed` of 1 drift at DRIFT_PACE.

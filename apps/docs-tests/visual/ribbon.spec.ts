@@ -113,7 +113,7 @@ test('Ribbon — dark gaps separate the strands', async ({ page }) => {
 // A lone strand keeps its stripe's color, which is strong in one or two
 // channels and weak in the rest. A knot burns out to white, where all three
 // channels reach the display's limit. So a pixel's weakest channel shows a
-// knot whatever the stripes' colors are, and each column's brightest
+// knot in either of the default stripe colors, and each column's brightest
 // weakest-channel is measured here. On macOS the knots reached 1 against a
 // median column of 0.42.
 test('Ribbon — the knots burn brighter than the rest', async ({ page }) => {

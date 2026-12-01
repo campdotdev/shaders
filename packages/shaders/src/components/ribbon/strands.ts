@@ -2,8 +2,7 @@
 // before the scene draws. It builds the strand mesh, the material that
 // places, colors, and lights each strand, and the camera, and hands them to
 // a mesh pass (src/runtime/mesh-pass). The Ribbon's quad in ./shader.tsx
-// then reads the texture. No React here, so the lifecycle in shader.tsx
-// stays one effect.
+// then reads the texture. No React here: shader.tsx owns the lifecycle.
 import { max, mix, type ShaderNodeObject, uniform, varying, vec4 } from 'three/tsl';
 import {
   AdditiveBlending,
@@ -26,7 +25,7 @@ import {
 import type { ShaderContextValue } from '../../react/context/shader-context.js';
 import type { ResizeSignal, ResizeValue } from '../../react/hooks/use-resize/use-resize.js';
 import { createMeshPass } from '../../runtime/mesh-pass/mesh-pass.js';
-import { stripeColor } from './stripes.js';
+import { stripeColor, type StripeInputs } from './stripes.js';
 import type { RibbonTuningUniforms } from './tuning.js';
 
 type TSLValue = ShaderNodeObject<Node>;
@@ -79,17 +78,12 @@ export interface RibbonShape {
   depthContrast: TSLNode;
 }
 
-/** The Ribbon's color props, each a uniform the shader reads. */
-export interface RibbonStripes {
-  /** The first color, as a vec3 uniform that holds OKLab, not rgb. */
-  first: TSLNode;
-  /** The second color, in OKLab the same way. */
-  second: TSLNode;
-  /** How many times the palette repeats across the ribbon. */
-  stripeCount: TSLNode;
-  /** How far the stripes have drifted across the ribbon, in ribbon widths, as a float node. */
-  drift: TSLNode;
-}
+/**
+ * What the Ribbon's color props give the stripes: the two colors and the
+ * stripe count as uniforms, and how far the stripes have drifted as a node.
+ * The feel constants come from the tuning rig instead.
+ */
+export type RibbonStripes = Omit<StripeInputs, 'deepShade' | 'softness'>;
 
 export interface StrandPassInputs {
   /** The scene's plumbing: the renderer, the scheduler, and the pre-pass registry. */
@@ -102,7 +96,7 @@ export interface StrandPassInputs {
   sampleCount: number;
   /** The shape props, as uniforms. */
   shape: RibbonShape;
-  /** The color props, as uniforms. */
+  /** The colors, the stripe count, and the stripes' drift. */
   stripes: RibbonStripes;
   /** The drift phase that moves the ribbon's waves, as a float node. */
   driftPhase: TSLNode;
@@ -238,10 +232,7 @@ export function createStrandPass({
   // the strands it crosses, so each channel is held at 0 or above.
   const color = max(
     stripeColor(across, {
-      first: stripes.first,
-      second: stripes.second,
-      stripeCount: stripes.stripeCount,
-      drift: stripes.drift,
+      ...stripes,
       deepShade: tuning.deepShade,
       softness: tuning.stripeSoftness,
     }),
