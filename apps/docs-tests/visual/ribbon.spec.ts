@@ -3,10 +3,11 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { type CanvasPixels, readCanvasPixels, waitForShader } from './helpers';
 
-// The Ribbon (SHA-333) on its component page, at the page's defaults. Its
-// strands are a mesh drawn in a pre-pass, and the Source's quad turns their
-// summed energy into light. Headless Chromium runs the WebGL2 fallback, so
-// this is the check that the pre-pass draws there.
+// The Ribbon on its component page, at the page's defaults. Its strands are
+// a mesh drawn in a pre-pass, and the Source's quad turns their summed
+// colored light into light in glow mode and into ink in ink mode. Headless
+// Chromium runs the WebGL2 fallback, so this is the check that the pre-pass
+// draws there.
 const RIBBON = '/components/ribbon?visualTest=1';
 
 /**
@@ -109,28 +110,81 @@ test('Ribbon — dark gaps separate the strands', async ({ page }) => {
 });
 
 // Where the twist turns the ribbon edge-on, its strands pile into a knot.
-// The ribbon is violet, with little green. A lone strand keeps that color,
-// and a knot burns out to white, so its green rises to the display's limit
-// while red and blue, already near the limit, barely move. Green is the
-// channel that shows a knot, and each column's brightest green is measured
-// here. On macOS the knots reached 1 against a median column of 0.36. With
-// the twist at 0 the ribbon has no knots, and its brightest column was 1.18
-// times the median.
+// A lone strand keeps its stripe's color, which is strong in one or two
+// channels and weak in the rest. A knot burns out to white, where all three
+// channels reach the display's limit. So a pixel's weakest channel shows a
+// knot in either of the default stripe colors, and each column's brightest
+// weakest-channel is measured here. On macOS the knots reached 1 against a
+// median column of 0.42.
 test('Ribbon — the knots burn brighter than the rest', async ({ page }) => {
   await loadRibbon(page);
 
   const { width, height, rgb } = await readCanvasPixels(page);
-  const brightest = Array.from({ length: width }, (_, x) => {
-    let green = 0;
+  const whitest = Array.from({ length: width }, (_, x) => {
+    let weakest = 0;
 
-    for (let y = 0; y < height; y += 1) green = Math.max(green, toLight(rgb(x, y)[1]));
+    for (let y = 0; y < height; y += 1) {
+      weakest = Math.max(weakest, Math.min(...rgb(x, y).map(toLight)));
+    }
 
-    return green;
+    return weakest;
   });
-  const median = [...brightest].sort((a, b) => a - b)[Math.floor(width / 2)]!;
+  const median = [...whitest].sort((a, b) => a - b)[Math.floor(width / 2)]!;
 
   expect(median, 'the median column is lit').toBeGreaterThan(0.1);
-  expect(Math.max(...brightest), 'brightest column against the median').toBeGreaterThanOrEqual(
+  expect(Math.max(...whitest), 'whitest column against the median').toBeGreaterThanOrEqual(
     median * 2,
   );
+});
+
+// ---- Ink mode
+
+/**
+ * Switches the demo to ink and waits for its new held frame. The demo puts
+ * a sheet of off-white paper, a LinearGradient, under the Ribbon in ink
+ * mode, and remounts its pause on the mode, so the ready flag goes up again
+ * once the ink frame is held.
+ */
+async function switchToInk(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    (window as unknown as { __shadersTestReady?: boolean }).__shadersTestReady = false;
+  });
+  await page.getByRole('combobox', { name: 'Mode', exact: true }).click();
+  await page.getByRole('option', { name: 'Ink', exact: true }).click();
+  await waitForShader(page);
+}
+
+test('Ribbon — ink over a light Source', async ({ page }) => {
+  await loadRibbon(page);
+  await switchToInk(page);
+  await expect(page.locator('canvas').first()).toHaveScreenshot('ribbon-ink.png');
+});
+
+// The canvas's outermost rows can hold the page's edge, not the scene, so
+// the ink check leaves this many rows out at the top and the bottom.
+const EDGE_ROWS = 4;
+
+// Ink covers what is beneath it, where glow adds light to it. Over paper,
+// added light would leave every pixel as light as the paper or lighter, and
+// the ribbon would vanish. So in each column of pixels the darkest pixel, a
+// strand, is compared with a pixel of bare paper near the top. A baseline
+// regenerated from a build whose ink mode emitted light would pass its own
+// screenshot and fail here. On macOS the paper's light was 0.89 or more,
+// and the darkest pixel was 0.12 to 0.39 of its paper, 0.19 in the median
+// column.
+test('Ribbon — ink draws its strands darker than the paper beneath', async ({ page }) => {
+  await loadRibbon(page);
+  await switchToInk(page);
+
+  const pixels = await readCanvasPixels(page);
+  const columns = Array.from({ length: pixels.width }, (_, x) =>
+    columnLight(pixels, x).slice(EDGE_ROWS, -EDGE_ROWS),
+  );
+  const paper = columns.map((column) => column[0]!);
+  // Each column's darkest pixel as a share of its paper, sorted.
+  const shares = columns.map((column, x) => Math.min(...column) / paper[x]!).sort((a, b) => a - b);
+  const median = shares[Math.floor(shares.length / 2)]!;
+
+  expect(Math.min(...paper), 'the paper is light in every column').toBeGreaterThan(0.6);
+  expect(median, "the median column's darkest pixel, as a share of its paper").toBeLessThan(0.5);
 });

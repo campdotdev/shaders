@@ -135,7 +135,7 @@ export const COMPONENTS = {
   },
   ribbon: {
     description:
-      'A band of fine glowing strands that waves along its length and turns over on itself. Where it turns edge-on, the strands crowd into a bright knot. Draws only its strands, so the page or a Source beneath shows through.',
+      'A band of fine strands that waves along its length and turns over on itself. Where it turns edge-on, the strands crowd into a knot. Stripes of two colors and a deep shade of the first run down the strands and drift across them. Draws only its strands, as light over a dark Source or as ink over a light one.',
     category: 'scenes',
   },
   'simplex-noise': {

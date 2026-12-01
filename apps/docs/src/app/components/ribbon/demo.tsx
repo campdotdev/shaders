@@ -10,11 +10,13 @@ import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
 import {
+  ColorInput,
   ControlPanel,
   ControlsProvider,
   createControlStore,
   DemoLayout,
   Section,
+  SelectInput,
   SliderInput,
   useSnapshot,
 } from '@/components/controls';
@@ -31,21 +33,32 @@ const RibbonScene = dynamic(() => import('./scene'), { ssr: false });
  * whole-object subscriber, kept in a component with nothing under it but the
  * scene, so a slider drag re-renders only the scene (the demo-store gotcha
  * in docs/agents/docs-site.md).
+ *
+ * VisualTestPause holds the scene on one frame for a visual spec. Keyed on
+ * the mode, it remounts when the mode changes and holds a new frame, so a
+ * spec can capture ink after glow.
  */
 function LiveRibbonScene() {
   const params = useSnapshot<RibbonParams>();
 
   return (
     <RibbonScene params={params}>
-      <VisualTestPause />
+      <VisualTestPause key={params.mode} />
     </RibbonScene>
   );
 }
 
+// Glow adds light and ink covers. The scene puts a sheet of paper under the
+// ribbon in ink mode (./scene.tsx).
+const MODE_OPTIONS = [
+  { label: 'Glow', value: 'glow' },
+  { label: 'Ink', value: 'ink' },
+];
+
 function RibbonDemo() {
   return (
     <DemoPoster
-      alt="Ribbon shader preview: a band of fine violet strands waving across a dark backdrop, pinched into bright knots where it turns over"
+      alt="Ribbon shader preview: a band of fine violet and blue strands waving across a dark backdrop, pinched into bright knots where it turns over"
       src={POSTER_SRC}
     >
       <LiveRibbonScene />
@@ -61,6 +74,12 @@ function RibbonFields() {
         <SliderInput label="Strand count" max={160} min={1} path="strandCount" step={1} />
         <SliderInput label="Strand width" max={12} min={0.5} path="strandWidth" step={0.1} />
       </Section>
+      <Section title="Color">
+        <SelectInput label="Mode" options={MODE_OPTIONS} path="mode" />
+        <ColorInput label="First color" path="colors.0" />
+        <ColorInput label="Second color" path="colors.1" />
+        <SliderInput label="Stripe count" max={8} min={0} path="stripeCount" step={0.1} />
+      </Section>
       <Section title="Shape">
         <SliderInput label="Width" max={0.8} min={0.02} path="width" step={0.01} />
         <SliderInput label="Swing" max={0.5} min={0} path="swing" step={0.01} />
@@ -73,6 +92,7 @@ function RibbonFields() {
       <Section title="Motion">
         <SliderInput label="Speed" max={5} min={-5} path="speed" step={0.01} />
         <SliderInput label="Twist roll" max={1} min={-1} path="twistRoll" step={0.01} />
+        <SliderInput label="Stripe drift" max={10} min={-10} path="stripeDrift" step={0.1} />
       </Section>
       {/* TEMPORARY (build-phase tuning only). Removed at the defaults gate. */}
       <Section title="Tuning (dev)">
@@ -108,6 +128,15 @@ function RibbonFields() {
         <SliderInput label="Peak" max={5} min={1} path="tuning.peak" step={0.01} />
         <SliderInput label="Near widen" max={2} min={0} path="tuning.nearWiden" step={0.01} />
         <SliderInput label="Near brighten" max={2} min={0} path="tuning.nearBrighten" step={0.01} />
+        <SliderInput label="Deep shade" max={1} min={0} path="tuning.deepShade" step={0.01} />
+        <SliderInput
+          label="Stripe softness"
+          max={1}
+          min={0.01}
+          path="tuning.stripeSoftness"
+          step={0.01}
+        />
+        <SliderInput label="Ink density" max={20} min={0.2} path="tuning.inkDensity" step={0.1} />
         <SliderInput label="Sample count" max={721} min={16} path="tuning.sampleCount" step={1} />
       </Section>
     </>

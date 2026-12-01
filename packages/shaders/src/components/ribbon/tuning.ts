@@ -41,6 +41,20 @@ const RIBBON_TUNING_DEFAULTS = {
   // near edge looks like a separate band.
   nearWiden: 0.6,
   nearBrighten: 0.6,
+  // How light the deep shade is, as a share of the first color's OKLab
+  // lightness, from 0 to 1. The deep shade is the palette's third color. At
+  // 1 it is the first color again, and lower darkens it toward black. Light
+  // falls with the cube of this, so 0.6 keeps about a fifth of the light.
+  deepShade: 0.6,
+  // How softly one stripe blends into the next, from 0.01 to 1. Near 0
+  // every strand takes one of the three colors outright. At 1 the stripes
+  // melt into each other and most strands are a blend.
+  stripeSoftness: 0.6,
+  // Ink mode only: how fast energy turns into coverage. Coverage reaches
+  // about 63% where energy x inkDensity is 1. Higher makes each strand a
+  // more solid line and fills the knots in sooner. Lower thins the ink
+  // toward a wash.
+  inkDensity: 4,
 };
 
 /** The feel constants that ride uniforms. */
@@ -84,6 +98,9 @@ const TUNING_NAMES = [
   'peak',
   'nearWiden',
   'nearBrighten',
+  'deepShade',
+  'stripeSoftness',
+  'inkDensity',
 ] as const satisfies readonly TuningName[];
 
 /**
@@ -113,6 +130,9 @@ export function useRibbonTuning(tuning: RibbonTuning | undefined): RibbonTuningU
       peak: uniform(start.peak),
       nearWiden: uniform(start.nearWiden),
       nearBrighten: uniform(start.nearBrighten),
+      deepShade: uniform(start.deepShade),
+      stripeSoftness: uniform(start.stripeSoftness),
+      inkDensity: uniform(start.inkDensity),
     };
   }, []);
 

@@ -5,8 +5,8 @@ import {
   type Color,
   HalfFloatType,
   type Mesh,
-  RedFormat,
   type RenderTarget,
+  RGBAFormat,
   Scene,
   UnsignedByteType,
   type WebGPURenderer,
@@ -157,7 +157,7 @@ const strandsIn = (drawn: { children: unknown[] }) => {
 describe('Ribbon', () => {
   // Strict Mode mounts, unmounts, and mounts again, so a leaked
   // registration from the first mount would draw the strands twice a frame.
-  it('draws its strands in one pre-pass, into a one-channel half-float texture', () => {
+  it('draws its strands in one pre-pass, into a four-channel half-float texture', () => {
     const renderer = makeRenderer();
     const scene = makeScene(renderer);
     const { unmount } = render(<Ribbon />, { wrapper: scene.Wrapper });
@@ -167,7 +167,7 @@ describe('Ribbon', () => {
     const { texture, drawn } = drawPrePass(renderer, live[0]!);
 
     expect(texture.type).toBe(HalfFloatType);
-    expect(texture.format).toBe(RedFormat);
+    expect(texture.format).toBe(RGBAFormat);
     expect(strandsIn(drawn)).toBe(64);
     // The scene pass holds the Ribbon's one quad, never its strands.
     expect(scene.scene.children).toHaveLength(1);
@@ -228,6 +228,25 @@ describe('Ribbon', () => {
     expect(strandsIn(drawPrePass(renderer, live[0]!).drawn)).toBe(12);
   });
 
+  // The colors and the stripe count ride uniforms, so a color picked in a
+  // panel recompiles nothing and the strand mesh stays as it is.
+  it('keeps the strand mesh and the quad material when the colors or stripeCount change', () => {
+    const scene = makeScene(makeRenderer());
+    const { rerender } = render(<Ribbon colors={['#ff0000', '#0000ff']} stripeCount={2} />, {
+      wrapper: scene.Wrapper,
+    });
+    const first = scene.livePrePasses()[0]!;
+    const { material } = scene.scene.children[0] as Mesh;
+
+    scene.scheduler.requestRender.mockClear();
+    rerender(<Ribbon colors={['#00ff00', '#0000ff']} stripeCount={5} />);
+
+    expect(scene.livePrePasses()).toEqual([first]);
+    expect((scene.scene.children[0] as Mesh).material).toBe(material);
+    // A parked scene repaints nothing on a bare uniform write.
+    expect(scene.scheduler.requestRender).toHaveBeenCalled();
+  });
+
   // three draws transparent meshes in the order they were created when
   // nothing else separates them. A strand rebuild that made a new quad would
   // move the Ribbon in front of a later Source that the JSX order put on top.
@@ -242,10 +261,24 @@ describe('Ribbon', () => {
     expect(scene.scene.children).toEqual([quad]);
     expect(quad.material).not.toBe(material);
   });
+
+  // Glow and ink are two different outputs of the quad, so the mode is
+  // baked into its material. The quad itself stays, for the draw order.
+  it('builds a new quad material when the mode changes, on the same quad', () => {
+    const scene = makeScene(makeRenderer());
+    const { rerender } = render(<Ribbon mode="glow" />, { wrapper: scene.Wrapper });
+    const quad = scene.scene.children[0] as Mesh;
+    const { material } = quad;
+
+    rerender(<Ribbon mode="ink" />);
+
+    expect(scene.scene.children).toEqual([quad]);
+    expect(quad.material).not.toBe(material);
+  });
 });
 
-// The scene parks when every component votes still. The Ribbon moves by two
-// rates, so it is still only when both are a literal 0.
+// The scene parks when every component votes still. The Ribbon moves by
+// three rates, so it is still only when all three are a literal 0.
 describe('Ribbon idle vote', () => {
   it('votes animated at its defaults', () => {
     const scene = makeScene(makeRenderer());
@@ -265,10 +298,18 @@ describe('Ribbon idle vote', () => {
     expect(scene.scheduler.setIdle).toHaveBeenLastCalledWith(false);
   });
 
-  it('votes idle when speed and twistRoll are both 0', () => {
+  it('votes animated while the stripes drift', () => {
     const scene = makeScene(makeRenderer());
 
-    render(<Ribbon speed={0} twistRoll={0} />, { wrapper: scene.Wrapper });
+    render(<Ribbon speed={0} stripeDrift={0.5} twistRoll={0} />, { wrapper: scene.Wrapper });
+
+    expect(scene.scheduler.setIdle).toHaveBeenLastCalledWith(false);
+  });
+
+  it('votes idle when speed, twistRoll, and stripeDrift are all 0', () => {
+    const scene = makeScene(makeRenderer());
+
+    render(<Ribbon speed={0} stripeDrift={0} twistRoll={0} />, { wrapper: scene.Wrapper });
 
     expect(scene.scheduler.setIdle).toHaveBeenLastCalledWith(true);
   });
