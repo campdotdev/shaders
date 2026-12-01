@@ -5,6 +5,7 @@ export interface RibbonParams {
   strandWidth: number;
   colors: [string, string];
   stripeCount: number;
+  stripeDrift: number;
   width: number;
   swing: number;
   wavelength: number;
@@ -28,6 +29,7 @@ export const INITIAL: RibbonParams = {
   strandWidth: 3,
   colors: ['oklch(0.62 0.24 295)', 'oklch(0.68 0.19 250)'],
   stripeCount: 2,
+  stripeDrift: 1,
   width: 0.25,
   swing: 0.15,
   wavelength: 1.6,

@@ -24,6 +24,7 @@ export default function RibbonScene({
         strandCount={params.strandCount}
         strandWidth={params.strandWidth}
         stripeCount={params.stripeCount}
+        stripeDrift={params.stripeDrift}
         swing={params.swing}
         tuning={params.tuning}
         twist={params.twist}

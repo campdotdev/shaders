@@ -1,8 +1,8 @@
 // The Ribbon's stripes: which color a strand takes from its place across the
 // ribbon. A stripe is a run of neighboring strands in one color, and it
-// keeps that color down the strand's whole length. The strand pre-pass in
-// ./strands.ts calls this once per vertex and paints the strand with the
-// answer.
+// runs the strand's whole length. Over time the stripes drift sideways,
+// from strand to strand. The strand pre-pass in ./strands.ts calls this
+// once per vertex and paints the strand with the answer.
 import { abs, float, fract, max, min, type ShaderNodeObject, smoothstep, vec3 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 
@@ -23,6 +23,8 @@ export interface StripeInputs {
   second: TSLNode;
   /** How many times the palette repeats across the ribbon, as a float. */
   stripeCount: TSLNode;
+  /** How far the stripes have drifted across the ribbon, in ribbon widths, as a float. */
+  drift: TSLNode;
   /** How light the deep shade is, as a share of the first color's lightness, from 0 to 1. */
   deepShade: TSLNode;
   /** How softly one stripe blends into the next, from near 0, hard edges, to 1. */
@@ -35,7 +37,7 @@ export interface StripeInputs {
  */
 export function stripeColor(
   across: TSLValue,
-  { first, second, stripeCount, deepShade, softness }: StripeInputs,
+  { first, second, stripeCount, drift, deepShade, softness }: StripeInputs,
 ): TSLValue {
   // ---------------------------------------------
   // The palette
@@ -56,13 +58,22 @@ export function stripeColor(
   // ---------------------------------------------
   // Where the strand sits in the palette
   // ---------------------------------------------
-  // across x stripeCount counts repeats: with a count of 2 it runs from 0 to
-  // 2 over the ribbon's width. fract() keeps the part after the decimal
-  // point, so the value climbs from 0 to 1 once per repeat and starts over.
-  // Times 3 it is a place on a loop of three stops: the first color at 0,
-  // the second at 1, the deep shade at 2, and the first again at 3. A count
-  // of 0 puts every strand at 0, the first color.
-  const place = fract(across.mul(stripeCount)).mul(3);
+  // The drift comes off `across` first. A strand then reads the pattern from
+  // a spot that slides backward across the ribbon as the drift grows, so the
+  // stripes themselves move forward, toward the last strand. A negative
+  // drift moves them the other way.
+  //
+  // Times stripeCount, the result counts repeats: with a count of 2 it runs
+  // through 2 of them over the ribbon's width. fract() keeps the part after
+  // the decimal point, so the value climbs from 0 to 1 once per repeat and
+  // starts over, which is also what lets the drift grow forever: a stripe
+  // that leaves one edge of the ribbon comes back in at the other. Times 3
+  // it is a place on a loop of three stops: the first color at 0, the second
+  // at 1, the deep shade at 2, and the first again at 3.
+  //
+  // The count multiplies the drift too, so a count of 0 puts every strand
+  // at 0, the first color, however far the stripes have drifted.
+  const place = fract(across.sub(drift).mul(stripeCount)).mul(3);
 
   // ---------------------------------------------
   // How much of each color

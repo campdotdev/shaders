@@ -39,6 +39,13 @@ export interface RibbonProps {
    */
   stripeCount?: AnimatableProp<number>;
   /**
+   * How fast the stripes drift sideways across the strands. At 1 a stripe
+   * crosses the whole ribbon in about 25 seconds. 0 holds the stripes
+   * still, and a negative drift sends them the other way. Defaults to 1.
+   * Accepts a static value or an animation signal.
+   */
+  stripeDrift?: AnimatableProp<number>;
+  /**
    * How wide the ribbon is where it lies flat, from its first strand to its
    * last, in units of the canvas height. 0.25 is a quarter of the canvas
    * tall. Defaults to 0.25. Accepts a static value or an animation signal.
@@ -113,6 +120,7 @@ export function Ribbon({
   strandWidth = 3,
   colors = DEFAULT_COLORS,
   stripeCount = 2,
+  stripeDrift = 1,
   width = 0.25,
   swing = 0.15,
   wavelength = 1.6,
@@ -134,6 +142,7 @@ export function Ribbon({
       strandCount={strandCount}
       strandWidth={strandWidth}
       stripeCount={stripeCount}
+      stripeDrift={stripeDrift}
       swing={swing}
       tuning={tuning}
       twist={twist}

@@ -79,6 +79,7 @@ function RibbonFields() {
       <Section title="Motion">
         <SliderInput label="Speed" max={5} min={-5} path="speed" step={0.01} />
         <SliderInput label="Twist roll" max={1} min={-1} path="twistRoll" step={0.01} />
+        <SliderInput label="Stripe drift" max={10} min={-10} path="stripeDrift" step={0.1} />
       </Section>
       {/* TEMPORARY (build-phase tuning only). Removed at the defaults gate. */}
       <Section title="Tuning (dev)">

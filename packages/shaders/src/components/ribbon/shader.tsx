@@ -28,6 +28,12 @@ import { DEFAULT_SAMPLE_COUNT, type RibbonTuning, useRibbonTuning } from './tuni
 // Higher makes a `speed` of 1 livelier.
 const DRIFT_PACE = 0.15;
 
+// How fast the stripes cross the ribbon at a `stripeDrift` of 1, in ribbon
+// widths per second. At 0.04 a stripe takes 25 seconds to go from the first
+// strand to the last: slow enough to miss at a glance, like the waves'
+// drift. Higher makes a `stripeDrift` of 1 livelier.
+const STRIPE_PACE = 0.04;
+
 /** Whether a rate is a literal 0. An animation signal might move later, so it never counts. */
 const isStill = (rate: AnimatableProp<number>) => typeof rate === 'number' && rate === 0;
 
@@ -52,6 +58,12 @@ export interface RibbonShaderProps {
    * allowed. Accepts a static value or an animation signal.
    */
   stripeCount: AnimatableProp<number>;
+  /**
+   * How fast the stripes drift sideways across the strands. 0 holds them
+   * still, and a negative drift sends them the other way. Accepts a static
+   * value or an animation signal.
+   */
+  stripeDrift: AnimatableProp<number>;
   /**
    * How wide the ribbon is where it lies flat, from its first strand to its
    * last, in units of the canvas height. Accepts a static value or an
@@ -118,6 +130,7 @@ export function RibbonShader({
   strandWidth,
   colors,
   stripeCount,
+  stripeDrift,
   width,
   swing,
   wavelength,
@@ -131,10 +144,10 @@ export function RibbonShader({
 }: RibbonShaderProps) {
   const shaderContext = useShaderContext();
 
-  // With both rates at a literal 0, nothing on screen ever changes. Telling
-  // the scene lets its frame scheduler park instead of redrawing the same
-  // ribbon. A prop change still asks for a frame of its own.
-  useStaticSceneHint(isStill(speed) && isStill(twistRoll));
+  // With all three rates at a literal 0, nothing on screen ever changes.
+  // Telling the scene lets its frame scheduler park instead of redrawing
+  // the same ribbon. A prop change still asks for a frame of its own.
+  useStaticSceneHint(isStill(speed) && isStill(twistRoll) && isStill(stripeDrift));
 
   // The shape props, each as a uniform: a value the shader reads that JS
   // can change without a rebuild. A slider drag or an animation signal
@@ -173,10 +186,11 @@ export function RibbonShader({
 
   // Each rate is integrated on the CPU into a phase uniform (rate x delta
   // per frame), so a change of rate speeds the ribbon up from where it is
-  // instead of jumping it. Both follow the engine's reduced-motion time
-  // scale.
+  // instead of jumping it. All three follow the engine's reduced-motion
+  // time scale.
   const driftPhase = useAnimatableSpeed(speed);
   const twistPhase = useAnimatableSpeed(twistRoll);
+  const stripePhase = useAnimatableSpeed(stripeDrift);
 
   // TEMPORARY: the feel constants as uniforms, and the one that isn't.
   const tuningUniforms = useRibbonTuning(tuning);
@@ -245,6 +259,8 @@ export function RibbonShader({
         first: palette.first,
         second: palette.second,
         stripeCount: stripeCountUniform,
+        // Scaling the phase makes a `stripeDrift` of 1 cross at STRIPE_PACE.
+        drift: stripePhase.mul(STRIPE_PACE),
       },
       // Scaling the phase makes a `speed` of 1 drift at DRIFT_PACE.
       driftPhase: driftPhase.mul(DRIFT_PACE),
@@ -343,6 +359,7 @@ export function RibbonShader({
     palette,
     driftPhase,
     twistPhase,
+    stripePhase,
     tuningUniforms,
   ]);
 

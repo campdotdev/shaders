@@ -263,8 +263,8 @@ describe('Ribbon', () => {
   });
 });
 
-// The scene parks when every component votes still. The Ribbon moves by two
-// rates, so it is still only when both are a literal 0.
+// The scene parks when every component votes still. The Ribbon moves by
+// three rates, so it is still only when all three are a literal 0.
 describe('Ribbon idle vote', () => {
   it('votes animated at its defaults', () => {
     const scene = makeScene(makeRenderer());
@@ -284,10 +284,18 @@ describe('Ribbon idle vote', () => {
     expect(scene.scheduler.setIdle).toHaveBeenLastCalledWith(false);
   });
 
-  it('votes idle when speed and twistRoll are both 0', () => {
+  it('votes animated while the stripes drift', () => {
     const scene = makeScene(makeRenderer());
 
-    render(<Ribbon speed={0} twistRoll={0} />, { wrapper: scene.Wrapper });
+    render(<Ribbon speed={0} stripeDrift={0.5} twistRoll={0} />, { wrapper: scene.Wrapper });
+
+    expect(scene.scheduler.setIdle).toHaveBeenLastCalledWith(false);
+  });
+
+  it('votes idle when speed, twistRoll, and stripeDrift are all 0', () => {
+    const scene = makeScene(makeRenderer());
+
+    render(<Ribbon speed={0} stripeDrift={0} twistRoll={0} />, { wrapper: scene.Wrapper });
 
     expect(scene.scheduler.setIdle).toHaveBeenLastCalledWith(true);
   });

@@ -87,6 +87,8 @@ export interface RibbonStripes {
   second: TSLNode;
   /** How many times the palette repeats across the ribbon. */
   stripeCount: TSLNode;
+  /** How far the stripes have drifted across the ribbon, in ribbon widths, as a float node. */
+  drift: TSLNode;
 }
 
 export interface StrandPassInputs {
@@ -227,7 +229,8 @@ export function createStrandPass({
   // ---------------------------------------------
   // Which stripe the strand is in, from its place across the ribbon
   // (./stripes.ts). `across` is the same at every vertex of a strand, so the
-  // strand is one color from end to end.
+  // strand is one color from end to end, and the drift changes that color
+  // over time.
   //
   // The blend between two stripes can land a little outside what a display
   // shows, with a channel below 0, and so can a vivid oklch() color. Light
@@ -238,6 +241,7 @@ export function createStrandPass({
       first: stripes.first,
       second: stripes.second,
       stripeCount: stripes.stripeCount,
+      drift: stripes.drift,
       deepShade: tuning.deepShade,
       softness: tuning.stripeSoftness,
     }),
