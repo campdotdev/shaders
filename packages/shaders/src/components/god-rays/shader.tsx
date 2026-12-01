@@ -122,6 +122,12 @@ export interface GodRaysShaderProps {
   speed: AnimatableProp<number>;
 }
 
+// GodRays' default ray origin, just above the top edge, so the rays fall into
+// the canvas from off-screen. A "cursor" center rests here while the pointer
+// is off the canvas. It repeats the literal default in god-rays.tsx, because
+// the docs site reads each prop default as a literal from that file.
+const DEFAULT_CENTER: readonly [number, number] = [0.5, -0.05];
+
 // Converts the density dial (rays per revolution) into the radius of the
 // circle the noise is sampled on. Simplex features are ~1 unit wide, so a
 // circle of circumference N passes ~N features per revolution:
@@ -329,7 +335,10 @@ export function GodRaysShader({
   // screenOrigin converts the prop's screen-style coordinates (y grows
   // downward, like CSS) into uv space, where v grows upward — same as
   // RadialGradient. Without it, lowering the center would raise the rays.
-  const centerUniform = useAnimatablePoint(center, { screenOrigin: true });
+  const centerUniform = useAnimatablePoint(center, {
+    screenOrigin: true,
+    cursorInitial: DEFAULT_CENTER,
+  });
 
   // ---------------------------------------------
   // Track the canvas aspect ratio
