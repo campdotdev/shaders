@@ -348,6 +348,27 @@ describe('useAnimatablePoint', () => {
       scene.dispose();
     });
 
+    // A position prop fed 'cursor' reacts only while the pointer is over the
+    // canvas. CursorInput keeps extrapolating its target past the canvas
+    // edges, so without this the point would follow a pointer anywhere on
+    // the page.
+    it('settles at its rest point when the pointer leaves the canvas', () => {
+      const scene = makeScene();
+      const { result } = renderHook(() => useAnimatablePoint('cursor'), {
+        wrapper: scene.Wrapper,
+      });
+
+      movePointer(250, 750);
+      movePointer(3000, 750);
+      expect(read(result.current).x).toBe(0.5);
+      expect(read(result.current).y).toBe(0.5);
+
+      movePointer(3000, 100);
+      expect(read(result.current).x).toBe(0.5);
+      expect(read(result.current).y).toBe(0.5);
+      scene.dispose();
+    });
+
     it('converts the cursor with screenOrigin like any other pair', () => {
       const scene = makeScene();
       const { result } = renderHook(() => useAnimatablePoint('cursor', { screenOrigin: true }), {
