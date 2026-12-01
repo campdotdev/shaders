@@ -14,7 +14,8 @@ import { useShaderContext } from '../../react/hooks/use-shader-context/use-shade
 
 /**
  * The feel constants' starting values. The first eight are ribbonPath's own,
- * described beside RIBBON_PATH_TUNING_DEFAULTS. The rest are the Ribbon's.
+ * described beside RIBBON_PATH_TUNING_DEFAULTS. The rest are the Ribbon's,
+ * and the ones named pulse- shape its pulses of light.
  */
 const RIBBON_TUNING_DEFAULTS = {
   ...RIBBON_PATH_TUNING_DEFAULTS,
@@ -55,6 +56,34 @@ const RIBBON_TUNING_DEFAULTS = {
   // more solid line and fills the knots in sooner. Lower thins the ink
   // toward a wash.
   inkDensity: 4,
+  // The test pulse: 1 loops one pulse from the middle of the ribbon along
+  // every strand, and 0 turns it off. For shaping the pulse by eye before
+  // the cursor launches any.
+  pulseTest: 0,
+  // How fast a pulse's front runs along a strand, in canvas heights per
+  // second. Higher reaches further before the pulse fades.
+  pulseSpeed: 0.5,
+  // How long the tail behind the front is, in canvas heights: the light is
+  // down to about 37% this far back. Higher lights more of the strand at
+  // once.
+  pulseTail: 1.5,
+  // How long a pulse lasts on one strand, in seconds, from when that
+  // strand's pulse starts. It fades the whole way, so higher also keeps it
+  // bright for longer.
+  pulseLife: 2.5,
+  // How many times brighter than its own energy a strand is at the head of
+  // a new pulse. 1 shows no pulse at all.
+  pulseGain: 7,
+  // How long the last strand waits before its pulse starts, in seconds.
+  // Each strand's seed picks its wait, from none to all of this. 0 starts
+  // every strand together, in one line across the ribbon, and higher
+  // scatters them.
+  pulseStagger: 2,
+  // The dashes the tail is cut into: how long each lit dash is and how long
+  // the dark gap after it is, both in canvas heights. A gap of 0 gives one
+  // smooth tail.
+  pulseDashLength: 0.1,
+  pulseDashGap: 0.2,
 };
 
 /** The feel constants that ride uniforms. */
@@ -101,6 +130,14 @@ const TUNING_NAMES = [
   'deepShade',
   'stripeSoftness',
   'inkDensity',
+  'pulseTest',
+  'pulseSpeed',
+  'pulseTail',
+  'pulseLife',
+  'pulseGain',
+  'pulseStagger',
+  'pulseDashLength',
+  'pulseDashGap',
 ] as const satisfies readonly TuningName[];
 
 /**
@@ -133,6 +170,14 @@ export function useRibbonTuning(tuning: RibbonTuning | undefined): RibbonTuningU
       deepShade: uniform(start.deepShade),
       stripeSoftness: uniform(start.stripeSoftness),
       inkDensity: uniform(start.inkDensity),
+      pulseTest: uniform(start.pulseTest),
+      pulseSpeed: uniform(start.pulseSpeed),
+      pulseTail: uniform(start.pulseTail),
+      pulseLife: uniform(start.pulseLife),
+      pulseGain: uniform(start.pulseGain),
+      pulseStagger: uniform(start.pulseStagger),
+      pulseDashLength: uniform(start.pulseDashLength),
+      pulseDashGap: uniform(start.pulseDashGap),
     };
   }, []);
 

@@ -350,7 +350,12 @@ export function RibbonShader({
   // With all three rates at a literal 0, nothing on screen ever changes.
   // Telling the scene lets its frame scheduler park instead of redrawing
   // the same ribbon. A prop change still asks for a frame of its own.
-  useStaticSceneHint([speed, twistRoll, stripeDrift].every(isStill));
+  //
+  // TEMPORARY: the test pulse moves too, so the scene keeps drawing while
+  // it is on.
+  const pulseTestOn = (tuning?.pulseTest ?? 0) > 0;
+
+  useStaticSceneHint([speed, twistRoll, stripeDrift].every(isStill) && !pulseTestOn);
 
   // The shape props, each as a uniform: a value the shader reads that JS
   // can change without a rebuild. A slider drag or an animation signal
@@ -374,6 +379,10 @@ export function RibbonShader({
   const driftPhase = useAnimatableSpeed(speed);
   const twistPhase = useAnimatableSpeed(twistRoll);
   const stripePhase = useAnimatableSpeed(stripeDrift);
+
+  // TEMPORARY: the test pulse's clock, in seconds. A rate of 1 counts real
+  // time, and a rate of 0 stops it while the test pulse is off.
+  const pulseTestClock = useAnimatableSpeed(pulseTestOn ? 1 : 0);
 
   // TEMPORARY: the feel constants as uniforms, and the one that isn't.
   const tuningUniforms = useRibbonTuning(tuning);
@@ -427,6 +436,7 @@ export function RibbonShader({
       // Scaling the phase makes a `speed` of 1 drift at DRIFT_PACE.
       driftPhase: driftPhase.mul(DRIFT_PACE),
       twistPhase,
+      pulseTestClock,
       tuning: tuningUniforms,
     });
 
@@ -467,6 +477,7 @@ export function RibbonShader({
     driftPhase,
     twistPhase,
     stripePhase,
+    pulseTestClock,
     tuningUniforms,
   ]);
 

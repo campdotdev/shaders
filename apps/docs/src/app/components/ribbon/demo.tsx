@@ -138,6 +138,21 @@ function RibbonFields() {
         />
         <SliderInput label="Ink density" max={20} min={0.2} path="tuning.inkDensity" step={0.1} />
         <SliderInput label="Sample count" max={721} min={16} path="tuning.sampleCount" step={1} />
+        {/* 1 loops a test pulse from the middle of the ribbon, 0 turns it off. */}
+        <SliderInput label="Test pulse" max={1} min={0} path="tuning.pulseTest" step={1} />
+        <SliderInput label="Pulse speed" max={8} min={0.05} path="tuning.pulseSpeed" step={0.05} />
+        <SliderInput label="Pulse tail" max={3} min={0.01} path="tuning.pulseTail" step={0.01} />
+        <SliderInput label="Pulse life" max={8} min={0.1} path="tuning.pulseLife" step={0.05} />
+        <SliderInput label="Pulse gain" max={10} min={1} path="tuning.pulseGain" step={0.1} />
+        <SliderInput label="Pulse stagger" max={6} min={0} path="tuning.pulseStagger" step={0.05} />
+        <SliderInput
+          label="Dash length"
+          max={0.4}
+          min={0}
+          path="tuning.pulseDashLength"
+          step={0.005}
+        />
+        <SliderInput label="Dash gap" max={0.4} min={0} path="tuning.pulseDashGap" step={0.005} />
       </Section>
     </>
   );

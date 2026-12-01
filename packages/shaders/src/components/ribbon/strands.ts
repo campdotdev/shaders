@@ -3,7 +3,18 @@
 // places, colors, and lights each strand, and the camera, and hands them to
 // a mesh pass (src/runtime/mesh-pass). The Ribbon's quad in ./shader.tsx
 // then reads the texture. No React here: shader.tsx owns the lifecycle.
-import { max, mix, type ShaderNodeObject, uniform, varying, vec4 } from 'three/tsl';
+import {
+  abs,
+  fract,
+  max,
+  mix,
+  mod,
+  type ShaderNodeObject,
+  step,
+  uniform,
+  varying,
+  vec4,
+} from 'three/tsl';
 import {
   AdditiveBlending,
   HalfFloatType,
@@ -20,6 +31,7 @@ import {
   ribbonPath,
   strandAttributes,
   strandProfile,
+  travelingPulse,
   type TSLNode,
 } from '../../engine.js';
 import type { ShaderContextValue } from '../../react/context/shader-context.js';
@@ -50,6 +62,14 @@ const OVERHANG = 0.2;
 // far limit.
 const CAMERA_DISTANCE = 500;
 const CAMERA_REACH = 1000;
+
+// TEMPORARY: how long the test pulse rests between loops, in seconds, so
+// each loop reads as one pulse. Removed with the test pulse.
+const TEST_PULSE_REST = 0.5;
+
+// The shortest a dash and its gap may be together, in units. It only keeps
+// a division away from 0 when both sliders are at 0.
+const MIN_DASH_PERIOD = 0.0001;
 
 // ----------------------------------------------------------------------------
 // The pass
@@ -102,6 +122,11 @@ export interface StrandPassInputs {
   driftPhase: TSLNode;
   /** How far the twist has rolled along the ribbon, in turn-overs, as a float node. */
   twistPhase: TSLNode;
+  /**
+   * TEMPORARY: a clock for the test pulse, in seconds, as a float node. It
+   * runs only while the test pulse is on. Removed with the test pulse.
+   */
+  pulseTestClock: TSLNode;
   /** TEMPORARY: the feel constants, as uniforms (./tuning.ts). */
   tuning: RibbonTuningUniforms;
 }
@@ -133,6 +158,7 @@ export function createStrandPass({
   stripes,
   driftPhase,
   twistPhase,
+  pulseTestClock,
   tuning,
 }: StrandPassInputs): StrandPass | null {
   const renderer = shaderContext.renderer.three;
@@ -216,7 +242,82 @@ export function createStrandPass({
   // bunch. The seed is a random number from 0 to 1 that is fixed per
   // strand, and mix() places the strand between the dimmest, 1 minus the
   // spread, and the brightest, 1.
-  const brightness = depthCue.mul(mix(tuning.brightnessSpread.oneMinus(), 1, seed));
+  const ownBrightness = depthCue.mul(mix(tuning.brightnessSpread.oneMinus(), 1, seed));
+
+  // ---------------------------------------------
+  // The pulse
+  // ---------------------------------------------
+  // A pulse is light that launches from a point on the ribbon and runs
+  // outward along the strands, both ways, then fades. TEMPORARY: for now
+  // there is one test pulse, launched from the middle of the ribbon on a
+  // loop, and it lights every strand.
+  //
+  // How old the test pulse is, in seconds. mod() is the remainder after
+  // division, so the clock counts up to one loop, then starts again from 0:
+  // a new pulse. A loop is as long as the last strand's pulse takes, its
+  // stagger plus one life, and then the rest.
+  const pulseAge = mod(
+    pulseTestClock,
+    tuning.pulseLife.add(tuning.pulseStagger).add(TEST_PULSE_REST),
+  );
+
+  // The stagger: each strand's pulse starts late, by a time its seed picks,
+  // from no wait at all to the whole stagger. So the strands light one
+  // after another instead of as one line across the ribbon. strandAge is
+  // how old this strand's own pulse is, and it is below 0 until its wait is
+  // over. The strand also fades on this clock, so a strand that starts late
+  // still gets the whole pulse, from full brightness.
+  const strandAge = pulseAge.sub(seed.mul(tuning.pulseStagger));
+
+  // Where this vertex is along the ribbon, in units, with 0 at the middle.
+  // The same line ribbonPath opens with, so it is the path's own x.
+  const alongRibbon = along.sub(0.5).mul(ribbonLength);
+
+  // How far this vertex is behind the pulse's front, in units. The front
+  // has run speed x strandAge from the launch point, and abs() measures the
+  // vertex's distance from that point whichever side it is on, so the pulse
+  // runs both ways. Below 0 the front hasn't arrived, which covers a strand
+  // still waiting out its stagger: its age is below 0, so every vertex is
+  // ahead of its front.
+  const launchPoint = 0;
+  const behind = tuning.pulseSpeed.mul(strandAge).sub(abs(alongRibbon.sub(launchPoint)));
+
+  // One head with a tail behind it, from 0 to 1 (the travelingPulse
+  // primitive).
+  const pulseLight = travelingPulse(behind, strandAge, {
+    tail: tuning.pulseTail,
+    life: tuning.pulseLife,
+  });
+
+  // The dashes: an on-off pattern that cuts the tail into short pieces.
+  // behind / period counts dashes back from the front, and fract() keeps
+  // the part after the decimal point, so `place` runs from 0 to 1 over one
+  // gap and one dash, again and again. step() is 0 while the place is
+  // inside the gap's share of that and 1 once it is past it. The pattern is
+  // measured from the front, so the dashes travel with the pulse.
+  //
+  // Adding the seed starts each strand's pattern at its own place, so the
+  // dashes sit at different spots on neighboring strands even with no
+  // stagger. A gap of 0 makes the gap's share 0, and every place is lit:
+  // the smooth pulse.
+  const dashPeriod = max(tuning.pulseDashLength.add(tuning.pulseDashGap), MIN_DASH_PERIOD);
+  const dashPlace = fract(behind.div(dashPeriod).add(seed));
+  const dashes = step(tuning.pulseDashGap.div(dashPeriod), dashPlace);
+
+  // How much pulse this vertex shows, from 0 to 1. pulseTest is 0 or 1, so
+  // it switches the test pulse off.
+  const pulse = pulseLight.mul(dashes).mul(tuning.pulseTest);
+
+  // A pulse multiplies the strand's own brightness: by 1 where there is no
+  // pulse, and by pulseGain at the head of a new one. Because it multiplies,
+  // a dim far strand gets a dim pulse, and the quad's curves do the rest:
+  // the glow's tone curve whitens a bright head, and ink's coverage curve
+  // makes it denser ink.
+  //
+  // This runs per vertex, like everything above, and the pixels between two
+  // vertices get a blend of their values. So the head's hard edge and the
+  // dashes' ends are softened over one segment of the strand, a few pixels.
+  const brightness = ownBrightness.mul(mix(1, tuning.pulseGain, pulse));
 
   // ---------------------------------------------
   // The strand's color
