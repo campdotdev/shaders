@@ -55,6 +55,13 @@ const MODE_OPTIONS = [
   { label: 'Ink', value: 'ink' },
 ];
 
+// Hover pulses are off by default, so the ribbon ignores the cursor until
+// this turns them on.
+const HOVER_PULSE_OPTIONS = [
+  { label: 'Off', value: false },
+  { label: 'On', value: true },
+];
+
 function RibbonDemo() {
   return (
     <DemoPoster
@@ -93,6 +100,9 @@ function RibbonFields() {
         <SliderInput label="Speed" max={5} min={-5} path="speed" step={0.01} />
         <SliderInput label="Twist roll" max={1} min={-1} path="twistRoll" step={0.01} />
         <SliderInput label="Stripe drift" max={10} min={-10} path="stripeDrift" step={0.1} />
+      </Section>
+      <Section title="Interaction">
+        <SelectInput label="Hover pulse" options={HOVER_PULSE_OPTIONS} path="hoverPulse" />
       </Section>
       {/* TEMPORARY (build-phase tuning only). Removed at the defaults gate. */}
       <Section title="Tuning (dev)">
@@ -154,6 +164,8 @@ function RibbonFields() {
         />
         <SliderInput label="Dash gap" max={0.4} min={0} path="tuning.pulseDashGap" step={0.005} />
         <SliderInput label="Pulse reach" max={200} min={1} path="tuning.pulseReach" step={1} />
+        <SliderInput label="Pulse spacing" max={300} min={1} path="tuning.pulseSpacing" step={1} />
+        <SliderInput label="Pulse wait" max={1} min={0} path="tuning.pulseFloor" step={0.01} />
         <SliderInput label="Launch x" max={1} min={-1} path="tuning.pulseLaunchX" step={0.01} />
         <SliderInput label="Launch y" max={0.5} min={-0.5} path="tuning.pulseLaunchY" step={0.01} />
       </Section>

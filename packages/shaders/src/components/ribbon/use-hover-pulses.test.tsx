@@ -1,0 +1,159 @@
+import type { ReactNode } from 'react';
+
+import { renderHook } from '@testing-library/react';
+import type { Vector4 } from 'three/webgpu';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { type PushStroke, setReducedMotionPolicy } from '../../engine.js';
+import { ShaderContext, type ShaderContextValue } from '../../react/context/shader-context.js';
+import type { ResizeValue } from '../../react/hooks/use-resize/use-resize.js';
+import { createPulseSlots } from './pulses.js';
+import type { RibbonTuningUniforms } from './tuning.js';
+import { type HoverPulseInputs, useHoverPulses } from './use-hover-pulses.js';
+
+afterEach(() => {
+  setReducedMotionPolicy('auto');
+});
+
+// When the Ribbon launches a hover pulse and how long it keeps the scene
+// drawing, never what a pulse looks like. A stub scene stands in for the
+// real one: its scheduler records the client the hook adds, and its cursor
+// Input hands back whatever scripted stroke the test sets.
+function makeScene() {
+  const clients: Array<() => void> = [];
+  const releaseVote = vi.fn();
+  const scheduler = {
+    add: vi.fn((client: () => void) => clients.push(client)),
+    remove: vi.fn(),
+    requestRender: vi.fn(() => true),
+    setIdle: vi.fn(() => releaseVote),
+    onPauseChange: vi.fn(() => () => undefined),
+  };
+  let stroke: PushStroke | null = null;
+  const getCursorInput = vi.fn(() => ({
+    onMove: () => () => undefined,
+    isInside: () => false,
+    getTarget: () => null,
+    isScripting: () => true,
+    getScriptedStroke: () => stroke,
+    getPush: () => null,
+  }));
+  const shaderContext = { scheduler, getCursorInput } as unknown as ShaderContextValue;
+
+  function wrapper({ children }: { children: ReactNode }) {
+    return <ShaderContext.Provider value={shaderContext}>{children}</ShaderContext.Provider>;
+  }
+
+  return {
+    wrapper,
+    scheduler,
+    getCursorInput,
+    releaseVote,
+    /** Run one scheduler tick with a scripted stroke that ends at `to`, or with none. */
+    tick(to: readonly [number, number] | null) {
+      stroke = to ? { from: [0, 0], to, presence: 1 } : null;
+      for (const client of clients) client();
+    },
+  };
+}
+
+// A canvas 800 by 400 CSS pixels, a level ribbon, and a pulse that lasts
+// 1 second with no stagger.
+function makeInputs(enabled: boolean): HoverPulseInputs {
+  const size: ResizeValue = [800, 400, 2];
+
+  return {
+    enabled,
+    pulses: createPulseSlots(),
+    resize: { get: () => size, on: () => () => undefined },
+    angle: { value: 0 },
+    swing: { value: 0.15 },
+    width: { value: 0.25 },
+    phasesNow: () => ({ driftPhase: 3, twistPhase: 5 }),
+    tuning: {
+      pulseLife: { value: 1 },
+      pulseStagger: { value: 0 },
+      pulseReach: { value: 24 },
+      pulseSpacing: { value: 40 },
+      pulseFloor: { value: 1 },
+    } as unknown as RibbonTuningUniforms,
+  };
+}
+
+const firstSlot = (inputs: HoverPulseInputs) =>
+  (inputs.pulses.points.array as Vector4[])[0]?.toArray();
+
+describe('useHoverPulses', () => {
+  it('never asks for the cursor Input while hover pulses are off', () => {
+    const scene = makeScene();
+
+    renderHook(() => useHoverPulses(makeInputs(false)), { wrapper: scene.wrapper });
+
+    expect(scene.getCursorInput).not.toHaveBeenCalled();
+    expect(scene.scheduler.add).not.toHaveBeenCalled();
+  });
+
+  it('launches a pulse where a stroke lands on the ribbon, with the phases at that moment', () => {
+    const scene = makeScene();
+    const inputs = makeInputs(true);
+
+    renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+    inputs.pulses.clock.value = 2;
+    // The middle of the canvas's right half: 0.5 units along the ribbon.
+    scene.tick([0.75, 0.5]);
+
+    expect(firstSlot(inputs)).toEqual([0.5, 0, 2, 0]);
+    expect((inputs.pulses.phases.array as Vector4[])[0]?.toArray()).toEqual([3, 5, 0, 0]);
+  });
+
+  it('launches nothing for a stroke that misses the ribbon', () => {
+    const scene = makeScene();
+    const inputs = makeInputs(true);
+
+    renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+    // The top edge of the canvas, half a unit from the ribbon's axis.
+    scene.tick([0.5, 0]);
+
+    expect(scene.scheduler.setIdle).not.toHaveBeenCalled();
+  });
+
+  it('votes animated from a launch until the pulse is over', () => {
+    const scene = makeScene();
+    const inputs = makeInputs(true);
+
+    renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+    scene.tick([0.5, 0.5]);
+
+    expect(scene.scheduler.setIdle).toHaveBeenCalledExactlyOnceWith(false);
+
+    inputs.pulses.clock.value = 0.9;
+    scene.tick(null);
+    expect(scene.releaseVote).not.toHaveBeenCalled();
+
+    inputs.pulses.clock.value = 1;
+    scene.tick(null);
+    expect(scene.releaseVote).toHaveBeenCalledOnce();
+  });
+
+  it('launches nothing under the paused reduced-motion policy', () => {
+    const scene = makeScene();
+    const inputs = makeInputs(true);
+
+    setReducedMotionPolicy('paused');
+    renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+    scene.tick([0.5, 0.5]);
+
+    expect(scene.scheduler.setIdle).not.toHaveBeenCalled();
+  });
+
+  it('still launches under the slow reduced-motion policy', () => {
+    const scene = makeScene();
+    const inputs = makeInputs(true);
+
+    setReducedMotionPolicy('slow');
+    renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+    scene.tick([0.5, 0.5]);
+
+    expect(scene.scheduler.setIdle).toHaveBeenCalledExactlyOnceWith(false);
+  });
+});

@@ -5,7 +5,7 @@
 // that pass and the full-canvas quad that reads the texture and turns the
 // summed colored light into light for glow or into ink. The scene pass
 // still holds one quad per Source (ADR 0008).
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { exp, max, texture, uniform, uv, vec4 } from 'three/tsl';
 import { Mesh, MeshBasicNodeMaterial, PlaneGeometry, type Texture, Vector3 } from 'three/webgpu';
@@ -27,6 +27,7 @@ import {
   type RibbonTuningUniforms,
   useRibbonTuning,
 } from './tuning.js';
+import { useHoverPulses } from './use-hover-pulses.js';
 
 // How fast the ribbon's waves drift at a `speed` of 1, as a multiple of
 // clock time. ribbonPath's waves each travel about a radian per unit of
@@ -329,6 +330,13 @@ export interface RibbonShaderProps {
    * farthest strand vanishes. Accepts a static value or an animation signal.
    */
   depthContrast: AnimatableProp<number>;
+  /**
+   * Whether a cursor that sweeps across the ribbon sends a pulse of light
+   * along the strands it crossed. A stroke that code or a scrolling finger
+   * draws counts as the cursor. With it off, the ribbon never reads the
+   * cursor.
+   */
+  hoverPulse: boolean;
   /** TEMPORARY (build-phase tuning only). Removed at the defaults gate. */
   tuning?: RibbonTuning;
 }
@@ -349,6 +357,7 @@ export function RibbonShader({
   speed,
   twistRoll,
   depthContrast,
+  hoverPulse,
   tuning,
 }: RibbonShaderProps) {
   const shaderContext = useShaderContext();
@@ -356,6 +365,8 @@ export function RibbonShader({
   // With all three rates at a literal 0, nothing on screen ever changes.
   // Telling the scene lets its frame scheduler park instead of redrawing
   // the same ribbon. A prop change still asks for a frame of its own.
+  // A hover pulse moves too, and casts a vote of its own while one is
+  // alive (./use-hover-pulses.ts).
   //
   // TEMPORARY: the test pulse moves too, so the scene keeps drawing while
   // it is on.
@@ -394,6 +405,15 @@ export function RibbonShader({
   // material captures the uniforms inside when it compiles.
   const pulses = useMemo(() => createPulseSlots(), []);
 
+  // The ribbon's two phases right now, as the strand pass hands them to
+  // ribbonPath: the drift phase scaled by DRIFT_PACE, and the twist phase.
+  // A launch records them, so the shader can work out what shape the ribbon
+  // was in at that moment and which strands were near the launch point.
+  const phasesNow = useCallback(
+    () => ({ driftPhase: driftPhase.value * DRIFT_PACE, twistPhase: twistPhase.value }),
+    [driftPhase, twistPhase],
+  );
+
   // ---------------------------------------------
   // The pulse clock, and the test pulse
   // ---------------------------------------------
@@ -408,10 +428,7 @@ export function RibbonShader({
   // TEMPORARY: while the test pulse is on, launch a pulse at the tuning
   // rig's point each time the last one has had its whole life and a rest.
   // The rig's point is in canvas heights from the canvas's center.
-  // toRibbonSpace turns it into the ribbon's own space, and the two phases
-  // record what shape the ribbon is in right now, so the shader can work out
-  // which strands were near the point. The phases are scaled as the strand
-  // pass scales them.
+  // toRibbonSpace turns it into the ribbon's own space.
   useEffect(() => {
     const scheduler = shaderContext?.scheduler;
 
@@ -439,8 +456,7 @@ export function RibbonShader({
         x,
         y,
         kind: HOVER_PULSE,
-        driftPhase: driftPhase.value * DRIFT_PACE,
-        twistPhase: twistPhase.value,
+        ...phasesNow(),
       });
       lastTestLaunch = pulses.clock.value;
     };
@@ -450,10 +466,23 @@ export function RibbonShader({
     return () => {
       scheduler.remove(advance);
     };
-  }, [shaderContext, pulses, tuningUniforms, angleUniform, driftPhase, twistPhase]);
+  }, [shaderContext, pulses, tuningUniforms, angleUniform, phasesNow]);
 
   // The canvas size, which sizes the strands' texture and their camera.
   const resize = useResize();
+
+  // Launch a hover pulse where a cursor stroke crosses the ribbon, while
+  // `hoverPulse` is on.
+  useHoverPulses({
+    enabled: hoverPulse,
+    pulses,
+    resize,
+    angle: angleUniform,
+    swing: swingUniform,
+    width: widthUniform,
+    phasesNow,
+    tuning: tuningUniforms,
+  });
 
   // The quad, mounted once and kept across strand rebuilds. It stays hidden
   // until the effect below, which runs right after the hook's own in the

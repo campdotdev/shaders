@@ -78,7 +78,7 @@ const RIBBON_TUNING_DEFAULTS = {
   // Each strand's seed picks its wait, from none to all of this. 0 starts
   // every strand together, in one line across the ribbon, and higher
   // scatters them.
-  pulseStagger: 2,
+  pulseStagger: 0.15,
   // The dashes the tail is cut into: how long each lit dash is and how long
   // the dark gap after it is, both in canvas heights. A gap of 0 gives one
   // smooth tail.
@@ -88,6 +88,16 @@ const RIBBON_TUNING_DEFAULTS = {
   // pixels. The pulse fades out over the outer half of this. Higher lights
   // more of the ribbon's width.
   pulseReach: 24,
+  // How far the cursor has to travel from one hover pulse's launch point
+  // before it launches the next, in CSS pixels. Higher launches fewer
+  // pulses per sweep.
+  pulseSpacing: 40,
+  // How much of the full wait between two hover pulses is kept, from 0 to
+  // 1. The full wait is a pulse's whole life divided by the slot count,
+  // which never lets a new pulse take the slot of a live one. Lower lets
+  // pulses follow the cursor more closely, and a pulse that loses its slot
+  // while it is still alive goes dark at once.
+  pulseFloor: 1,
   // The test pulse's launch point, in canvas heights from the canvas's
   // center: x to the right, from about -0.9 to 0.9 on a wide canvas, and y
   // up, from -0.5 to 0.5.
@@ -148,6 +158,8 @@ const TUNING_NAMES = [
   'pulseDashLength',
   'pulseDashGap',
   'pulseReach',
+  'pulseSpacing',
+  'pulseFloor',
   'pulseLaunchX',
   'pulseLaunchY',
 ] as const satisfies readonly TuningName[];
@@ -191,6 +203,8 @@ export function useRibbonTuning(tuning: RibbonTuning | undefined): RibbonTuningU
       pulseDashLength: uniform(start.pulseDashLength),
       pulseDashGap: uniform(start.pulseDashGap),
       pulseReach: uniform(start.pulseReach),
+      pulseSpacing: uniform(start.pulseSpacing),
+      pulseFloor: uniform(start.pulseFloor),
       pulseLaunchX: uniform(start.pulseLaunchX),
       pulseLaunchY: uniform(start.pulseLaunchY),
     };
