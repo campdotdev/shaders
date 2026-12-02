@@ -148,13 +148,9 @@ export function useHoverPulses({
       const longestLife = tuning.pulseLife.value + tuning.pulseStagger.value;
 
       const step = sweep.step(sweepStroke, now, {
-        spacing: tuning.pulseSpacing.value,
-        follow: tuning.pulseFollow.value,
-        // A pulse the cursor let go is left alone for this share of its
-        // life. After that a new pulse may take its slot, and it goes dark
-        // at once, so a lower share trades a visible cut for more pulses
-        // in a burst of sweeps.
-        keep: longestLife * tuning.pulseKeep.value,
+        // A pulse the cursor let go keeps its slot for its whole life, so
+        // no pulse is ever cut short.
+        keep: longestLife,
         nextSlotAge: pulses.nextSlotAge(),
         // The furthest a strand gets from the axis, plus the reach, which
         // is in CSS pixels and a unit is the canvas height.
@@ -162,7 +158,6 @@ export function useHoverPulses({
           Math.abs(swing.value) +
           Math.abs(width.value) / 2 +
           tuning.pulseReach.value / Math.max(canvasHeight, 1),
-        canvasHeight,
       });
 
       if (!step) return;

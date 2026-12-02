@@ -77,8 +77,13 @@ describe('createPulseSlots', () => {
       launchAt(slots, launch);
     }
 
-    // Ten launches into eight slots: the ninth and tenth took the first two.
-    expect(vectors(slots.points).map((point) => point.x)).toEqual([8, 9, 2, 3, 4, 5, 6, 7]);
+    // Two launches more than there are slots: the last two took the first
+    // two slots, and the rest hold their own launch.
+    const expected = Array.from({ length: PULSE_SLOT_COUNT }, (_, slot) =>
+      slot < 2 ? PULSE_SLOT_COUNT + slot : slot,
+    );
+
+    expect(vectors(slots.points).map((point) => point.x)).toEqual(expected);
   });
 });
 

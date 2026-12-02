@@ -11,25 +11,14 @@ import { toRibbonSpace } from './pulses.js';
 /** The limits a sweep works within. */
 export interface SweepGuards {
   /**
-   * How far the cursor has to be from where the pulse that follows it
-   * started before the next pulse takes over, in CSS pixels. A cursor that
-   * rests or creeps keeps one pulse, so it doesn't use every slot.
-   */
-  spacing: number;
-  /**
-   * How long one pulse follows the cursor before the next takes over, in
-   * seconds. A pulse's path is one straight line, so shorter follows a
-   * curved sweep more closely and uses the slots faster.
-   */
-  follow: number;
-  /**
-   * How long a pulse is left alone after the cursor lets it go, in seconds.
-   * A new pulse never takes the slot of one younger than this.
+   * How long a pulse is left alone after the cursor lets it go, in seconds:
+   * a pulse's whole life. A new pulse never takes the slot of one younger
+   * than this, so no pulse is cut short.
    */
   keep: number;
   /**
-   * How long ago the pulse in the slot the next launch would take was let
-   * go, in seconds.
+   * How long ago the cursor let go of the pulse in the slot the next launch
+   * would take, in seconds.
    */
   nextSlotAge: number;
   /**
@@ -37,8 +26,6 @@ export interface SweepGuards {
    * ribbon, in units. A cursor beyond it paints nothing.
    */
   farthest: number;
-  /** How tall the canvas is, in CSS pixels. One unit is this many pixels. */
-  canvasHeight: number;
 }
 
 /** One tick of the cursor's stroke, in the ribbon's own space, in units. */
@@ -90,27 +77,38 @@ export function strokePoint(
 // pulse pick up again after a longer rest.
 const HOLD_SECONDS = 0.1;
 
+// The shortest time one pulse follows the cursor before the next takes
+// over, in seconds. A pulse's path is one straight line, and once the next
+// pulse takes over it never changes again, so shorter follows a curved
+// sweep more closely. Each takeover uses a slot, and when none is free the
+// pulse simply follows for longer.
+const FOLLOW_SECONDS = 0.06;
+
 /**
  * The sweep rules, with the memory they need. While the cursor is moving
  * over the ribbon, one pulse always follows it: each tick stretches that
  * pulse's path to the cursor. Once the pulse has followed for long enough
- * and far enough, and a slot is free, the next pulse takes over from where
- * it ended, so the light under the cursor never breaks. A pulse is let go
- * when the next takes over, when the cursor stops, or when it leaves the
- * ribbon. It then runs out along the strands and fades.
+ * and a slot is free, the next pulse takes over from where it ended, so
+ * the light under the cursor never breaks. A pulse is let go when the next
+ * takes over, when the cursor stops, or when it leaves the ribbon. From
+ * then on its path never changes, and it runs out along the strands and
+ * fades.
  */
 export function createHoverSweep(): HoverSweep {
-  // Whether a pulse is following the cursor, when and where it started,
-  // and where its path ends now.
+  // Whether a pulse is following the cursor, when it started, and where
+  // its path ends now.
   let following = false;
   let startedAt = 0;
-  let start: Vector2 = [0, 0];
   let end: Vector2 = [0, 0];
   // When the cursor last sent a stroke.
   let movedAt = Number.NEGATIVE_INFINITY;
+  // Where the cursor was when a start was first turned down for want of a
+  // slot. The pulse that does start reaches back to here, so the wait
+  // leaves no gap in the light.
+  let waitingFrom: Vector2 | null = null;
 
   return {
-    step(stroke, now, { spacing, follow, keep, nextSlotAge, farthest, canvasHeight }) {
+    step(stroke, now, { keep, nextSlotAge, farthest }) {
       if (!stroke) {
         // A tick with no move in it. The pulse goes on following for a
         // moment, so the next move stretches it instead of starting
@@ -118,6 +116,7 @@ export function createHoverSweep(): HoverSweep {
         if (following && now - movedAt < HOLD_SECONDS) return null;
 
         following = false;
+        waitingFrom = null;
 
         return null;
       }
@@ -130,40 +129,49 @@ export function createHoverSweep(): HoverSweep {
       // lights nothing.
       if (Math.abs(stroke.to[1]) > farthest) {
         following = false;
+        waitingFrom = null;
 
         return null;
       }
 
       movedAt = now;
 
-      // A slot is free once its pulse has been let go for long enough.
+      // A slot is free once the cursor let go of its pulse a whole life
+      // ago.
       const slotFree = nextSlotAge >= keep;
 
       if (following) {
-        const pixels = Math.hypot(stroke.to[0] - start[0], stroke.to[1] - start[1]) * canvasHeight;
-        const handsOver = slotFree && now - startedAt >= follow && pixels >= spacing;
-
         // Not yet time for the next pulse, or no slot for it: this one
         // goes on following, so the light stays under the cursor.
-        if (!handsOver) {
+        if (!slotFree || now - startedAt < FOLLOW_SECONDS) {
           end = stroke.to;
 
           return { kind: 'extend', to: end };
         }
 
         // The next pulse starts where this one ended, so the two join.
-        start = end;
-      } else {
-        if (!slotFree) return null;
+        const from = end;
 
-        start = stroke.from;
+        startedAt = now;
+        end = stroke.to;
+
+        return { kind: 'start', from, to: end };
       }
 
+      if (!slotFree) {
+        waitingFrom ??= stroke.from;
+
+        return null;
+      }
+
+      const from = waitingFrom ?? stroke.from;
+
+      waitingFrom = null;
       following = true;
       startedAt = now;
       end = stroke.to;
 
-      return { kind: 'start', from: start, to: end };
+      return { kind: 'start', from, to: end };
     },
   };
 }

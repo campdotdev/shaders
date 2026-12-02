@@ -42,10 +42,12 @@ interface LoopVars {
 /**
  * How many pulses can be alive at once. The shader loops over every slot
  * for every vertex, and the WebGL2 fallback needs a loop's length fixed
- * when the shader compiles, so this is a constant. Higher lets more pulses
- * overlap and costs every vertex more work.
+ * when the shader compiles, so this is a constant. A sweep is drawn as a
+ * chain of pulses, each a straight line, and a pulse keeps its slot for
+ * its whole life. So more slots follow a long or curved sweep more closely,
+ * and cost every vertex more work while pulses are alive.
  */
-export const PULSE_SLOT_COUNT = 8;
+export const PULSE_SLOT_COUNT = 16;
 
 /**
  * The kind of pulse a cursor sweep launches: it lights only the strands
@@ -134,8 +136,8 @@ export interface PulseSlots {
 
 /**
  * The live pulses, as a ring buffer: a fixed row of slots that launches
- * fill in order, going back to the first slot after the last. So the ninth
- * launch overwrites the first, which is the oldest. Nothing removes a
+ * fill in order, going back to the first slot after the last. So a launch
+ * into a full row overwrites the oldest pulse. Nothing removes a
  * pulse. It stops drawing once it is older than its life.
  */
 export function createPulseSlots(): PulseSlots {
@@ -285,8 +287,8 @@ export function pulseLight({
 
         // Once even the newest end of the path is older than the longest
         // life, the pulse draws nothing, so the rest is skipped. Most of
-        // the time no pulse is alive, and this saves every vertex eight
-        // trips through the path.
+        // the time no pulse is alive, and this saves every vertex a
+        // trip through the path for each slot.
         If(sinceEnd.lessThan(longestLife), () => {
           // ---------------------------------------------
           // The hit test: did the cursor's path cross this strand here?

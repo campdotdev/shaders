@@ -2,17 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { createHoverSweep, strokePoint, type SweepGuards } from './launch.js';
 
-// A canvas 400 CSS pixels tall, a pulse that follows the cursor for 0.2
-// seconds and 40 pixels before the next takes over, a free slot, and a
-// ribbon that reaches 0.3 units from its axis.
-const guards: SweepGuards = {
-  spacing: 40,
-  follow: 0.2,
-  keep: 1,
-  nextSlotAge: 10,
-  farthest: 0.3,
-  canvasHeight: 400,
-};
+// Every slot free, and a ribbon that reaches 0.3 units from its axis.
+const guards: SweepGuards = { keep: 1, nextSlotAge: 10, farthest: 0.3 };
+
+// No slot free: the next slot's pulse was let go half a life ago.
+const full: SweepGuards = { ...guards, nextSlotAge: 0.5 };
 
 /** A stroke along the ribbon's axis, from one x to another. */
 const along = (from: number, to: number) => ({ from: [from, 0], to: [to, 0] }) as const;
@@ -40,8 +34,8 @@ describe('createHoverSweep', () => {
 
     sweep.step(along(0, 0.02), 0, guards);
 
-    expect(sweep.step(along(0.02, 0.05), 0.05, guards)).toEqual({ kind: 'extend', to: [0.05, 0] });
-    expect(sweep.step(along(0.05, 0.09), 0.1, guards)).toEqual({ kind: 'extend', to: [0.09, 0] });
+    expect(sweep.step(along(0.02, 0.05), 0.02, guards)).toEqual({ kind: 'extend', to: [0.05, 0] });
+    expect(sweep.step(along(0.05, 0.09), 0.04, guards)).toEqual({ kind: 'extend', to: [0.09, 0] });
   });
 
   it('keeps following through a tick with no move in it', () => {
@@ -57,38 +51,33 @@ describe('createHoverSweep', () => {
     const sweep = createHoverSweep();
 
     sweep.step(along(0, 0.1), 0, guards);
-    sweep.step(along(0.1, 0.2), 0.1, guards);
+    sweep.step(along(0.1, 0.2), 0.03, guards);
 
-    // 0.2 seconds on, and 0.3 units is 120 pixels from the start.
-    expect(sweep.step(along(0.2, 0.3), 0.2, guards)).toEqual({
+    expect(sweep.step(along(0.2, 0.3), 0.06, guards)).toEqual({
       kind: 'start',
       from: [0.2, 0],
       to: [0.3, 0],
     });
   });
 
-  it('keeps one pulse for a cursor that creeps', () => {
-    const sweep = createHoverSweep();
-
-    sweep.step(along(0, 0.01), 0, guards);
-
-    // Long past the follow time, but 0.05 units is 20 pixels: under the spacing.
-    expect(sweep.step(along(0.01, 0.05), 5, guards)).toEqual({ kind: 'extend', to: [0.05, 0] });
-  });
-
   it('goes on following when no slot is free for the next pulse', () => {
     const sweep = createHoverSweep();
-    const full = { ...guards, nextSlotAge: 0.5 };
 
     sweep.step(along(0, 0.1), 0, guards);
 
     expect(sweep.step(along(0.1, 0.3), 0.3, full)).toEqual({ kind: 'extend', to: [0.3, 0] });
   });
 
-  it('starts nothing while no slot is free', () => {
+  it('waits for a free slot to start, then reaches back to where the wait began', () => {
     const sweep = createHoverSweep();
 
-    expect(sweep.step(along(0, 0.1), 0, { ...guards, nextSlotAge: 0.5 })).toBeNull();
+    expect(sweep.step(along(0, 0.1), 0, full)).toBeNull();
+    expect(sweep.step(along(0.1, 0.2), 0.05, full)).toBeNull();
+    expect(sweep.step(along(0.2, 0.3), 0.1, guards)).toEqual({
+      kind: 'start',
+      from: [0, 0],
+      to: [0.3, 0],
+    });
   });
 
   it('lets the pulse go once the cursor has stopped', () => {

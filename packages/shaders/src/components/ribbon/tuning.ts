@@ -84,19 +84,6 @@ const RIBBON_TUNING_DEFAULTS = {
   // pixels. The light fades out over the outer half of this. Higher lights
   // more strands either side of the cursor.
   pulseReach: 24,
-  // How long one hover pulse follows the cursor before the next takes
-  // over, in seconds. A pulse's path is one straight line, so lower follows
-  // a curved sweep more closely and uses the slots faster.
-  pulseFollow: 0.12,
-  // How far the cursor has to be from where the pulse that follows it
-  // started before the next takes over, in CSS pixels. Higher keeps one
-  // pulse for longer under a slow cursor.
-  pulseSpacing: 40,
-  // How much of its life a pulse the cursor let go is left alone for, from
-  // 0 to 1. After that a new pulse may take its slot, and it goes dark at
-  // once. 1 never cuts a live pulse short, and lower lets a burst of sweeps
-  // launch more pulses.
-  pulseKeep: 0.5,
   // The test pulse's launch point, in canvas heights from the canvas's
   // center: x to the right, from about -0.9 to 0.9 on a wide canvas, and y
   // up, from -0.5 to 0.5.
@@ -155,9 +142,6 @@ const TUNING_NAMES = [
   'pulseGain',
   'pulseStagger',
   'pulseReach',
-  'pulseFollow',
-  'pulseSpacing',
-  'pulseKeep',
   'pulseLaunchX',
   'pulseLaunchY',
 ] as const satisfies readonly TuningName[];
@@ -199,9 +183,6 @@ export function useRibbonTuning(tuning: RibbonTuning | undefined): RibbonTuningU
       pulseGain: uniform(start.pulseGain),
       pulseStagger: uniform(start.pulseStagger),
       pulseReach: uniform(start.pulseReach),
-      pulseFollow: uniform(start.pulseFollow),
-      pulseSpacing: uniform(start.pulseSpacing),
-      pulseKeep: uniform(start.pulseKeep),
       pulseLaunchX: uniform(start.pulseLaunchX),
       pulseLaunchY: uniform(start.pulseLaunchY),
     };

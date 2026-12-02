@@ -78,9 +78,6 @@ function makeInputs(enabled: boolean): HoverPulseInputs {
       pulseLife: { value: 1 },
       pulseStagger: { value: 0 },
       pulseReach: { value: 24 },
-      pulseSpacing: { value: 40 },
-      pulseFollow: { value: 0.2 },
-      pulseKeep: { value: 1 },
     } as unknown as RibbonTuningUniforms,
   };
 }
