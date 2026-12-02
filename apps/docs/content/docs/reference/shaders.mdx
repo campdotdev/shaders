@@ -22,6 +22,7 @@ TSL building blocks for writing shader expressions, all exported from the packag
 - `signedDistanceFieldCircle(uv, radius, center)` — signed-distance field for a circle. Negative inside, positive outside.
 - `displace(uv, offset)` — UV displacement helper.
 - `cursorRipple(uv, cursor, opts?)` — cursor-following ripple displacement (used by `<DotField>`).
+- `travelingPulse(behind, age, { tail, life })` — the brightness of a pulse of light at one point on a line, from 0 to 1. `behind` is how far the point sits behind the pulse's front: the pulse is brightest at the front, fades over about `tail` behind it, and is 0 ahead of it. `age` is the pulse's age in seconds, and the whole pulse fades out as it nears `life`. Every input is a number or a float node. It powers the `<Ribbon>` hover pulse.
 
 ### Strands
 
