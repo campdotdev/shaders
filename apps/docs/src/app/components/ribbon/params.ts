@@ -73,6 +73,8 @@ export const INITIAL: RibbonParams = {
     pulseGain: 7,
     pulseStagger: 0.15,
     pulseReach: 24,
+    pulseScatter: 0.08,
+    pulseUnevenness: 0.7,
     pulseLaunchX: 0,
     pulseLaunchY: 0,
     sampleCount: 361,

@@ -156,6 +156,20 @@ function RibbonFields() {
         <SliderInput label="Pulse gain" max={10} min={1} path="tuning.pulseGain" step={0.1} />
         <SliderInput label="Pulse stagger" max={6} min={0} path="tuning.pulseStagger" step={0.05} />
         <SliderInput label="Pulse reach" max={200} min={1} path="tuning.pulseReach" step={1} />
+        <SliderInput
+          label="Pulse scatter"
+          max={0.5}
+          min={0}
+          path="tuning.pulseScatter"
+          step={0.005}
+        />
+        <SliderInput
+          label="Pulse unevenness"
+          max={1}
+          min={0}
+          path="tuning.pulseUnevenness"
+          step={0.01}
+        />
         <SliderInput label="Launch x" max={1} min={-1} path="tuning.pulseLaunchX" step={0.01} />
         <SliderInput label="Launch y" max={0.5} min={-0.5} path="tuning.pulseLaunchY" step={0.01} />
       </Section>

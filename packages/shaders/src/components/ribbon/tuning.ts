@@ -70,7 +70,9 @@ const RIBBON_TUNING_DEFAULTS = {
   pulseTail: 1.5,
   // How long a pulse lasts on one strand, in seconds, from when that
   // strand's pulse starts. It fades the whole way, so higher also keeps it
-  // bright for longer.
+  // bright for longer. A sweep is drawn in straight pieces, each a life
+  // divided by the slot count long, so higher also makes the pieces longer
+  // and a curved sweep more angular.
   pulseLife: 2.5,
   // How many times brighter than its own energy a strand is at the head of
   // a new pulse. 1 shows no pulse at all.
@@ -84,6 +86,16 @@ const RIBBON_TUNING_DEFAULTS = {
   // pixels. The light fades out over the outer half of this. Higher lights
   // more strands either side of the cursor.
   pulseReach: 24,
+  // How far apart along the strands the lit pieces of one sweep are slid,
+  // in canvas heights. Each strand's piece lands up to half of this before
+  // or after the spot the cursor crossed it. 0 lines the pieces up into a
+  // band along the cursor's path, and higher breaks the band into
+  // scattered dashes.
+  pulseScatter: 0.08,
+  // How unevenly the strands take a pulse, from 0 to 1. 0 lights every
+  // strand under a sweep alike. At 1 the strand that takes the least stays
+  // dark.
+  pulseUnevenness: 0.7,
   // The test pulse's launch point, in canvas heights from the canvas's
   // center: x to the right, from about -0.9 to 0.9 on a wide canvas, and y
   // up, from -0.5 to 0.5.
@@ -142,6 +154,8 @@ const TUNING_NAMES = [
   'pulseGain',
   'pulseStagger',
   'pulseReach',
+  'pulseScatter',
+  'pulseUnevenness',
   'pulseLaunchX',
   'pulseLaunchY',
 ] as const satisfies readonly TuningName[];
@@ -183,6 +197,8 @@ export function useRibbonTuning(tuning: RibbonTuning | undefined): RibbonTuningU
       pulseGain: uniform(start.pulseGain),
       pulseStagger: uniform(start.pulseStagger),
       pulseReach: uniform(start.pulseReach),
+      pulseScatter: uniform(start.pulseScatter),
+      pulseUnevenness: uniform(start.pulseUnevenness),
       pulseLaunchX: uniform(start.pulseLaunchX),
       pulseLaunchY: uniform(start.pulseLaunchY),
     };

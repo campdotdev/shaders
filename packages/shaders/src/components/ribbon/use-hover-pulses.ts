@@ -12,7 +12,7 @@ import { createReducedMotionWatcher, type PushStroke, type Vector2 } from '../..
 import type { ResizeSignal } from '../../react/hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { createHoverSweep, strokePoint } from './launch.js';
-import { HOVER_PULSE, type PulseSlots } from './pulses.js';
+import { HOVER_PULSE, PULSE_SLOT_COUNT, type PulseSlots } from './pulses.js';
 import type { RibbonTuningUniforms } from './tuning.js';
 
 /** A uniform's current value, which is all this file reads of one. */
@@ -148,6 +148,12 @@ export function useHoverPulses({
       const longestLife = tuning.pulseLife.value + tuning.pulseStagger.value;
 
       const step = sweep.step(sweepStroke, now, {
+        // The shortest time that never runs out of slots: by the time the
+        // ring of slots comes back around to one, its pulse was let go a
+        // whole life ago. Any shorter and a long sweep would use every
+        // slot, then leave one pulse following the cursor until a slot
+        // came free, its straight path swinging around behind the cursor.
+        follow: longestLife / (PULSE_SLOT_COUNT - 1),
         // A pulse the cursor let go keeps its slot for its whole life, so
         // no pulse is ever cut short.
         keep: longestLife,

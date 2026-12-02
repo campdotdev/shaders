@@ -11,6 +11,15 @@ import { toRibbonSpace } from './pulses.js';
 /** The limits a sweep works within. */
 export interface SweepGuards {
   /**
+   * How long one pulse follows the cursor before the next takes over, in
+   * seconds. While a pulse follows, its path is one straight line from
+   * where it started to the cursor, which swings around its start as the
+   * cursor turns. So shorter keeps that swing too small to see. Each
+   * takeover uses a slot, so this can't be shorter than a pulse's life
+   * divided by one less than the slot count.
+   */
+  follow: number;
+  /**
    * How long a pulse is left alone after the cursor lets it go, in seconds:
    * a pulse's whole life. A new pulse never takes the slot of one younger
    * than this, so no pulse is cut short.
@@ -77,13 +86,6 @@ export function strokePoint(
 // pulse pick up again after a longer rest.
 const HOLD_SECONDS = 0.1;
 
-// The shortest time one pulse follows the cursor before the next takes
-// over, in seconds. A pulse's path is one straight line, and once the next
-// pulse takes over it never changes again, so shorter follows a curved
-// sweep more closely. Each takeover uses a slot, and when none is free the
-// pulse simply follows for longer.
-const FOLLOW_SECONDS = 0.06;
-
 /**
  * The sweep rules, with the memory they need. While the cursor is moving
  * over the ribbon, one pulse always follows it: each tick stretches that
@@ -108,7 +110,7 @@ export function createHoverSweep(): HoverSweep {
   let waitingFrom: Vector2 | null = null;
 
   return {
-    step(stroke, now, { keep, nextSlotAge, farthest }) {
+    step(stroke, now, { follow, keep, nextSlotAge, farthest }) {
       if (!stroke) {
         // A tick with no move in it. The pulse goes on following for a
         // moment, so the next move stretches it instead of starting
@@ -143,7 +145,7 @@ export function createHoverSweep(): HoverSweep {
       if (following) {
         // Not yet time for the next pulse, or no slot for it: this one
         // goes on following, so the light stays under the cursor.
-        if (!slotFree || now - startedAt < FOLLOW_SECONDS) {
+        if (!slotFree || now - startedAt < follow) {
           end = stroke.to;
 
           return { kind: 'extend', to: end };

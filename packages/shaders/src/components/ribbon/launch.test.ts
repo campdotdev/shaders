@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { createHoverSweep, strokePoint, type SweepGuards } from './launch.js';
 
-// Every slot free, and a ribbon that reaches 0.3 units from its axis.
-const guards: SweepGuards = { keep: 1, nextSlotAge: 10, farthest: 0.3 };
+// A pulse that follows the cursor for 0.06 seconds, every slot free, and a
+// ribbon that reaches 0.3 units from its axis.
+const guards: SweepGuards = { follow: 0.06, keep: 1, nextSlotAge: 10, farthest: 0.3 };
 
 // No slot free: the next slot's pulse was let go half a life ago.
 const full: SweepGuards = { ...guards, nextSlotAge: 0.5 };

@@ -11,6 +11,7 @@ import {
   dot,
   float,
   Fn,
+  fract,
   If,
   int,
   length,
@@ -44,10 +45,12 @@ interface LoopVars {
  * for every vertex, and the WebGL2 fallback needs a loop's length fixed
  * when the shader compiles, so this is a constant. A sweep is drawn as a
  * chain of pulses, each a straight line, and a pulse keeps its slot for
- * its whole life. So more slots follow a long or curved sweep more closely,
+ * its whole life. So each pulse covers a life divided by the slot count:
+ * about 0.09 seconds of the sweep at a life of 2.65 seconds. More slots
+ * make those pieces shorter, which follows a curved sweep more closely,
  * and cost every vertex more work while pulses are alive.
  */
-export const PULSE_SLOT_COUNT = 16;
+export const PULSE_SLOT_COUNT = 32;
 
 /**
  * The kind of pulse a cursor sweep launches: it lights only the strands
@@ -64,6 +67,12 @@ const NEVER = -10000;
 // The shortest path a pulse is treated as having, in units, squared. It
 // only keeps a division away from 0 when a pulse launches from one point.
 const MIN_PATH_LENGTH_SQUARED = 1e-8;
+
+// The multipliers that scramble a strand's seed into two more random
+// numbers. Any large numbers that aren't whole work. They differ so the two
+// answers are unrelated.
+const SLIDE_SCRAMBLE = 61.73;
+const PICK_SCRAMBLE = 127.31;
 
 // Where the reach's soft edge starts, as a share of the reach. A strand
 // closer to the launch point than this gets the whole pulse, and from here
@@ -254,10 +263,34 @@ export function pulseLight({
     // loop can write to.
     const brightest = float(0).toVar();
 
+    // Two more random numbers for the strand, from 0 to 1, made from its
+    // seed. Multiplying the seed by a large odd number and keeping only the
+    // part after the decimal point, with fract(), scrambles it: two strands
+    // with close seeds get far-apart answers, and each multiplier gives an
+    // answer unrelated to the other's.
+    const slide = fract(seed.mul(SLIDE_SCRAMBLE));
+    const pick = fract(seed.mul(PICK_SCRAMBLE));
+
     // Where this vertex is along the ribbon, in units, with 0 at the
-    // middle. The same line ribbonPath opens with, so it is the path's own
-    // x.
-    const alongRibbon = along.sub(0.5).mul(ribbonLength).toVar();
+    // middle: the line ribbonPath opens with, so it is the path's own x.
+    //
+    // Then the scatter slides it by a distance the strand's `slide` picks,
+    // from half the scatter one way to half the other. Every test below
+    // reads the slid x, so each strand's light lands a little before or
+    // after the spot the cursor crossed it. Without that, a cursor that
+    // cuts across the ribbon lights every strand at the same x, and the
+    // lit pieces line up into one band that draws the cursor's path.
+    const alongRibbon = along
+      .sub(0.5)
+      .mul(ribbonLength)
+      .add(slide.sub(0.5).mul(tuning.pulseScatter))
+      .toVar();
+
+    // How much of a pulse this strand shows, from 1 minus the unevenness
+    // for the strand that takes the least to 1 for the one that takes the
+    // most. Its `pick` places it between them. So neighboring strands
+    // under the same sweep light by different amounts, as separate dashes.
+    const strandShare = mix(tuning.pulseUnevenness.oneMinus(), 1, pick).toVar();
 
     // How long any strand's pulse can still be drawing: the longest wait
     // the stagger gives a strand, plus one life.
@@ -393,7 +426,7 @@ export function pulseLight({
             life: tuning.pulseLife,
           });
 
-          brightest.assign(max(brightest, light.mul(arrived).mul(hit)));
+          brightest.assign(max(brightest, light.mul(arrived).mul(hit).mul(strandShare)));
         });
       },
     );
