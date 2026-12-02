@@ -7,7 +7,7 @@ import { createPulseSlots, HOVER_PULSE, PULSE_SLOT_COUNT, toRibbonSpace } from '
 const vectors = (list: { array: unknown[] }) => list.array as Vector4[];
 
 const launchAt = (slots: ReturnType<typeof createPulseSlots>, x: number) =>
-  slots.launch({ x, y: 0, kind: HOVER_PULSE, driftPhase: 0, twistPhase: 0 });
+  slots.launch({ x, y: 0, fromX: x, fromY: 0, kind: HOVER_PULSE, driftPhase: 0, twistPhase: 0 });
 
 describe('createPulseSlots', () => {
   it('starts with every slot long dead', () => {
@@ -19,14 +19,53 @@ describe('createPulseSlots', () => {
     }
   });
 
-  it('records a launch: the point, the clock, the kind, and the two phases', () => {
+  it('records a launch: the path, the clock, the kind, and the two phases', () => {
     const slots = createPulseSlots();
 
     slots.clock.value = 12.5;
-    slots.launch({ x: 0.3, y: -0.1, kind: HOVER_PULSE, driftPhase: 4, twistPhase: 7 });
+    slots.launch({
+      x: 0.3,
+      y: -0.1,
+      fromX: 0.2,
+      fromY: 0.05,
+      kind: HOVER_PULSE,
+      driftPhase: 4,
+      twistPhase: 7,
+    });
 
     expect(vectors(slots.points)[0]?.toArray()).toEqual([0.3, -0.1, 12.5, HOVER_PULSE]);
-    expect(vectors(slots.phases)[0]?.toArray()).toEqual([4, 7, 0, 0]);
+    expect(vectors(slots.phases)[0]?.toArray()).toEqual([4, 7, 0.2, 0.05]);
+  });
+
+  it('extends a pulse: a new end, new phases, and a launch time of now', () => {
+    const slots = createPulseSlots();
+    const slot = slots.launch({
+      x: 0.3,
+      y: 0,
+      fromX: 0.2,
+      fromY: 0.05,
+      kind: HOVER_PULSE,
+      driftPhase: 4,
+      twistPhase: 7,
+    });
+
+    slots.clock.value = 1;
+    slots.extend(slot, { x: 0.6, y: 0.1, driftPhase: 5, twistPhase: 8 });
+
+    // The start of the path and the kind stay as they launched.
+    expect(vectors(slots.points)[slot]?.toArray()).toEqual([0.6, 0.1, 1, HOVER_PULSE]);
+    expect(vectors(slots.phases)[slot]?.toArray()).toEqual([5, 8, 0.2, 0.05]);
+  });
+
+  it('tells how old the pulse in the next slot is', () => {
+    const slots = createPulseSlots();
+
+    slots.clock.value = 3;
+    for (let launch = 0; launch < PULSE_SLOT_COUNT; launch += 1) launchAt(slots, launch);
+    slots.clock.value = 5;
+
+    // The ring is back at the first slot, launched 2 seconds ago.
+    expect(slots.nextSlotAge()).toBe(2);
   });
 
   it('fills the slots in order, then overwrites the oldest', () => {

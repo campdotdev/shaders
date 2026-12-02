@@ -49,9 +49,13 @@ function makeScene() {
     scheduler,
     getCursorInput,
     releaseVote,
-    /** Run one scheduler tick with a scripted stroke that ends at `to`, or with none. */
-    tick(to: readonly [number, number] | null) {
-      stroke = to ? { from: [0, 0], to, presence: 1 } : null;
+    /**
+     * Run one scheduler tick with a scripted stroke that ends at `to`, or
+     * with none. A stroke starts at the canvas's center unless told
+     * otherwise.
+     */
+    tick(to: readonly [number, number] | null, from: readonly [number, number] = [0.5, 0.5]) {
+      stroke = to ? { from, to, presence: 1 } : null;
       for (const client of clients) client();
     },
   };
@@ -75,7 +79,8 @@ function makeInputs(enabled: boolean): HoverPulseInputs {
       pulseStagger: { value: 0 },
       pulseReach: { value: 24 },
       pulseSpacing: { value: 40 },
-      pulseFloor: { value: 1 },
+      pulseFollow: { value: 0.2 },
+      pulseKeep: { value: 1 },
     } as unknown as RibbonTuningUniforms,
   };
 }
@@ -93,7 +98,7 @@ describe('useHoverPulses', () => {
     expect(scene.scheduler.add).not.toHaveBeenCalled();
   });
 
-  it('launches a pulse where a stroke lands on the ribbon, with the phases at that moment', () => {
+  it('launches a pulse along a stroke on the ribbon, with the phases at that moment', () => {
     const scene = makeScene();
     const inputs = makeInputs(true);
 
@@ -104,6 +109,22 @@ describe('useHoverPulses', () => {
 
     expect(firstSlot(inputs)).toEqual([0.5, 0, 2, 0]);
     expect((inputs.pulses.phases.array as Vector4[])[0]?.toArray()).toEqual([3, 5, 0, 0]);
+  });
+
+  it('stretches the same pulse to the cursor while the sweep goes on', () => {
+    const scene = makeScene();
+    const inputs = makeInputs(true);
+
+    renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+    scene.tick([0.55, 0.5]);
+    inputs.pulses.clock.value = 0.05;
+    scene.tick([0.75, 0.5], [0.55, 0.5]);
+
+    // Still the first slot: its end moved, its launch time is now, and its
+    // path still starts at the canvas's center.
+    expect(firstSlot(inputs)).toEqual([0.5, 0, 0.05, 0]);
+    expect((inputs.pulses.phases.array as Vector4[])[0]?.toArray()).toEqual([3, 5, 0, 0]);
+    expect((inputs.pulses.points.array as Vector4[])[1]?.z).toBeLessThan(0);
   });
 
   it('launches nothing for a stroke that misses the ribbon', () => {

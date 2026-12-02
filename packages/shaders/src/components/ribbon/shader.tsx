@@ -455,6 +455,8 @@ export function RibbonShader({
       pulses.launch({
         x,
         y,
+        fromX: x,
+        fromY: y,
         kind: HOVER_PULSE,
         ...phasesNow(),
       });

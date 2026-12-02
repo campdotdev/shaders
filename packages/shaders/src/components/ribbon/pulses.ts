@@ -1,24 +1,27 @@
-// The Ribbon's pulses: light that launches from a point on the ribbon, runs
-// outward along the strands near that point, and fades. This file holds the
-// slots that remember the live pulses, and the math that turns them into
-// extra brightness for a strand. ./shader.tsx launches pulses into the
-// slots, and ./strands.ts multiplies each strand's brightness by the result.
-// No React here.
+// The Ribbon's pulses: light that launches from the path a cursor swept
+// across the ribbon, runs outward along the strands that path crossed, and
+// fades. This file holds the slots that remember the live pulses, and the
+// math that turns them into extra brightness for a strand.
+// ./use-hover-pulses.ts launches pulses into the slots, and ./strands.ts
+// multiplies each strand's brightness by the result. No React here.
 import {
   abs,
+  clamp,
   div,
+  dot,
   float,
   Fn,
-  fract,
   If,
   int,
+  length,
   Loop,
   max,
+  min,
   type ShaderNodeObject,
   smoothstep,
-  step,
   uniform,
   uniformArray,
+  vec2,
 } from 'three/tsl';
 import { type Node, Vector4 } from 'three/webgpu';
 
@@ -55,9 +58,9 @@ export const HOVER_PULSE = 0;
 // any life and draws nothing.
 const NEVER = -10000;
 
-// The shortest a dash and its gap may be together, in units. It only keeps
-// a division away from 0 when both sliders are at 0.
-const MIN_DASH_PERIOD = 0.0001;
+// The shortest path a pulse is treated as having, in units, squared. It
+// only keeps a division away from 0 when a pulse launches from one point.
+const MIN_PATH_LENGTH_SQUARED = 1e-8;
 
 // Where the reach's soft edge starts, as a share of the reach. A strand
 // closer to the launch point than this gets the whole pulse, and from here
@@ -69,28 +72,39 @@ const REACH_CORE = 0.5;
 // The slots
 // ----------------------------------------------------------------------------
 
-/** One pulse, as the Ribbon launches it. */
-export interface PulseLaunch {
-  /** Where the pulse starts along the ribbon, in units, with 0 at the middle. */
+/** Where a pulse's path ends, and the shape the ribbon is in at that moment. */
+export interface PulseEnd {
+  /** Where the path ends along the ribbon, in units, with 0 at the middle. */
   x: number;
-  /** Where the pulse starts across the ribbon, in units, with 0 on the ribbon's axis. */
+  /** Where the path ends across the ribbon, in units, with 0 on the ribbon's axis. */
   y: number;
+  /** The ribbon's drift phase right now, as ribbonPath takes it. */
+  driftPhase: number;
+  /** How far the twist has rolled right now, in turn-overs. */
+  twistPhase: number;
+}
+
+/** One pulse, as the Ribbon launches it. */
+export interface PulseLaunch extends PulseEnd {
+  /** Where the path starts along the ribbon, in units. The same as `x` for a pulse from one point. */
+  fromX: number;
+  /** Where the path starts across the ribbon, in units. */
+  fromY: number;
   /** The kind of pulse, such as HOVER_PULSE. */
   kind: number;
-  /** The ribbon's drift phase at launch, as ribbonPath takes it. */
-  driftPhase: number;
-  /** How far the twist had rolled at launch, in turn-overs. */
-  twistPhase: number;
 }
 
 export interface PulseSlots {
   /**
-   * One vec4 per slot: the launch point's x and y in the ribbon's own space,
-   * the pulse clock at launch, and the kind. A uniform array is a list the
-   * shader reads that JS can change without a rebuild.
+   * One vec4 per slot: the x and y where the pulse's path ends, in the
+   * ribbon's own space, the pulse clock at launch, and the kind. A uniform
+   * array is a list the shader reads that JS can change without a rebuild.
    */
   points: ReturnType<typeof uniformArray>;
-  /** One vec4 per slot: the drift phase and the twist phase at launch. The other two are unused. */
+  /**
+   * One vec4 per slot: the drift phase and the twist phase at launch, then
+   * the x and y where the pulse's path starts.
+   */
   phases: ReturnType<typeof uniformArray>;
   /**
    * The pulse clock, in seconds. The Ribbon advances it by real time on
@@ -98,8 +112,19 @@ export interface PulseSlots {
    * time.
    */
   clock: ReturnType<typeof uniform<number>>;
-  /** Write a pulse into the next slot, launched now. */
-  launch: (pulse: PulseLaunch) => void;
+  /** Write a pulse into the next slot, launched now. Returns the slot, for `extend`. */
+  launch: (pulse: PulseLaunch) => number;
+  /**
+   * How old the pulse in the slot the next launch would take is, in
+   * seconds: how long ago it launched or was last extended.
+   */
+  nextSlotAge: () => number;
+  /**
+   * Move the end of a slot's path, and launch the pulse afresh from now.
+   * A pulse that follows the cursor calls this every tick, so it stays new
+   * until the cursor lets it go, and only then starts to run and fade.
+   */
+  extend: (slot: number, end: PulseEnd) => void;
 }
 
 /**
@@ -124,10 +149,24 @@ export function createPulseSlots(): PulseSlots {
     points: uniformArray(pointVectors, 'vec4'),
     phases: uniformArray(phaseVectors, 'vec4'),
     clock,
-    launch({ x, y, kind, driftPhase, twistPhase }) {
-      pointVectors[next]?.set(x, y, clock.value, kind);
-      phaseVectors[next]?.set(driftPhase, twistPhase, 0, 0);
+    launch({ x, y, fromX, fromY, kind, driftPhase, twistPhase }) {
+      const slot = next;
+
+      pointVectors[slot]?.set(x, y, clock.value, kind);
+      phaseVectors[slot]?.set(driftPhase, twistPhase, fromX, fromY);
       next = (next + 1) % PULSE_SLOT_COUNT;
+
+      return slot;
+    },
+    nextSlotAge: () => clock.value - (pointVectors[next]?.z ?? NEVER),
+    extend(slot, { x, y, driftPhase, twistPhase }) {
+      const point = pointVectors[slot];
+      const phase = phaseVectors[slot];
+
+      if (!point || !phase) return;
+
+      point.set(x, y, clock.value, point.w);
+      phase.set(driftPhase, twistPhase, phase.z, phase.w);
     },
   };
 }
@@ -219,12 +258,6 @@ export function pulseLight({
     // height, so dividing by the height in CSS pixels converts it.
     const reach = tuning.pulseReach.div(canvasHeight).toVar();
 
-    // One dash and one gap, in units.
-    const dashPeriod = max(
-      tuning.pulseDashLength.add(tuning.pulseDashGap),
-      MIN_DASH_PERIOD,
-    ).toVar();
-
     Loop(
       { start: int(0), end: int(PULSE_SLOT_COUNT), name: 'slot', condition: '<' },
       ({ slot }: LoopVars) => {
@@ -233,8 +266,8 @@ export function pulseLight({
         // docs/agents/tsl.md).
         const point = slots.points.element(slot);
         const phase = slots.phases.element(slot);
-        const launchX = float(point.x);
-        const launchY = float(point.y);
+        const end = vec2(float(point.x), float(point.y));
+        const start = vec2(float(phase.z), float(phase.w));
 
         // How old the pulse is, in seconds.
         const age = slots.clock.sub(point.z);
@@ -244,71 +277,98 @@ export function pulseLight({
         // vertex eight trips through the path.
         If(age.lessThan(longestLife), () => {
           // ---------------------------------------------
-          // The hit test: was this strand near the launch point?
+          // The hit test: did the cursor's path cross this strand here?
           // ---------------------------------------------
+          // The pulse launched from a path: the straight line the cursor
+          // swept from `start` to `end`. Along the ribbon, that path covers
+          // the stretch of x between its two ends. clamp() gives the point
+          // of that stretch nearest this vertex: the vertex's own x while
+          // it is inside the stretch, and the nearer end otherwise.
+          const nearest = clamp(alongRibbon, min(start.x, end.x), max(start.x, end.x));
+
           // The path says where a strand is for any point along it and any
-          // pair of phases. So ask it where this strand was at the launch
-          // point's x, at the phases the pulse launched with. launchX is in
-          // units from the middle, and the path counts `along` from 0 to 1,
-          // so divide by the length and add a half.
-          //
-          // The camera looks straight down z and draws no perspective, so
-          // on the canvas the strand was at that point's y. How far that is
-          // from the launch point's y is how far the strand passed from the
-          // cursor.
-          const launchAlong = div(launchX, ribbonLength).add(0.5);
-          const then = pathAt(launchAlong, across, seed, float(phase.x), float(phase.y));
-          const miss = abs(then.y.sub(launchY));
+          // pair of phases. So ask it where this strand was at that x, at
+          // the phases the pulse launched with. `nearest` is in units from
+          // the middle, and the path counts `along` from 0 to 1, so divide
+          // by the length and add a half. The camera looks straight down z
+          // and draws no perspective, so the answer's x and y are where the
+          // strand was on the canvas.
+          const then = pathAt(
+            div(nearest, ribbonLength).add(0.5),
+            across,
+            seed,
+            float(phase.x),
+            float(phase.y),
+          );
+          const strandThen = vec2(nearest, then.y);
+
+          // How far that point of the strand was from the cursor's path.
+          // dot() of two arrows multiplies their lengths by how much they
+          // point the same way. Dividing by the path's length squared turns
+          // that into `share`: how far along the path the closest point is,
+          // from 0 at the start to 1 at the end, and clamp() keeps it on
+          // the path. The distance to that closest point is the miss.
+          const pathArrow = end.sub(start);
+          const fromStart = strandThen.sub(start);
+          const share = clamp(
+            dot(fromStart, pathArrow).div(max(dot(pathArrow, pathArrow), MIN_PATH_LENGTH_SQUARED)),
+            0,
+            1,
+          );
+          const miss = length(fromStart.sub(pathArrow.mul(share)));
 
           // smoothstep() is 0 below its first edge, 1 above its second, and
           // an S-shaped ramp between. oneMinus() flips it: the whole pulse
-          // for a strand inside the core of the reach, none beyond the
-          // reach, and a soft edge between.
+          // where the cursor passed inside the core of the reach, none
+          // beyond the reach, and a soft edge between.
+          //
+          // Inside the stretch this is worked out at the vertex's own x, so
+          // a strand lights exactly where the cursor ran over it: a long
+          // pass along a strand lights a long piece of it, and a quick cut
+          // across lights a short one.
           const hit = smoothstep(reach.mul(REACH_CORE), reach, miss).oneMinus();
 
           // ---------------------------------------------
           // The pulse on this strand
           // ---------------------------------------------
-          // The stagger: each strand's pulse starts late, by a time its
-          // seed picks, from no wait at all to the whole stagger. So the
-          // strands light one after another instead of as one line across
-          // the ribbon. strandAge is how old this strand's own pulse is,
-          // and it is below 0 until its wait is over. The strand also fades
-          // on this clock, so a strand that starts late still gets the
-          // whole pulse, from full brightness.
-          const strandAge = age.sub(seed.mul(tuning.pulseStagger));
+          // The stagger: each strand's light starts to run late, by a time
+          // its seed picks, from no wait at all to the whole stagger. Until
+          // then it stays where the cursor left it, at full brightness, so
+          // the strands let go one after another. strandAge is how long
+          // this strand's light has been running, and max() holds it at 0
+          // through the wait.
+          const strandAge = max(age.sub(seed.mul(tuning.pulseStagger)), 0);
 
-          // How far this vertex is behind the pulse's front, in units. The
-          // front has run speed x strandAge from the launch point, and
-          // abs() measures the vertex's distance from that point whichever
-          // side it is on, so the pulse runs both ways. Below 0 the front
-          // hasn't arrived, which covers a strand still waiting out its
-          // stagger.
-          const behind = tuning.pulseSpeed.mul(strandAge).sub(abs(alongRibbon.sub(launchX)));
+          // How far the light has run along the strand since then, in
+          // units. It runs outward from every point of the stretch, both
+          // ways.
+          const run = tuning.pulseSpeed.mul(strandAge);
 
-          // One head with a tail behind it, from 0 to 1 (the travelingPulse
-          // primitive).
-          const light = travelingPulse(behind, strandAge, {
+          // How far this vertex is from the nearest point of the stretch,
+          // and from the farthest. The first light to reach the vertex
+          // comes from the nearest point, and the last from the farthest.
+          const toNearest = abs(alongRibbon.sub(nearest));
+          const toFarthest = max(abs(alongRibbon.sub(start.x)), abs(alongRibbon.sub(end.x)));
+
+          // No light has arrived until the run covers the distance to the
+          // nearest point. Inside the stretch that distance is 0, so the
+          // strand is lit from the moment the cursor passes. Past the run
+          // the light falls away over one reach, not at a hard line, so a
+          // lit piece ends as softly as its sides do.
+          const arrived = smoothstep(run, run.add(reach), toNearest).oneMinus();
+
+          // A head is passing for as long as light from some point of the
+          // stretch is just arriving, which is until the run passes the
+          // farthest point. After that the vertex is behind the last head
+          // by run - toFarthest, and the tail fades it (the travelingPulse
+          // primitive). So a stretch of some length sends out a lit piece
+          // of that length each way, with a tail behind it.
+          const light = travelingPulse(max(run.sub(toFarthest), 0), strandAge, {
             tail: tuning.pulseTail,
             life: tuning.pulseLife,
           });
 
-          // The dashes: an on-off pattern that cuts the tail into short
-          // pieces. behind / period counts dashes back from the front, and
-          // fract() keeps the part after the decimal point, so `place` runs
-          // from 0 to 1 over one gap and one dash, again and again. step()
-          // is 0 while the place is inside the gap's share of that and 1
-          // once it is past it. The pattern is measured from the front, so
-          // the dashes travel with the pulse.
-          //
-          // Adding the seed starts each strand's pattern at its own place,
-          // so the dashes sit at different spots on neighboring strands
-          // even with no stagger. A gap of 0 makes the gap's share 0, and
-          // every place is lit: the smooth pulse.
-          const dashPlace = fract(behind.div(dashPeriod).add(seed));
-          const dashes = step(tuning.pulseDashGap.div(dashPeriod), dashPlace);
-
-          brightest.assign(max(brightest, light.mul(dashes).mul(hit)));
+          brightest.assign(max(brightest, light.mul(arrived).mul(hit)));
         });
       },
     );

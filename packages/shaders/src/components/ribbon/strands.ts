@@ -238,10 +238,10 @@ export function createStrandPass({
   // ---------------------------------------------
   // The pulse
   // ---------------------------------------------
-  // A pulse is light that launches from a point on the ribbon and runs
-  // outward along the strands that passed near that point, both ways, then
-  // fades. pulseLight is how much pulse this vertex shows, from 0 to 1: the
-  // brightest of the live pulses (./pulses.ts).
+  // A pulse is light that launches from the path a cursor swept across
+  // the ribbon and runs outward along the strands that path crossed, both
+  // ways, then fades. pulseLight is how much pulse this vertex shows, from
+  // 0 to 1: the brightest of the live pulses (./pulses.ts).
   const pulse = pulseLight({
     slots: pulses,
     along,

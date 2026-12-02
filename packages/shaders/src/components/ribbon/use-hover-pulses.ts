@@ -1,8 +1,9 @@
 'use client';
 
 // Launches the Ribbon's hover pulses: reads the stroke the scene's cursor
-// Input worked out each tick, asks ./launch.ts whether it launches a pulse,
-// and writes the launch into the slots (./pulses.ts). It also keeps the
+// Input worked out each tick, asks ./launch.ts whether it starts a pulse or
+// stretches the one that is following the cursor, and writes the answer
+// into the slots (./pulses.ts). It also keeps the
 // scene drawing while a pulse is alive. With `enabled` false it does
 // nothing and never asks the scene for its cursor Input (ADR 0011).
 import { useEffect } from 'react';
@@ -10,8 +11,8 @@ import { useEffect } from 'react';
 import { createReducedMotionWatcher, type PushStroke, type Vector2 } from '../../engine.js';
 import type { ResizeSignal } from '../../react/hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
-import { createHoverLauncher, strokePoint } from './launch.js';
-import { HOVER_PULSE, PULSE_SLOT_COUNT, type PulseSlots } from './pulses.js';
+import { createHoverSweep, strokePoint } from './launch.js';
+import { HOVER_PULSE, type PulseSlots } from './pulses.js';
 import type { RibbonTuningUniforms } from './tuning.js';
 
 /** A uniform's current value, which is all this file reads of one. */
@@ -70,7 +71,9 @@ export function useHoverPulses({
     // tick reads the stroke the Input just worked out.
     const input = shaderContext.getCursorInput();
     const motion = createReducedMotionWatcher();
-    const launcher = createHoverLauncher();
+    const sweep = createHoverSweep();
+    // The slot of the pulse that is following the cursor.
+    let followingSlot = 0;
 
     // Where the mouse was at the last tick, or null while it is off the
     // canvas, and whether it is on the canvas now.
@@ -118,40 +121,67 @@ export function useHoverPulses({
 
       previous = inside ? current : null;
 
-      if (!stroke || stroke.presence <= 0) return;
-
-      // Under the `paused` reduced-motion policy the time scale is 0, and
-      // the Ribbon launches no pulse. Under the slower policy pulses stay.
-      if (motion.scale() <= 0) return;
-
       const [canvasWidth, canvasHeight] = resize.get();
 
-      if (canvasWidth <= 0 || canvasHeight <= 0) return;
+      // No stroke counts for a tick when the cursor didn't move, when it
+      // is off the canvas, or when the canvas has no size. Under the
+      // `paused` reduced-motion policy the time scale is 0, and the Ribbon
+      // launches no pulse. Under the slower policy pulses stay.
+      const counts =
+        stroke !== null &&
+        stroke.presence > 0 &&
+        motion.scale() > 0 &&
+        canvasWidth > 0 &&
+        canvasHeight > 0;
 
-      // How long a pulse can still be drawing after it launches: the
-      // longest wait the stagger gives a strand, plus one life.
+      // The stroke in the ribbon's own space, where the shader tests it.
+      const aspect = canvasWidth / canvasHeight;
+      const sweepStroke = counts
+        ? {
+            from: strokePoint(stroke.from, aspect, angle.value),
+            to: strokePoint(stroke.to, aspect, angle.value),
+          }
+        : null;
+
+      // How long a pulse can still be drawing once the cursor lets it go:
+      // the longest wait the stagger gives a strand, plus one life.
       const longestLife = tuning.pulseLife.value + tuning.pulseStagger.value;
-      const point = strokePoint(stroke.to, canvasWidth / canvasHeight, angle.value);
 
-      const launches = launcher.shouldLaunch(point, now, {
+      const step = sweep.step(sweepStroke, now, {
         spacing: tuning.pulseSpacing.value,
-        // With launches at least this far apart, the ring of slots comes
-        // back around to a slot only after its pulse is over. TEMPORARY:
-        // pulseFloor shortens the wait, for tuning how closely pulses
-        // follow the cursor.
-        floor: (longestLife / PULSE_SLOT_COUNT) * tuning.pulseFloor.value,
+        follow: tuning.pulseFollow.value,
+        // A pulse the cursor let go is left alone for this share of its
+        // life. After that a new pulse may take its slot, and it goes dark
+        // at once, so a lower share trades a visible cut for more pulses
+        // in a burst of sweeps.
+        keep: longestLife * tuning.pulseKeep.value,
+        nextSlotAge: pulses.nextSlotAge(),
         // The furthest a strand gets from the axis, plus the reach, which
         // is in CSS pixels and a unit is the canvas height.
         farthest:
           Math.abs(swing.value) +
           Math.abs(width.value) / 2 +
-          tuning.pulseReach.value / canvasHeight,
+          tuning.pulseReach.value / Math.max(canvasHeight, 1),
         canvasHeight,
       });
 
-      if (!launches) return;
+      if (!step) return;
 
-      pulses.launch({ x: point[0], y: point[1], kind: HOVER_PULSE, ...phasesNow() });
+      if (step.kind === 'start') {
+        followingSlot = pulses.launch({
+          x: step.to[0],
+          y: step.to[1],
+          fromX: step.from[0],
+          fromY: step.from[1],
+          kind: HOVER_PULSE,
+          ...phasesNow(),
+        });
+      } else {
+        pulses.extend(followingSlot, { x: step.to[0], y: step.to[1], ...phasesNow() });
+      }
+
+      // Either way the pulse is new as of now, so it lives a whole life
+      // from here.
       aliveUntil = now + longestLife;
       releaseVote ??= scheduler.setIdle(false);
     };

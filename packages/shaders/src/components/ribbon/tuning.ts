@@ -60,12 +60,13 @@ const RIBBON_TUNING_DEFAULTS = {
   // each time the last one is over, and 0 turns it off. For shaping the
   // pulse by eye before the cursor launches any.
   pulseTest: 0,
-  // How fast a pulse's front runs along a strand, in canvas heights per
-  // second. Higher reaches further before the pulse fades.
+  // How fast a pulse's light runs along a strand once the cursor lets it
+  // go, in canvas heights per second. Higher carries it further before it
+  // fades.
   pulseSpeed: 0.5,
-  // How long the tail behind the front is, in canvas heights: the light is
-  // down to about 37% this far back. Higher lights more of the strand at
-  // once.
+  // How long the tail behind a running piece of light is, in canvas
+  // heights: the light is down to about 37% this far back. Higher leaves
+  // more of the strand lit behind it.
   pulseTail: 1.5,
   // How long a pulse lasts on one strand, in seconds, from when that
   // strand's pulse starts. It fades the whole way, so higher also keeps it
@@ -74,30 +75,28 @@ const RIBBON_TUNING_DEFAULTS = {
   // How many times brighter than its own energy a strand is at the head of
   // a new pulse. 1 shows no pulse at all.
   pulseGain: 7,
-  // How long the last strand waits before its pulse starts, in seconds.
-  // Each strand's seed picks its wait, from none to all of this. 0 starts
-  // every strand together, in one line across the ribbon, and higher
-  // scatters them.
+  // How long the last strand's light waits before it starts to run along
+  // the strand, in seconds. Each strand's seed picks its wait, from none to
+  // all of this, and until then the light stays where the cursor left it.
+  // 0 lets every strand go together, and higher scatters them.
   pulseStagger: 0.15,
-  // The dashes the tail is cut into: how long each lit dash is and how long
-  // the dark gap after it is, both in canvas heights. A gap of 0 gives one
-  // smooth tail.
-  pulseDashLength: 0.1,
-  pulseDashGap: 0.2,
-  // How close to the launch point a strand has to pass to light up, in CSS
-  // pixels. The pulse fades out over the outer half of this. Higher lights
-  // more of the ribbon's width.
+  // How close to a strand the cursor has to pass to light it, in CSS
+  // pixels. The light fades out over the outer half of this. Higher lights
+  // more strands either side of the cursor.
   pulseReach: 24,
-  // How far the cursor has to travel from one hover pulse's launch point
-  // before it launches the next, in CSS pixels. Higher launches fewer
-  // pulses per sweep.
+  // How long one hover pulse follows the cursor before the next takes
+  // over, in seconds. A pulse's path is one straight line, so lower follows
+  // a curved sweep more closely and uses the slots faster.
+  pulseFollow: 0.12,
+  // How far the cursor has to be from where the pulse that follows it
+  // started before the next takes over, in CSS pixels. Higher keeps one
+  // pulse for longer under a slow cursor.
   pulseSpacing: 40,
-  // How much of the full wait between two hover pulses is kept, from 0 to
-  // 1. The full wait is a pulse's whole life divided by the slot count,
-  // which never lets a new pulse take the slot of a live one. Lower lets
-  // pulses follow the cursor more closely, and a pulse that loses its slot
-  // while it is still alive goes dark at once.
-  pulseFloor: 1,
+  // How much of its life a pulse the cursor let go is left alone for, from
+  // 0 to 1. After that a new pulse may take its slot, and it goes dark at
+  // once. 1 never cuts a live pulse short, and lower lets a burst of sweeps
+  // launch more pulses.
+  pulseKeep: 0.5,
   // The test pulse's launch point, in canvas heights from the canvas's
   // center: x to the right, from about -0.9 to 0.9 on a wide canvas, and y
   // up, from -0.5 to 0.5.
@@ -155,11 +154,10 @@ const TUNING_NAMES = [
   'pulseLife',
   'pulseGain',
   'pulseStagger',
-  'pulseDashLength',
-  'pulseDashGap',
   'pulseReach',
+  'pulseFollow',
   'pulseSpacing',
-  'pulseFloor',
+  'pulseKeep',
   'pulseLaunchX',
   'pulseLaunchY',
 ] as const satisfies readonly TuningName[];
@@ -200,11 +198,10 @@ export function useRibbonTuning(tuning: RibbonTuning | undefined): RibbonTuningU
       pulseLife: uniform(start.pulseLife),
       pulseGain: uniform(start.pulseGain),
       pulseStagger: uniform(start.pulseStagger),
-      pulseDashLength: uniform(start.pulseDashLength),
-      pulseDashGap: uniform(start.pulseDashGap),
       pulseReach: uniform(start.pulseReach),
+      pulseFollow: uniform(start.pulseFollow),
       pulseSpacing: uniform(start.pulseSpacing),
-      pulseFloor: uniform(start.pulseFloor),
+      pulseKeep: uniform(start.pulseKeep),
       pulseLaunchX: uniform(start.pulseLaunchX),
       pulseLaunchY: uniform(start.pulseLaunchY),
     };
