@@ -72,6 +72,9 @@ export const INITIAL: RibbonParams = {
     pulseStagger: 2,
     pulseDashLength: 0.1,
     pulseDashGap: 0.2,
+    pulseReach: 24,
+    pulseLaunchX: 0,
+    pulseLaunchY: 0,
     sampleCount: 361,
   },
 };

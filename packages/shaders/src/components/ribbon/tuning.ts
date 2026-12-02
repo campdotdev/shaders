@@ -56,9 +56,9 @@ const RIBBON_TUNING_DEFAULTS = {
   // more solid line and fills the knots in sooner. Lower thins the ink
   // toward a wash.
   inkDensity: 4,
-  // The test pulse: 1 loops one pulse from the middle of the ribbon along
-  // every strand, and 0 turns it off. For shaping the pulse by eye before
-  // the cursor launches any.
+  // The test pulse: 1 launches a pulse from the launch point below, again
+  // each time the last one is over, and 0 turns it off. For shaping the
+  // pulse by eye before the cursor launches any.
   pulseTest: 0,
   // How fast a pulse's front runs along a strand, in canvas heights per
   // second. Higher reaches further before the pulse fades.
@@ -84,6 +84,15 @@ const RIBBON_TUNING_DEFAULTS = {
   // smooth tail.
   pulseDashLength: 0.1,
   pulseDashGap: 0.2,
+  // How close to the launch point a strand has to pass to light up, in CSS
+  // pixels. The pulse fades out over the outer half of this. Higher lights
+  // more of the ribbon's width.
+  pulseReach: 24,
+  // The test pulse's launch point, in canvas heights from the canvas's
+  // center: x to the right, from about -0.9 to 0.9 on a wide canvas, and y
+  // up, from -0.5 to 0.5.
+  pulseLaunchX: 0,
+  pulseLaunchY: 0,
 };
 
 /** The feel constants that ride uniforms. */
@@ -138,6 +147,9 @@ const TUNING_NAMES = [
   'pulseStagger',
   'pulseDashLength',
   'pulseDashGap',
+  'pulseReach',
+  'pulseLaunchX',
+  'pulseLaunchY',
 ] as const satisfies readonly TuningName[];
 
 /**
@@ -178,6 +190,9 @@ export function useRibbonTuning(tuning: RibbonTuning | undefined): RibbonTuningU
       pulseStagger: uniform(start.pulseStagger),
       pulseDashLength: uniform(start.pulseDashLength),
       pulseDashGap: uniform(start.pulseDashGap),
+      pulseReach: uniform(start.pulseReach),
+      pulseLaunchX: uniform(start.pulseLaunchX),
+      pulseLaunchY: uniform(start.pulseLaunchY),
     };
   }, []);
 

@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { exp, max, texture, uniform, uv, vec4 } from 'three/tsl';
 import { Mesh, MeshBasicNodeMaterial, PlaneGeometry, type Texture, Vector3 } from 'three/webgpu';
 
+import type { SchedulerTick } from '../../engine.js';
 import { linearSrgbToOklab } from '../../primitives/color-space/cpu-convert.js';
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
 import { useAnimatableSpeed } from '../../react/hooks/use-animatable-speed/use-animatable-speed.js';
@@ -18,6 +19,7 @@ import { useResize } from '../../react/hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { useStaticSceneHint } from '../../react/hooks/use-static-hint/use-static-hint.js';
 import { parseColor } from '../shared/color.js';
+import { createPulseSlots, HOVER_PULSE, toRibbonSpace } from './pulses.js';
 import { createStrandPass } from './strands.js';
 import {
   DEFAULT_SAMPLE_COUNT,
@@ -40,6 +42,10 @@ const DRIFT_PACE = 0.15;
 // glance, like the waves' drift. Higher makes a `stripeDrift` of 1
 // livelier.
 const STRIPE_PACE = 0.08;
+
+// TEMPORARY: how long the test pulse rests before it launches again, in
+// seconds, so each launch reads as one pulse. Removed with the test pulse.
+const TEST_PULSE_REST = 0.5;
 
 /** Whether a rate is a literal 0. An animation signal might move later, so it never counts. */
 const isStill = (rate: AnimatableProp<number>) => typeof rate === 'number' && rate === 0;
@@ -380,13 +386,71 @@ export function RibbonShader({
   const twistPhase = useAnimatableSpeed(twistRoll);
   const stripePhase = useAnimatableSpeed(stripeDrift);
 
-  // TEMPORARY: the test pulse's clock, in seconds. A rate of 1 counts real
-  // time, and a rate of 0 stops it while the test pulse is off.
-  const pulseTestClock = useAnimatableSpeed(pulseTestOn ? 1 : 0);
-
   // TEMPORARY: the feel constants as uniforms, and the one that isn't.
   const tuningUniforms = useRibbonTuning(tuning);
   const sampleCount = tuning?.sampleCount ?? DEFAULT_SAMPLE_COUNT;
+
+  // The live pulses and their clock (./pulses.ts). Made once: the strands'
+  // material captures the uniforms inside when it compiles.
+  const pulses = useMemo(() => createPulseSlots(), []);
+
+  // ---------------------------------------------
+  // The pulse clock, and the test pulse
+  // ---------------------------------------------
+  // Each frame, add the time since the last frame to the pulse clock. The
+  // scheduler stops ticking while the scene is paused, so the clock stops
+  // with it. It counts real time and not the reduced-motion time scale, so
+  // a pulse lasts as long under reduced motion as without it. The client
+  // runs in the `prepare` stage, before the frame draws, so the frame draws
+  // the clock this tick leaves (the draw-order gotcha in
+  // docs/agents/tsl.md).
+  //
+  // TEMPORARY: while the test pulse is on, launch a pulse at the tuning
+  // rig's point each time the last one has had its whole life and a rest.
+  // The rig's point is in canvas heights from the canvas's center.
+  // toRibbonSpace turns it into the ribbon's own space, and the two phases
+  // record what shape the ribbon is in right now, so the shader can work out
+  // which strands were near the point. The phases are scaled as the strand
+  // pass scales them.
+  useEffect(() => {
+    const scheduler = shaderContext?.scheduler;
+
+    if (!scheduler) return undefined;
+
+    let lastTestLaunch = Number.NEGATIVE_INFINITY;
+
+    const advance = ({ delta }: SchedulerTick) => {
+      pulses.clock.value += delta;
+
+      if (tuningUniforms.pulseTest.value <= 0) return;
+
+      const wait =
+        tuningUniforms.pulseLife.value + tuningUniforms.pulseStagger.value + TEST_PULSE_REST;
+
+      if (pulses.clock.value - lastTestLaunch < wait) return;
+
+      const [x, y] = toRibbonSpace(
+        tuningUniforms.pulseLaunchX.value,
+        tuningUniforms.pulseLaunchY.value,
+        angleUniform.value,
+      );
+
+      pulses.launch({
+        x,
+        y,
+        kind: HOVER_PULSE,
+        driftPhase: driftPhase.value * DRIFT_PACE,
+        twistPhase: twistPhase.value,
+      });
+      lastTestLaunch = pulses.clock.value;
+    };
+
+    scheduler.add(advance, 'prepare');
+
+    return () => {
+      scheduler.remove(advance);
+    };
+  }, [shaderContext, pulses, tuningUniforms, angleUniform, driftPhase, twistPhase]);
 
   // The canvas size, which sizes the strands' texture and their camera.
   const resize = useResize();
@@ -436,7 +500,7 @@ export function RibbonShader({
       // Scaling the phase makes a `speed` of 1 drift at DRIFT_PACE.
       driftPhase: driftPhase.mul(DRIFT_PACE),
       twistPhase,
-      pulseTestClock,
+      pulses,
       tuning: tuningUniforms,
     });
 
@@ -477,7 +541,7 @@ export function RibbonShader({
     driftPhase,
     twistPhase,
     stripePhase,
-    pulseTestClock,
+    pulses,
     tuningUniforms,
   ]);
 

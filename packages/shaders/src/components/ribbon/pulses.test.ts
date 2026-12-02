@@ -1,0 +1,57 @@
+import type { Vector4 } from 'three/webgpu';
+import { describe, expect, it } from 'vitest';
+
+import { createPulseSlots, HOVER_PULSE, PULSE_SLOT_COUNT, toRibbonSpace } from './pulses.js';
+
+// The vectors behind a uniform array, which three types as unknown.
+const vectors = (list: { array: unknown[] }) => list.array as Vector4[];
+
+const launchAt = (slots: ReturnType<typeof createPulseSlots>, x: number) =>
+  slots.launch({ x, y: 0, kind: HOVER_PULSE, driftPhase: 0, twistPhase: 0 });
+
+describe('createPulseSlots', () => {
+  it('starts with every slot long dead', () => {
+    const slots = createPulseSlots();
+
+    expect(vectors(slots.points)).toHaveLength(PULSE_SLOT_COUNT);
+    for (const point of vectors(slots.points)) {
+      expect(slots.clock.value - point.z).toBeGreaterThan(1000);
+    }
+  });
+
+  it('records a launch: the point, the clock, the kind, and the two phases', () => {
+    const slots = createPulseSlots();
+
+    slots.clock.value = 12.5;
+    slots.launch({ x: 0.3, y: -0.1, kind: HOVER_PULSE, driftPhase: 4, twistPhase: 7 });
+
+    expect(vectors(slots.points)[0]?.toArray()).toEqual([0.3, -0.1, 12.5, HOVER_PULSE]);
+    expect(vectors(slots.phases)[0]?.toArray()).toEqual([4, 7, 0, 0]);
+  });
+
+  it('fills the slots in order, then overwrites the oldest', () => {
+    const slots = createPulseSlots();
+
+    for (let launch = 0; launch < PULSE_SLOT_COUNT + 2; launch += 1) {
+      launchAt(slots, launch);
+    }
+
+    // Ten launches into eight slots: the ninth and tenth took the first two.
+    expect(vectors(slots.points).map((point) => point.x)).toEqual([8, 9, 2, 3, 4, 5, 6, 7]);
+  });
+});
+
+describe('toRibbonSpace', () => {
+  it('leaves a point alone at an angle of 0', () => {
+    expect(toRibbonSpace(0.4, -0.2, 0)).toEqual([0.4, -0.2]);
+  });
+
+  it('turns a point back by the angle the ribbon is turned', () => {
+    // A ribbon turned 90 degrees counter-clockwise runs up the canvas, so a
+    // point straight above the center is a point along the ribbon.
+    const [x, y] = toRibbonSpace(0, 0.5, 90);
+
+    expect(x).toBeCloseTo(0.5);
+    expect(y).toBeCloseTo(0);
+  });
+});
