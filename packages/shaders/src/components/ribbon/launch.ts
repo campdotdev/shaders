@@ -86,8 +86,8 @@ export function strokePoint(
 // How long a pulse keeps following a cursor that sends no stroke, in
 // seconds. The mouse reports less often than the scene draws, so most
 // sweeps have ticks with no move in them, and letting go on each one would
-// break the light into flickers. Past this the cursor has stopped. Higher
-// holds the light under a resting cursor for longer.
+// use a slot per tick. Past this the cursor has stopped. Higher lets a
+// pulse pick up again after a longer rest.
 const HOLD_SECONDS = 0.1;
 
 /**
@@ -112,10 +112,10 @@ export function createHoverSweep(): HoverSweep {
   return {
     step(stroke, now, { spacing, follow, keep, nextSlotAge, farthest, canvasHeight }) {
       if (!stroke) {
-        // A tick with no move in it. Keep the pulse where it is for a
-        // moment, launched afresh, so it doesn't start to run and then
-        // snap back when the next move lands.
-        if (following && now - movedAt < HOLD_SECONDS) return { kind: 'extend', to: end };
+        // A tick with no move in it. The pulse goes on following for a
+        // moment, so the next move stretches it instead of starting
+        // another.
+        if (following && now - movedAt < HOLD_SECONDS) return null;
 
         following = false;
 

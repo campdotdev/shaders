@@ -120,9 +120,10 @@ describe('useHoverPulses', () => {
     inputs.pulses.clock.value = 0.05;
     scene.tick([0.75, 0.5], [0.55, 0.5]);
 
-    // Still the first slot: its end moved, its launch time is now, and its
-    // path still starts at the canvas's center.
+    // Still the first slot: its end moved and is timed now, and its path
+    // still starts at the canvas's center, timed at the launch.
     expect(firstSlot(inputs)).toEqual([0.5, 0, 0.05, 0]);
+    expect((inputs.pulses.starts.array as Vector4[])[0]?.toArray()).toEqual([0, 0, 0, 0]);
     expect((inputs.pulses.phases.array as Vector4[])[0]?.toArray()).toEqual([3, 5, 0, 0]);
     expect((inputs.pulses.points.array as Vector4[])[1]?.z).toBeLessThan(0);
   });

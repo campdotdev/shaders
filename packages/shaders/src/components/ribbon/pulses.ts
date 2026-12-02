@@ -17,6 +17,7 @@ import {
   Loop,
   max,
   min,
+  mix,
   type ShaderNodeObject,
   smoothstep,
   uniform,
@@ -97,14 +98,17 @@ export interface PulseLaunch extends PulseEnd {
 export interface PulseSlots {
   /**
    * One vec4 per slot: the x and y where the pulse's path ends, in the
-   * ribbon's own space, the pulse clock at launch, and the kind. A uniform
-   * array is a list the shader reads that JS can change without a rebuild.
+   * ribbon's own space, the pulse clock when the cursor reached that end,
+   * and the kind. A uniform array is a list the shader reads that JS can
+   * change without a rebuild.
    */
   points: ReturnType<typeof uniformArray>;
   /**
-   * One vec4 per slot: the drift phase and the twist phase at launch, then
-   * the x and y where the pulse's path starts.
+   * One vec4 per slot: the x and y where the pulse's path starts, and the
+   * pulse clock when the cursor was there. The fourth is unused.
    */
+  starts: ReturnType<typeof uniformArray>;
+  /** One vec4 per slot: the drift phase and the twist phase at launch. The other two are unused. */
   phases: ReturnType<typeof uniformArray>;
   /**
    * The pulse clock, in seconds. The Ribbon advances it by real time on
@@ -116,13 +120,14 @@ export interface PulseSlots {
   launch: (pulse: PulseLaunch) => number;
   /**
    * How old the pulse in the slot the next launch would take is, in
-   * seconds: how long ago it launched or was last extended.
+   * seconds: how long ago the cursor reached the end of its path.
    */
   nextSlotAge: () => number;
   /**
-   * Move the end of a slot's path, and launch the pulse afresh from now.
-   * A pulse that follows the cursor calls this every tick, so it stays new
-   * until the cursor lets it go, and only then starts to run and fade.
+   * Move the end of a slot's path to where the cursor is now. A pulse that
+   * follows the cursor calls this on every tick the cursor moves. The
+   * start of the path keeps its place and its time, so the light there
+   * goes on running and fading while the path grows.
    */
   extend: (slot: number, end: PulseEnd) => void;
 }
@@ -138,6 +143,7 @@ export function createPulseSlots(): PulseSlots {
     { length: PULSE_SLOT_COUNT },
     () => new Vector4(0, 0, NEVER, HOVER_PULSE),
   );
+  const startVectors = Array.from({ length: PULSE_SLOT_COUNT }, () => new Vector4(0, 0, NEVER, 0));
   const phaseVectors = Array.from({ length: PULSE_SLOT_COUNT }, () => new Vector4());
 
   const clock = uniform(0);
@@ -147,13 +153,15 @@ export function createPulseSlots(): PulseSlots {
     // three copies the vectors into the shader's list before every draw, so
     // a write to a vector reaches the GPU on the next frame.
     points: uniformArray(pointVectors, 'vec4'),
+    starts: uniformArray(startVectors, 'vec4'),
     phases: uniformArray(phaseVectors, 'vec4'),
     clock,
     launch({ x, y, fromX, fromY, kind, driftPhase, twistPhase }) {
       const slot = next;
 
       pointVectors[slot]?.set(x, y, clock.value, kind);
-      phaseVectors[slot]?.set(driftPhase, twistPhase, fromX, fromY);
+      startVectors[slot]?.set(fromX, fromY, clock.value, 0);
+      phaseVectors[slot]?.set(driftPhase, twistPhase, 0, 0);
       next = (next + 1) % PULSE_SLOT_COUNT;
 
       return slot;
@@ -166,7 +174,7 @@ export function createPulseSlots(): PulseSlots {
       if (!point || !phase) return;
 
       point.set(x, y, clock.value, point.w);
-      phase.set(driftPhase, twistPhase, phase.z, phase.w);
+      phase.set(driftPhase, twistPhase, 0, 0);
     },
   };
 }
@@ -266,16 +274,20 @@ export function pulseLight({
         // docs/agents/tsl.md).
         const point = slots.points.element(slot);
         const phase = slots.phases.element(slot);
+        const origin = slots.starts.element(slot);
         const end = vec2(float(point.x), float(point.y));
-        const start = vec2(float(phase.z), float(phase.w));
+        const start = vec2(float(origin.x), float(origin.y));
 
-        // How old the pulse is, in seconds.
-        const age = slots.clock.sub(point.z);
+        // How long ago the cursor was at each end of the path, in seconds.
+        // The start is the older end.
+        const sinceEnd = slots.clock.sub(point.z);
+        const sinceStart = slots.clock.sub(origin.z);
 
-        // A pulse older than the longest life draws nothing, so the rest is
-        // skipped. Most of the time no pulse is alive, and this saves every
-        // vertex eight trips through the path.
-        If(age.lessThan(longestLife), () => {
+        // Once even the newest end of the path is older than the longest
+        // life, the pulse draws nothing, so the rest is skipped. Most of
+        // the time no pulse is alive, and this saves every vertex eight
+        // trips through the path.
+        If(sinceEnd.lessThan(longestLife), () => {
           // ---------------------------------------------
           // The hit test: did the cursor's path cross this strand here?
           // ---------------------------------------------
@@ -331,39 +343,50 @@ export function pulseLight({
           // ---------------------------------------------
           // The pulse on this strand
           // ---------------------------------------------
+          // The cursor took time to sweep the path, so each point of it
+          // launched its light at its own moment. mix() reads that moment
+          // off the path: the start's time at a share of 0, the end's at
+          // 1, and in between for a point in between. So the light near
+          // the start is already running and fading while the cursor is
+          // still drawing the far end.
+          const launchedAt = mix(float(origin.z), float(point.z), share);
+
           // The stagger: each strand's light starts to run late, by a time
           // its seed picks, from no wait at all to the whole stagger. Until
           // then it stays where the cursor left it, at full brightness, so
-          // the strands let go one after another. strandAge is how long
-          // this strand's light has been running, and max() holds it at 0
-          // through the wait.
-          const strandAge = max(age.sub(seed.mul(tuning.pulseStagger)), 0);
+          // the strands let go one after another. max() holds each age at
+          // 0 through the wait.
+          const wait = seed.mul(tuning.pulseStagger);
+          const strandAge = max(slots.clock.sub(launchedAt).sub(wait), 0);
 
-          // How far the light has run along the strand since then, in
-          // units. It runs outward from every point of the stretch, both
-          // ways.
+          // How far the light from the nearest point of the stretch has
+          // run along the strand, in units. It runs both ways.
           const run = tuning.pulseSpeed.mul(strandAge);
 
-          // How far this vertex is from the nearest point of the stretch,
-          // and from the farthest. The first light to reach the vertex
-          // comes from the nearest point, and the last from the farthest.
-          const toNearest = abs(alongRibbon.sub(nearest));
-          const toFarthest = max(abs(alongRibbon.sub(start.x)), abs(alongRibbon.sub(end.x)));
-
-          // No light has arrived until the run covers the distance to the
+          // No light has arrived until that run covers the distance to the
           // nearest point. Inside the stretch that distance is 0, so the
           // strand is lit from the moment the cursor passes. Past the run
           // the light falls away over one reach, not at a hard line, so a
           // lit piece ends as softly as its sides do.
+          const toNearest = abs(alongRibbon.sub(nearest));
           const arrived = smoothstep(run, run.add(reach), toNearest).oneMinus();
 
-          // A head is passing for as long as light from some point of the
-          // stretch is just arriving, which is until the run passes the
-          // farthest point. After that the vertex is behind the last head
-          // by run - toFarthest, and the tail fades it (the travelingPulse
-          // primitive). So a stretch of some length sends out a lit piece
-          // of that length each way, with a tail behind it.
-          const light = travelingPulse(max(run.sub(toFarthest), 0), strandAge, {
+          // Every point of the stretch sends a head of light this way, one
+          // after another, and the vertex stays at full brightness while
+          // heads are still arriving. The last ones come from the two ends.
+          // For each end: how far its light has run, less how far away the
+          // end is, is how far its head is past this vertex, and below 0
+          // it hasn't come yet. min() takes the end whose head is the later
+          // of the two, and max() holds the answer at 0 until it has
+          // passed. From then on the vertex is that far behind the last
+          // head, and the tail fades it (the travelingPulse primitive).
+          const pastStart = tuning.pulseSpeed
+            .mul(max(sinceStart.sub(wait), 0))
+            .sub(abs(alongRibbon.sub(start.x)));
+          const pastEnd = tuning.pulseSpeed
+            .mul(max(sinceEnd.sub(wait), 0))
+            .sub(abs(alongRibbon.sub(end.x)));
+          const light = travelingPulse(max(min(pastStart, pastEnd), 0), strandAge, {
             tail: tuning.pulseTail,
             life: tuning.pulseLife,
           });

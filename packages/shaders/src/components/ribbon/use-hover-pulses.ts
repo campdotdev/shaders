@@ -180,8 +180,8 @@ export function useHoverPulses({
         pulses.extend(followingSlot, { x: step.to[0], y: step.to[1], ...phasesNow() });
       }
 
-      // Either way the pulse is new as of now, so it lives a whole life
-      // from here.
+      // Either way the end of the pulse's path is new as of now, so the
+      // pulse lives a whole life from here.
       aliveUntil = now + longestLife;
       releaseVote ??= scheduler.setIdle(false);
     };

@@ -34,10 +34,11 @@ describe('createPulseSlots', () => {
     });
 
     expect(vectors(slots.points)[0]?.toArray()).toEqual([0.3, -0.1, 12.5, HOVER_PULSE]);
-    expect(vectors(slots.phases)[0]?.toArray()).toEqual([4, 7, 0.2, 0.05]);
+    expect(vectors(slots.starts)[0]?.toArray()).toEqual([0.2, 0.05, 12.5, 0]);
+    expect(vectors(slots.phases)[0]?.toArray()).toEqual([4, 7, 0, 0]);
   });
 
-  it('extends a pulse: a new end, new phases, and a launch time of now', () => {
+  it('extends a pulse: a new end with a time of now, and new phases', () => {
     const slots = createPulseSlots();
     const slot = slots.launch({
       x: 0.3,
@@ -52,9 +53,10 @@ describe('createPulseSlots', () => {
     slots.clock.value = 1;
     slots.extend(slot, { x: 0.6, y: 0.1, driftPhase: 5, twistPhase: 8 });
 
-    // The start of the path and the kind stay as they launched.
+    // The start of the path keeps its place and its time, and the kind stays.
     expect(vectors(slots.points)[slot]?.toArray()).toEqual([0.6, 0.1, 1, HOVER_PULSE]);
-    expect(vectors(slots.phases)[slot]?.toArray()).toEqual([5, 8, 0.2, 0.05]);
+    expect(vectors(slots.starts)[slot]?.toArray()).toEqual([0.2, 0.05, 0, 0]);
+    expect(vectors(slots.phases)[slot]?.toArray()).toEqual([5, 8, 0, 0]);
   });
 
   it('tells how old the pulse in the next slot is', () => {

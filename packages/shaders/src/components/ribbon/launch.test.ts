@@ -44,12 +44,12 @@ describe('createHoverSweep', () => {
     expect(sweep.step(along(0.05, 0.09), 0.1, guards)).toEqual({ kind: 'extend', to: [0.09, 0] });
   });
 
-  it('holds the pulse through a tick with no move in it', () => {
+  it('keeps following through a tick with no move in it', () => {
     const sweep = createHoverSweep();
 
     sweep.step(along(0, 0.02), 0, guards);
 
-    expect(sweep.step(null, 0.016, guards)).toEqual({ kind: 'extend', to: [0.02, 0] });
+    expect(sweep.step(null, 0.016, guards)).toBeNull();
     expect(sweep.step(along(0.02, 0.04), 0.032, guards)).toEqual({ kind: 'extend', to: [0.04, 0] });
   });
 
