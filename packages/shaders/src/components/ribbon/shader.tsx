@@ -10,7 +10,6 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { exp, max, texture, uniform, uv, vec4 } from 'three/tsl';
 import { Mesh, MeshBasicNodeMaterial, PlaneGeometry, type Texture, Vector3 } from 'three/webgpu';
 
-import type { SchedulerTick } from '../../engine.js';
 import { linearSrgbToOklab } from '../../primitives/color-space/cpu-convert.js';
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
 import { useAnimatableSpeed } from '../../react/hooks/use-animatable-speed/use-animatable-speed.js';
@@ -404,32 +403,6 @@ export function RibbonShader({
     () => ({ driftPhase: driftPhase.value * DRIFT_PACE, twistPhase: twistPhase.value }),
     [driftPhase, twistPhase],
   );
-
-  // ---------------------------------------------
-  // The pulse clock
-  // ---------------------------------------------
-  // Each frame, add the time since the last frame to the pulse clock. The
-  // scheduler stops ticking while the scene is paused, so the clock stops
-  // with it. It counts real time and not the reduced-motion time scale, so
-  // a pulse lasts as long under reduced motion as without it. The client
-  // runs in the `prepare` stage, before the frame draws, so the frame draws
-  // the clock this tick leaves (the draw-order gotcha in
-  // docs/agents/tsl.md).
-  useEffect(() => {
-    const scheduler = shaderContext?.scheduler;
-
-    if (!scheduler) return undefined;
-
-    const advance = ({ delta }: SchedulerTick) => {
-      pulses.clock.value += delta;
-    };
-
-    scheduler.add(advance, 'prepare');
-
-    return () => {
-      scheduler.remove(advance);
-    };
-  }, [shaderContext, pulses]);
 
   // The canvas size, which sizes the strands' texture and their camera.
   const resize = useResize();

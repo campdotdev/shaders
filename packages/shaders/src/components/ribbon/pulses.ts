@@ -54,7 +54,7 @@ export const PULSE_SLOT_COUNT = 32;
 
 /**
  * The kind of pulse a cursor sweep launches: it lights only the strands
- * near its launch point. Stored with each pulse, so a later kind can share
+ * near the path the cursor swept. Stored with each pulse, so a later kind can share
  * the slots.
  */
 export const HOVER_PULSE = 0;
@@ -141,6 +141,8 @@ export interface PulseSlots {
    * goes on running and fading while the path grows.
    */
   extend: (slot: number, end: PulseEnd) => void;
+  /** Empty every slot, so no pulse draws from the next frame on. */
+  clear: () => void;
 }
 
 /**
@@ -178,6 +180,10 @@ export function createPulseSlots(): PulseSlots {
       return slot;
     },
     nextSlotAge: () => clock.value - (pointVectors[next]?.z ?? NEVER),
+    clear() {
+      for (const point of pointVectors) point.z = NEVER;
+      for (const start of startVectors) start.z = NEVER;
+    },
     extend(slot, { x, y, driftPhase, twistPhase }) {
       const point = pointVectors[slot];
       const phase = phaseVectors[slot];
@@ -257,14 +263,14 @@ export function pulseLight({
 }: PulseLightInputs): TSLValue {
   // Fn() wraps the math in a real GPU function, which is what lets it hold
   // a variable and a loop. A plain chain of max() calls would also work,
-  // but a loop is one copy of the math where the chain is eight.
+  // but a loop is one copy of the math where the chain is one per slot.
   return Fn(() => {
     // The brightest pulse so far. toVar() makes it a real GPU variable the
     // loop can write to.
     const brightest = float(0).toVar();
 
     // Two more random numbers for the strand, from 0 to 1, made from its
-    // seed. Multiplying the seed by a large odd number and keeping only the
+    // seed. Multiplying the seed by a large number and keeping only the
     // part after the decimal point, with fract(), scrambles it: two strands
     // with close seeds get far-apart answers, and each multiplier gives an
     // answer unrelated to the other's.

@@ -103,7 +103,7 @@ export interface StrandPassInputs {
   driftPhase: TSLNode;
   /** How far the twist has rolled along the ribbon, in turn-overs, as a float node. */
   twistPhase: TSLNode;
-  /** The live pulses, which ./shader.tsx launches (./pulses.ts). */
+  /** The live pulses, which ./use-hover-pulses.ts launches (./pulses.ts). */
   pulses: PulseSlots;
   /** TEMPORARY: the feel constants, as uniforms (./tuning.ts). */
   tuning: RibbonTuningUniforms;

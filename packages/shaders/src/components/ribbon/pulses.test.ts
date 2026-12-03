@@ -59,6 +59,19 @@ describe('createPulseSlots', () => {
     expect(vectors(slots.phases)[slot]?.toArray()).toEqual([5, 8, 0, 0]);
   });
 
+  it('clears every slot, so no pulse is alive', () => {
+    const slots = createPulseSlots();
+
+    launchAt(slots, 0.2);
+    slots.clear();
+
+    for (const list of [slots.points, slots.starts]) {
+      for (const vector of vectors(list)) {
+        expect(slots.clock.value - vector.z).toBeGreaterThan(1000);
+      }
+    }
+  });
+
   it('tells how old the pulse in the next slot is', () => {
     const slots = createPulseSlots();
 

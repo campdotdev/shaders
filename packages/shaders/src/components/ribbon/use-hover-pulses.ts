@@ -3,12 +3,17 @@
 // Launches the Ribbon's hover pulses: reads the stroke the scene's cursor
 // Input worked out each tick, asks ./launch.ts whether it starts a pulse or
 // stretches the one that is following the cursor, and writes the answer
-// into the slots (./pulses.ts). It also keeps the
-// scene drawing while a pulse is alive. With `enabled` false it does
-// nothing and never asks the scene for its cursor Input (ADR 0011).
+// into the slots (./pulses.ts). It also keeps the scene drawing while a
+// pulse is alive, and runs the pulse clock. With `enabled` false it does nothing and never asks the
+// scene for its cursor Input (ADR 0011).
 import { useEffect } from 'react';
 
-import { createReducedMotionWatcher, type PushStroke, type Vector2 } from '../../engine.js';
+import {
+  createReducedMotionWatcher,
+  type PushStroke,
+  type SchedulerTick,
+  type Vector2,
+} from '../../engine.js';
 import type { ResizeSignal } from '../../react/hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { createHoverSweep, strokePoint } from './launch.js';
@@ -187,14 +192,31 @@ export function useHoverPulses({
       releaseVote ??= scheduler.setIdle(false);
     };
 
+    // Each frame, add the time since the last frame to the pulse clock. The
+    // scheduler stops ticking while the scene is paused, so the clock stops
+    // with it. It counts real time and not the reduced-motion time scale,
+    // so a pulse lasts as long under reduced motion as without it. This
+    // runs in the `prepare` stage, before the frame draws, so the frame
+    // draws the clock this tick leaves (the draw-order gotcha in
+    // docs/agents/tsl.md).
+    const advance = ({ delta }: SchedulerTick) => {
+      pulses.clock.value += delta;
+    };
+
+    scheduler.add(advance, 'prepare');
     scheduler.add(gather);
 
     return () => {
+      scheduler.remove(advance);
       scheduler.remove(gather);
       stopMoves();
       stopPause();
       motion.dispose();
+      // Turning hover pulses off ends the live ones at once. Without this
+      // a still scene would park with a half-faded pulse on screen.
+      pulses.clear();
       releaseVote?.();
+      scheduler.requestRender();
     };
   }, [shaderContext, enabled, pulses, resize, angle, swing, width, phasesNow, tuning]);
 }

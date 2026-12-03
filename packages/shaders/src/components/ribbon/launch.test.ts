@@ -69,14 +69,14 @@ describe('createHoverSweep', () => {
     expect(sweep.step(along(0.1, 0.3), 0.3, full)).toEqual({ kind: 'extend', to: [0.3, 0] });
   });
 
-  it('waits for a free slot to start, then reaches back to where the wait began', () => {
+  it('waits for a free slot to start, then starts from that stroke alone', () => {
     const sweep = createHoverSweep();
 
     expect(sweep.step(along(0, 0.1), 0, full)).toBeNull();
     expect(sweep.step(along(0.1, 0.2), 0.05, full)).toBeNull();
     expect(sweep.step(along(0.2, 0.3), 0.1, guards)).toEqual({
       kind: 'start',
-      from: [0, 0],
+      from: [0.2, 0],
       to: [0.3, 0],
     });
   });
@@ -95,13 +95,26 @@ describe('createHoverSweep', () => {
     });
   });
 
-  it('lets the pulse go when the cursor leaves the ribbon, and starts anew when it is back', () => {
+  it('follows the cursor out of the ribbon, lets go, and starts anew when it is back', () => {
     const sweep = createHoverSweep();
 
     sweep.step(along(0, 0.1), 0, guards);
 
-    expect(sweep.step({ from: [0.1, 0], to: [0.1, 0.4] }, 0.05, guards)).toBeNull();
-    expect(sweep.step({ from: [0.1, 0.4], to: [0.1, 0.2] }, 0.1, guards)).toMatchObject({
+    // The stroke that leaves still counts: its first part is on the ribbon.
+    expect(sweep.step({ from: [0.1, 0], to: [0.1, 0.4] }, 0.02, guards)).toEqual({
+      kind: 'extend',
+      to: [0.1, 0.4],
+    });
+    expect(sweep.step({ from: [0.1, 0.4], to: [0.1, 0.5] }, 0.04, guards)).toBeNull();
+    expect(sweep.step({ from: [0.1, 0.5], to: [0.1, 0.2] }, 0.1, guards)).toMatchObject({
+      kind: 'start',
+    });
+  });
+
+  it('starts a pulse for a stroke that crosses the whole ribbon in one tick', () => {
+    const sweep = createHoverSweep();
+
+    expect(sweep.step({ from: [0, 0.4], to: [0, -0.4] }, 0, guards)).toMatchObject({
       kind: 'start',
     });
   });

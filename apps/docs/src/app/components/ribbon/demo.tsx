@@ -100,7 +100,7 @@ function RibbonFields() {
         <SliderInput label="Twist roll" max={1} min={-1} path="twistRoll" step={0.01} />
         <SliderInput label="Stripe drift" max={10} min={-10} path="stripeDrift" step={0.1} />
       </Section>
-      <Section title="Interaction">
+      <Section title="Pulse">
         <SelectInput label="Hover pulse" options={HOVER_PULSE_OPTIONS} path="hoverPulse" />
       </Section>
       {/* TEMPORARY (build-phase tuning only). Removed at the defaults gate. */}

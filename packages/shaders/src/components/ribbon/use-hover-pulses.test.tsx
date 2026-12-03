@@ -20,10 +20,10 @@ afterEach(() => {
 // real one: its scheduler records the client the hook adds, and its cursor
 // Input hands back whatever scripted stroke the test sets.
 function makeScene() {
-  const clients: Array<() => void> = [];
+  const clients: Array<(tick: { delta: number }) => void> = [];
   const releaseVote = vi.fn();
   const scheduler = {
-    add: vi.fn((client: () => void) => clients.push(client)),
+    add: vi.fn((client: (tick: { delta: number }) => void) => clients.push(client)),
     remove: vi.fn(),
     requestRender: vi.fn(() => true),
     setIdle: vi.fn(() => releaseVote),
@@ -56,7 +56,8 @@ function makeScene() {
      */
     tick(to: readonly [number, number] | null, from: readonly [number, number] = [0.5, 0.5]) {
       stroke = to ? { from, to, presence: 1 } : null;
-      for (const client of clients) client();
+      // No time passes in a tick: each test sets the pulse clock itself.
+      for (const client of clients) client({ delta: 0 });
     },
   };
 }
@@ -131,8 +132,8 @@ describe('useHoverPulses', () => {
     const inputs = makeInputs(true);
 
     renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
-    // The top edge of the canvas, half a unit from the ribbon's axis.
-    scene.tick([0.5, 0]);
+    // Along the top edge of the canvas, half a unit from the ribbon's axis.
+    scene.tick([0.6, 0], [0.5, 0]);
 
     expect(scene.scheduler.setIdle).not.toHaveBeenCalled();
   });

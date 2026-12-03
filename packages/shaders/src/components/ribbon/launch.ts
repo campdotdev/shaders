@@ -104,10 +104,6 @@ export function createHoverSweep(): HoverSweep {
   let end: Vector2 = [0, 0];
   // When the cursor last sent a stroke.
   let movedAt = Number.NEGATIVE_INFINITY;
-  // Where the cursor was when a start was first turned down for want of a
-  // slot. The pulse that does start reaches back to here, so the wait
-  // leaves no gap in the light.
-  let waitingFrom: Vector2 | null = null;
 
   return {
     step(stroke, now, { follow, keep, nextSlotAge, farthest }) {
@@ -118,7 +114,6 @@ export function createHoverSweep(): HoverSweep {
         if (following && now - movedAt < HOLD_SECONDS) return null;
 
         following = false;
-        waitingFrom = null;
 
         return null;
       }
@@ -128,10 +123,13 @@ export function createHoverSweep(): HoverSweep {
       // from the center line, so a cursor further out than that, plus the
       // pulse's reach, can't light a strand. It is coarse: a cursor inside
       // the limit can still miss, and the shader's own hit test then
-      // lights nothing.
-      if (Math.abs(stroke.to[1]) > farthest) {
+      // lights nothing. A stroke misses only when both its ends are out on
+      // the same side, so the stroke that leaves the ribbon still counts,
+      // and so does one that crosses it whole in a tick.
+      const [fromY, toY] = [stroke.from[1], stroke.to[1]];
+
+      if (Math.min(fromY, toY) > farthest || Math.max(fromY, toY) < -farthest) {
         following = false;
-        waitingFrom = null;
 
         return null;
       }
@@ -160,15 +158,12 @@ export function createHoverSweep(): HoverSweep {
         return { kind: 'start', from, to: end };
       }
 
-      if (!slotFree) {
-        waitingFrom ??= stroke.from;
+      // No pulse is following and no slot is free: this stroke lights
+      // nothing, and the next one tries again.
+      if (!slotFree) return null;
 
-        return null;
-      }
+      const { from } = stroke;
 
-      const from = waitingFrom ?? stroke.from;
-
-      waitingFrom = null;
       following = true;
       startedAt = now;
       end = stroke.to;
