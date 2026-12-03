@@ -119,9 +119,9 @@ export function createHoverSweep(): HoverSweep {
       }
 
       // The coarse miss check. The ribbon's center line strays at most
-      // `swing` from the axis and its strands sit at most half its width
-      // from the center line, so a cursor further out than that, plus the
-      // pulse's reach, can't light a strand. It is coarse: a cursor inside
+      // `swing` from the axis and its strands sit within a bound the caller
+      // works out from the width and the curl, so a cursor further out than
+      // that, plus the pulse's reach, can't light a strand. It is coarse: a cursor inside
       // the limit can still miss, and the shader's own hit test then
       // lights nothing. A stroke misses only when both its ends are out on
       // the same side, so the stroke that leaves the ribbon still counts,

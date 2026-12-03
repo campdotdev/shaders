@@ -74,11 +74,14 @@ function makeInputs(enabled: boolean): HoverPulseInputs {
     angle: { value: 0 },
     swing: { value: 0.15 },
     width: { value: 0.25 },
+    curl: { value: 0 },
     phasesNow: () => ({ driftPhase: 3, twistPhase: 5 }),
     tuning: {
       pulseLife: { value: 1 },
       pulseStagger: { value: 0 },
       pulseReach: { value: 24 },
+      spacingShift: { value: 0 },
+      wobbleSize: { value: 0 },
     } as unknown as RibbonTuningUniforms,
   };
 }
@@ -136,6 +139,38 @@ describe('useHoverPulses', () => {
     scene.tick([0.6, 0], [0.5, 0]);
 
     expect(scene.scheduler.setIdle).not.toHaveBeenCalled();
+  });
+
+  it('launches for a stroke along the outer strand of a curled ribbon', () => {
+    const scene = makeScene();
+    const inputs = makeInputs(true);
+
+    // At a curl of 1 the outer strands reach past half the width once the
+    // twist turns the lift sideways. 0.34 units from the axis is beyond
+    // the swing, half the width, and the reach (0.335), but inside the
+    // curled bound (about 0.35).
+    inputs.curl.value = 1;
+    renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+    scene.tick([0.6, 0.16], [0.5, 0.16]);
+
+    expect(scene.scheduler.setIdle).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('keeps voting animated when the life grows while a pulse is alive', () => {
+    const scene = makeScene();
+    const inputs = makeInputs(true);
+
+    renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+    scene.tick([0.5, 0.5]);
+    inputs.tuning.pulseLife.value = 2;
+
+    inputs.pulses.clock.value = 1.5;
+    scene.tick(null);
+    expect(scene.releaseVote).not.toHaveBeenCalled();
+
+    inputs.pulses.clock.value = 2;
+    scene.tick(null);
+    expect(scene.releaseVote).toHaveBeenCalledOnce();
   });
 
   it('votes animated from a launch until the pulse is over', () => {

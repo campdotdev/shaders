@@ -14,6 +14,7 @@ import {
   type SchedulerTick,
   type Vector2,
 } from '../../engine.js';
+import { CURL_LIFT } from '../../primitives/strand/ribbon-path.js';
 import type { ResizeSignal } from '../../react/hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { createHoverSweep, strokePoint } from './launch.js';
@@ -38,6 +39,8 @@ export interface HoverPulseInputs {
   swing: Live;
   /** How wide the ribbon is where it lies flat, in units. */
   width: Live;
+  /** How far the ribbon bends across its width, from 0 to 1. */
+  curl: Live;
   /** The ribbon's drift phase and twist phase right now, as the strand pass gives them to ribbonPath. */
   phasesNow: () => { driftPhase: number; twistPhase: number };
   /** TEMPORARY: the feel constants, as uniforms (./tuning.ts). */
@@ -59,6 +62,7 @@ export function useHoverPulses({
   angle,
   swing,
   width,
+  curl,
   phasesNow,
   tuning,
 }: HoverPulseInputs): void {
@@ -89,7 +93,8 @@ export function useHoverPulses({
     // alive the Ribbon is not still, so a launch casts a vote to keep
     // drawing, and this holds the way to take the vote back.
     let releaseVote: (() => void) | null = null;
-    let aliveUntil = Number.NEGATIVE_INFINITY;
+    // When the newest pulse's path last got a new end, on the pulse clock.
+    let lastEndAt = Number.NEGATIVE_INFINITY;
 
     // A move back onto the canvas starts a new stroke where it lands,
     // instead of one from wherever the mouse left. A parked scene ticks
@@ -111,9 +116,15 @@ export function useHoverPulses({
     const gather = () => {
       const now = pulses.clock.value;
 
+      // How long a pulse can still be drawing once the cursor lets it go:
+      // the longest wait the stagger gives a strand, plus one life. Read
+      // fresh each tick, because the tuning panel can change both while a
+      // pulse is alive, and the shader draws with the values it has now.
+      const longestLife = tuning.pulseLife.value + tuning.pulseStagger.value;
+
       // Take the vote back once the last pulse is over. The scheduler draws
       // one more frame after that, which shows the strands with no pulse.
-      if (releaseVote && now >= aliveUntil) {
+      if (releaseVote && now >= lastEndAt + longestLife) {
         releaseVote();
         releaseVote = null;
       }
@@ -148,9 +159,15 @@ export function useHoverPulses({
           }
         : null;
 
-      // How long a pulse can still be drawing once the cursor lets it go:
-      // the longest wait the stagger gives a strand, plus one life.
-      const longestLife = tuning.pulseLife.value + tuning.pulseStagger.value;
+      // The furthest a strand gets from the center line, in shares of half
+      // the width. Its place across the ribbon reaches 1 at the outer
+      // strands, and the seed's shift and the wobble can push it past that.
+      // Curl lifts it at a right angle to that line, by its place squared,
+      // and the twist can turn the lift sideways on the canvas. Two lengths
+      // at a right angle reach no further than the long side of the
+      // triangle they make, which hypot() gives.
+      const edge = 1 + Math.abs(tuning.spacingShift.value) + 2 * Math.abs(tuning.wobbleSize.value);
+      const strandReach = Math.hypot(edge, edge * edge * Math.abs(curl.value) * CURL_LIFT);
 
       const step = sweep.step(sweepStroke, now, {
         // The shortest time that never runs out of slots: by the time the
@@ -167,7 +184,7 @@ export function useHoverPulses({
         // is in CSS pixels and a unit is the canvas height.
         farthest:
           Math.abs(swing.value) +
-          Math.abs(width.value) / 2 +
+          (strandReach * Math.abs(width.value)) / 2 +
           tuning.pulseReach.value / Math.max(canvasHeight, 1),
       });
 
@@ -188,7 +205,7 @@ export function useHoverPulses({
 
       // Either way the end of the pulse's path is new as of now, so the
       // pulse lives a whole life from here.
-      aliveUntil = now + longestLife;
+      lastEndAt = now;
       releaseVote ??= scheduler.setIdle(false);
     };
 
@@ -218,5 +235,5 @@ export function useHoverPulses({
       releaseVote?.();
       scheduler.requestRender();
     };
-  }, [shaderContext, enabled, pulses, resize, angle, swing, width, phasesNow, tuning]);
+  }, [shaderContext, enabled, pulses, resize, angle, swing, width, curl, phasesNow, tuning]);
 }

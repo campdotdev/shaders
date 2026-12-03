@@ -416,6 +416,7 @@ export function RibbonShader({
     angle: angleUniform,
     swing: swingUniform,
     width: widthUniform,
+    curl: curlUniform,
     phasesNow,
     tuning: tuningUniforms,
   });
