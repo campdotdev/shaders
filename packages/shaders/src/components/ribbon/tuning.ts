@@ -56,10 +56,6 @@ const RIBBON_TUNING_DEFAULTS = {
   // more solid line and fills the knots in sooner. Lower thins the ink
   // toward a wash.
   inkDensity: 4,
-  // The test pulse: 1 launches a pulse from the launch point below, again
-  // each time the last one is over, and 0 turns it off. For shaping the
-  // pulse by eye before the cursor launches any.
-  pulseTest: 0,
   // How fast a pulse's light runs along a strand once the cursor lets it
   // go, in canvas heights per second. Higher carries it further before it
   // fades.
@@ -96,11 +92,6 @@ const RIBBON_TUNING_DEFAULTS = {
   // strand under a sweep alike. At 1 the strand that takes the least stays
   // dark.
   pulseUnevenness: 0.7,
-  // The test pulse's launch point, in canvas heights from the canvas's
-  // center: x to the right, from about -0.9 to 0.9 on a wide canvas, and y
-  // up, from -0.5 to 0.5.
-  pulseLaunchX: 0,
-  pulseLaunchY: 0,
 };
 
 /** The feel constants that ride uniforms. */
@@ -147,7 +138,6 @@ const TUNING_NAMES = [
   'deepShade',
   'stripeSoftness',
   'inkDensity',
-  'pulseTest',
   'pulseSpeed',
   'pulseTail',
   'pulseLife',
@@ -156,8 +146,6 @@ const TUNING_NAMES = [
   'pulseReach',
   'pulseScatter',
   'pulseUnevenness',
-  'pulseLaunchX',
-  'pulseLaunchY',
 ] as const satisfies readonly TuningName[];
 
 /**
@@ -190,7 +178,6 @@ export function useRibbonTuning(tuning: RibbonTuning | undefined): RibbonTuningU
       deepShade: uniform(start.deepShade),
       stripeSoftness: uniform(start.stripeSoftness),
       inkDensity: uniform(start.inkDensity),
-      pulseTest: uniform(start.pulseTest),
       pulseSpeed: uniform(start.pulseSpeed),
       pulseTail: uniform(start.pulseTail),
       pulseLife: uniform(start.pulseLife),
@@ -199,8 +186,6 @@ export function useRibbonTuning(tuning: RibbonTuning | undefined): RibbonTuningU
       pulseReach: uniform(start.pulseReach),
       pulseScatter: uniform(start.pulseScatter),
       pulseUnevenness: uniform(start.pulseUnevenness),
-      pulseLaunchX: uniform(start.pulseLaunchX),
-      pulseLaunchY: uniform(start.pulseLaunchY),
     };
   }, []);
 

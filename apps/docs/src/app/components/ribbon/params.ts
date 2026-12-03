@@ -42,7 +42,8 @@ export const INITIAL: RibbonParams = {
   speed: 1,
   twistRoll: 0.12,
   depthContrast: 0.7,
-  hoverPulse: false,
+  // Off by default in the package. On here, so the demo answers the cursor.
+  hoverPulse: true,
   // TEMPORARY: the feel constants' starting values, copied from
   // RIBBON_TUNING_DEFAULTS in the package's components/ribbon/tuning.ts and
   // DEFAULT_SAMPLE_COUNT beside it. The package root can't be imported here
@@ -66,7 +67,6 @@ export const INITIAL: RibbonParams = {
     deepShade: 0.6,
     stripeSoftness: 0.6,
     inkDensity: 4,
-    pulseTest: 0,
     pulseSpeed: 0.5,
     pulseTail: 1.5,
     pulseLife: 2.5,
@@ -75,8 +75,6 @@ export const INITIAL: RibbonParams = {
     pulseReach: 24,
     pulseScatter: 0.08,
     pulseUnevenness: 0.7,
-    pulseLaunchX: 0,
-    pulseLaunchY: 0,
     sampleCount: 361,
   },
 };

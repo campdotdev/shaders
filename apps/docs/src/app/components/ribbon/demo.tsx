@@ -55,8 +55,7 @@ const MODE_OPTIONS = [
   { label: 'Ink', value: 'ink' },
 ];
 
-// Hover pulses are off by default, so the ribbon ignores the cursor until
-// this turns them on.
+// The prop is off by default, and the demo turns it on (./params.ts).
 const HOVER_PULSE_OPTIONS = [
   { label: 'Off', value: false },
   { label: 'On', value: true },
@@ -148,8 +147,6 @@ function RibbonFields() {
         />
         <SliderInput label="Ink density" max={20} min={0.2} path="tuning.inkDensity" step={0.1} />
         <SliderInput label="Sample count" max={721} min={16} path="tuning.sampleCount" step={1} />
-        {/* 1 launches a test pulse from the launch point, again and again. */}
-        <SliderInput label="Test pulse" max={1} min={0} path="tuning.pulseTest" step={1} />
         <SliderInput label="Pulse speed" max={8} min={0.05} path="tuning.pulseSpeed" step={0.05} />
         <SliderInput label="Pulse tail" max={3} min={0.01} path="tuning.pulseTail" step={0.01} />
         <SliderInput label="Pulse life" max={8} min={0.1} path="tuning.pulseLife" step={0.05} />
@@ -170,8 +167,6 @@ function RibbonFields() {
           path="tuning.pulseUnevenness"
           step={0.01}
         />
-        <SliderInput label="Launch x" max={1} min={-1} path="tuning.pulseLaunchX" step={0.01} />
-        <SliderInput label="Launch y" max={0.5} min={-0.5} path="tuning.pulseLaunchY" step={0.01} />
       </Section>
     </>
   );
