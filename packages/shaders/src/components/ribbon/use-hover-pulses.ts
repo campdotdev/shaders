@@ -124,7 +124,11 @@ export function useHoverPulses({
 
       // Take the vote back once the last pulse is over. The scheduler draws
       // one more frame after that, which shows the strands with no pulse.
+      // Emptying the slots keeps them dark: without it, raising the life in
+      // the tuning panel would bring a finished pulse back on a parked
+      // scene, frozen where it was.
       if (releaseVote && now >= lastEndAt + longestLife) {
+        pulses.clear();
         releaseVote();
         releaseVote = null;
       }

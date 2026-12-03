@@ -173,6 +173,20 @@ describe('useHoverPulses', () => {
     expect(scene.releaseVote).toHaveBeenCalledOnce();
   });
 
+  it('empties the slots when it takes the vote back', () => {
+    const scene = makeScene();
+    const inputs = makeInputs(true);
+
+    renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+    scene.tick([0.5, 0.5]);
+    inputs.pulses.clock.value = 1;
+    scene.tick(null);
+
+    // A longer life now finds no pulse to bring back.
+    expect(scene.releaseVote).toHaveBeenCalledOnce();
+    expect(firstSlot(inputs)?.[2]).toBeLessThan(0);
+  });
+
   it('votes animated from a launch until the pulse is over', () => {
     const scene = makeScene();
     const inputs = makeInputs(true);
