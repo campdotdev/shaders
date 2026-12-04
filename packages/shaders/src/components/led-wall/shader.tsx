@@ -87,8 +87,8 @@ export interface LedWallShaderProps {
   /**
    * Center of the swell: the point the dots grow toward, 0..1 across the
    * canvas with `[0, 0]` at the top-left corner. Pass `"cursor"` to follow
-   * the pointer, which parks the swell below the canvas until the first
-   * move. Accepts a static value or an animation signal.
+   * the pointer, which parks the swell below the canvas while the pointer is
+   * off it. Accepts a static value or an animation signal.
    */
   swellCenter: PositionProp;
   /**
@@ -122,13 +122,14 @@ const RIM_SOFTNESS_PX = 0.7;
 // cell center in practice, so it reads as the swell switched off.
 const MIN_SWELL_RADIUS = 1e-4;
 
-// Where a `"cursor"` swell center waits before the pointer first moves, in
-// the same 0..1 frame as the prop: one canvas height below the bottom edge.
-// The shared cursor would otherwise start at the canvas center and swell a
-// cluster of dots there for a pointer that is not on the page. The nearest
-// dot is then a full canvas height away, beyond the default 0.6 reach, so
-// no dot moves. A swellRadius of 1 or more would reach the bottom row. The
-// first real move brings the center in from below.
+// Where a `"cursor"` swell center waits while the pointer is off the canvas,
+// before its first move included, in the same 0..1 frame as the prop: one
+// canvas height below the bottom edge. The shared cursor would otherwise
+// rest at the canvas center and swell a cluster of dots there for a pointer
+// that is not on the canvas. The nearest dot is then a full canvas height
+// away, beyond the default 0.6 reach, so no dot moves. A swellRadius of 1 or
+// more would reach the bottom row. A pointer entering the canvas brings the
+// center in from below, and one leaving sends it back.
 const SWELL_CENTER_PARKED = [0.5, 2] as const;
 
 // The brightness dials are applied in a gamma-encoded approximation of

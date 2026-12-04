@@ -348,6 +348,107 @@ describe('useAnimatablePoint', () => {
       scene.dispose();
     });
 
+    // A position prop fed 'cursor' reacts only while the pointer is over the
+    // canvas. CursorInput keeps extrapolating its target past the canvas
+    // edges, so without this the point would follow a pointer anywhere on
+    // the page.
+    it('settles at its rest point when the pointer leaves the canvas', () => {
+      const scene = makeScene();
+      const { result } = renderHook(() => useAnimatablePoint('cursor'), {
+        wrapper: scene.Wrapper,
+      });
+
+      movePointer(250, 750);
+      movePointer(3000, 750);
+      expect(read(result.current).x).toBe(0.5);
+      expect(read(result.current).y).toBe(0.5);
+
+      movePointer(3000, 100);
+      expect(read(result.current).x).toBe(0.5);
+      expect(read(result.current).y).toBe(0.5);
+      scene.dispose();
+    });
+
+    // Runs frames until the scene parks, recording x after each one. The cap
+    // turns a scene that never parks into a failure rather than a hang.
+    const recordUntilParked = (node: unknown) => {
+      const xs: number[] = [];
+
+      for (let i = 0; i < 600 && frames.length > 0; i++) {
+        const frame = frames.shift();
+
+        now += 1000 / 60;
+        act(() => frame?.(now));
+        xs.push(read(node).x);
+      }
+      expect(frames).toHaveLength(0);
+
+      return xs;
+    };
+
+    // Leaving glides from the edge the pointer left by to the rest point, and
+    // coming back glides out again, rather than either jumping. A jump would
+    // read as a snap at the canvas edge.
+    it('eases out to its rest point on a leave and back on a return', () => {
+      const scene = makeScene();
+      const { result } = renderHook(() => useAnimatablePoint('cursor'), {
+        wrapper: scene.Wrapper,
+      });
+
+      movePointer(900, 500);
+      act(() => {
+        window.dispatchEvent(new PointerEvent('pointermove', { clientX: 3000, clientY: 500 }));
+      });
+      const leave = recordUntilParked(result.current);
+
+      expect(leave.at(-1)).toBe(0.5);
+      expect(leave.filter((x) => x > 0.5 && x < 0.9).length).toBeGreaterThan(3);
+      expect(Math.max(...leave)).toBeLessThanOrEqual(1);
+
+      act(() => {
+        window.dispatchEvent(new PointerEvent('pointermove', { clientX: 900, clientY: 500 }));
+      });
+      const comeBack = recordUntilParked(result.current);
+
+      expect(comeBack.at(-1)).toBeCloseTo(0.9, 3);
+      expect(comeBack.filter((x) => x > 0.5 && x < 0.89).length).toBeGreaterThan(3);
+      scene.dispose();
+    });
+
+    // A position prop keeps the cursor's idle behaviour: once the pointer
+    // stops off the canvas, the easing settles and the scene parks.
+    it('lets the scene park while the pointer rests off the canvas', () => {
+      const scene = makeScene();
+      const { result } = renderHook(() => useAnimatablePoint('cursor'), {
+        wrapper: scene.Wrapper,
+      });
+
+      movePointer(250, 750);
+      act(() => {
+        window.dispatchEvent(new PointerEvent('pointermove', { clientX: -500, clientY: 750 }));
+      });
+      recordUntilParked(result.current);
+      expect(read(result.current).x).toBe(0.5);
+      scene.dispose();
+    });
+
+    // LedWall parks its swell center off the canvas. The clamp applies to the
+    // pointer only, so that rest point is still where a leave settles.
+    it('settles at an off-canvas cursorInitial when the pointer leaves', () => {
+      const scene = makeScene();
+      const { result } = renderHook(
+        () => useAnimatablePoint('cursor', { cursorInitial: [0.5, 2] }),
+        { wrapper: scene.Wrapper },
+      );
+
+      movePointer(250, 250);
+      expect(read(result.current).y).toBeCloseTo(0.25, 3);
+      movePointer(250, 3000);
+      expect(read(result.current).x).toBe(0.5);
+      expect(read(result.current).y).toBe(2);
+      scene.dispose();
+    });
+
     it('converts the cursor with screenOrigin like any other pair', () => {
       const scene = makeScene();
       const { result } = renderHook(() => useAnimatablePoint('cursor', { screenOrigin: true }), {
