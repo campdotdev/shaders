@@ -135,14 +135,18 @@ describe('render', () => {
   it('goes inert when a draw throws, without rethrowing, and restores the clear color', () => {
     const { renderer, clearColor, stub } = makeRenderer();
     const pass = createMeshPass(renderer, makeOptions());
+    // The pass target logs a throw with the device intact, as this one is.
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     stub.render.mockImplementationOnce(() => {
-      throw new Error('device lost');
+      throw new Error('draw failed');
     });
 
     expect(() => pass.render()).not.toThrow();
     expect(pass.texture).toBeNull();
     expect(clearColor.getHex()).toBe(0xffffff);
+    expect(logError).toHaveBeenCalledTimes(1);
+    logError.mockRestore();
   });
 });
 
