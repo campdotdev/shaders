@@ -14,6 +14,7 @@ import { linearSrgbToOklab } from '../../primitives/color-space/cpu-convert.js';
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
 import { useAnimatableSpeed } from '../../react/hooks/use-animatable-speed/use-animatable-speed.js';
 import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/use-animatable-uniform.js';
+import { useIntroClock } from '../../react/hooks/use-intro-clock/use-intro-clock.js';
 import { useResize } from '../../react/hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { useStaticSceneHint } from '../../react/hooks/use-static-hint/use-static-hint.js';
@@ -42,6 +43,11 @@ const DRIFT_PACE = 0.15;
 // glance, like the waves' drift. Higher makes a `stripeDrift` of 1
 // livelier.
 const STRIPE_PACE = 0.08;
+
+// How long the intro takes, in seconds: the time the strands take to draw
+// in from where the ribbon comes onto the canvas to where it leaves.
+// Higher is slower and calmer.
+const INTRO_SECONDS = 1.5;
 
 /** Whether a rate is a literal 0. An animation signal might move later, so it never counts. */
 const isStill = (rate: AnimatableProp<number>) => typeof rate === 'number' && rate === 0;
@@ -332,6 +338,13 @@ export interface RibbonShaderProps {
    * cursor.
    */
   hoverPulse: boolean;
+  /**
+   * Whether the ribbon draws itself in when the scene first draws: each
+   * strand grows along its length, from the ribbon's start to its end.
+   * Plays once per mount, and skips to the finished ribbon under reduced
+   * motion.
+   */
+  intro: boolean;
   /** TEMPORARY (build-phase tuning only). Removed at the defaults gate. */
   tuning?: RibbonTuning;
 }
@@ -353,6 +366,7 @@ export function RibbonShader({
   twistRoll,
   depthContrast,
   hoverPulse,
+  intro,
   tuning,
 }: RibbonShaderProps) {
   const shaderContext = useShaderContext();
@@ -386,6 +400,12 @@ export function RibbonShader({
   const driftPhase = useAnimatableSpeed(speed);
   const twistPhase = useAnimatableSpeed(twistRoll);
   const stripePhase = useAnimatableSpeed(stripeDrift);
+
+  // The intro's clock (ADR 0007): a uniform that runs 0 to 1 over the
+  // intro, once per mount. The strands' vertex stage draws each strand in
+  // from it ("The intro" in ./strands.ts). The clock asks for a frame on
+  // every tick until it lands, so the intro plays on a parked scene too.
+  const { progress: introProgress } = useIntroClock({ intro, seconds: INTRO_SECONDS });
 
   // TEMPORARY: the feel constants as uniforms, and the one that isn't.
   const tuningUniforms = useRibbonTuning(tuning);
@@ -467,6 +487,7 @@ export function RibbonShader({
       driftPhase: driftPhase.mul(DRIFT_PACE),
       twistPhase,
       pulses,
+      introProgress,
       tuning: tuningUniforms,
     });
 
@@ -508,6 +529,7 @@ export function RibbonShader({
     twistPhase,
     stripePhase,
     pulses,
+    introProgress,
     tuningUniforms,
   ]);
 

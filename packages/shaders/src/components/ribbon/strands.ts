@@ -3,7 +3,7 @@
 // places, colors, and lights each strand, and the camera, and hands them to
 // a mesh pass (src/runtime/mesh-pass). The Ribbon's quad in ./shader.tsx
 // then reads the texture. No React here: shader.tsx owns the lifecycle.
-import { max, mix, type ShaderNodeObject, uniform, varying, vec4 } from 'three/tsl';
+import { max, mix, type ShaderNodeObject, step, uniform, varying, vec4 } from 'three/tsl';
 import {
   AdditiveBlending,
   HalfFloatType,
@@ -17,14 +17,17 @@ import {
 import {
   createStrandGeometry,
   extrudeStrand,
+  getReducedMotionTimeScale,
   ribbonPath,
   strandAttributes,
   strandProfile,
   type TSLNode,
 } from '../../engine.js';
 import type { ShaderContextValue } from '../../react/context/shader-context.js';
+import { FULL_MOTION } from '../../react/hooks/use-intro-clock/use-intro-clock.js';
 import type { ResizeSignal, ResizeValue } from '../../react/hooks/use-resize/use-resize.js';
 import { createMeshPass } from '../../runtime/mesh-pass/mesh-pass.js';
+import { onCanvasHalfStretch } from './intro.js';
 import { pulseLight, type PulseSlots } from './pulses.js';
 import { stripeColor, type StripeInputs } from './stripes.js';
 import type { RibbonTuningUniforms } from './tuning.js';
@@ -45,6 +48,14 @@ const FAR_THIN = 0.5;
 // end, in units, so no strand's end ever shows.
 const OVERHANG = 0.2;
 
+// How much further to the side of the ribbon than its swing and half its
+// width the intro counts a strand as drawing, in units. It covers what
+// those two leave out: the seed's shift of each strand, the wobble, and
+// half a strand's own thickness. Higher starts the intro's front a little
+// further off the canvas, and too low would let a strand's first stretch
+// show already drawn.
+const INTRO_REACH_SPARE = 0.05;
+
 // Where the camera stands on the z axis and how far it sees, in units. An
 // orthographic camera draws a point at the same place whatever its depth,
 // so these only have to keep the whole ribbon between the camera and its
@@ -56,14 +67,20 @@ const CAMERA_REACH = 1000;
 // The pass
 // ----------------------------------------------------------------------------
 
+/**
+ * A float uniform the shader reads and the CPU reads too, before each draw,
+ * so it needs the uniform's value and not just its node.
+ */
+type LiveUniform = TSLNode & { value: number };
+
 /** The Ribbon's shape props, each a float uniform the shader reads. */
 export interface RibbonShape {
   /** How thick one strand is, in CSS pixels. */
   strandWidth: TSLNode;
   /** How wide the ribbon is where it lies flat, in units of the canvas height. */
-  width: TSLNode;
+  width: LiveUniform;
   /** How far the ribbon's center line strays to either side, in units. */
-  swing: TSLNode;
+  swing: LiveUniform;
   /** The length of the ribbon's longest wave, in units. */
   wavelength: TSLNode;
   /**
@@ -105,6 +122,11 @@ export interface StrandPassInputs {
   twistPhase: TSLNode;
   /** The live pulses, which ./use-hover-pulses.ts launches (./pulses.ts). */
   pulses: PulseSlots;
+  /**
+   * How far through its intro the Ribbon is, from 0 to 1, as a float
+   * uniform. 1 is the finished ribbon.
+   */
+  introProgress: TSLNode;
   /** TEMPORARY: the feel constants, as uniforms (./tuning.ts). */
   tuning: RibbonTuningUniforms;
 }
@@ -137,6 +159,7 @@ export function createStrandPass({
   driftPhase,
   twistPhase,
   pulses,
+  introProgress,
   tuning,
 }: StrandPassInputs): StrandPass | null {
   const renderer = shaderContext.renderer.three;
@@ -157,6 +180,11 @@ export function createStrandPass({
   // How tall the canvas is, in CSS pixels. `fit` below keeps it current.
   // The pulses use it to turn a reach in CSS pixels into units.
   const canvasHeight = uniform(1);
+
+  // How far from the ribbon's middle a strand can still be on the canvas,
+  // in units along the ribbon (./intro.ts). `measureStretch` below keeps it
+  // current. The intro's front travels over this stretch.
+  const onCanvasStretch = uniform(1);
 
   // The ribbon at a point: one call for the strand's position and one for
   // its near-side amount. The shader only keeps the math an output it uses
@@ -263,7 +291,54 @@ export function createStrandPass({
   // This runs per vertex, like everything above, and the pixels between two
   // vertices get a blend of their values. So the head's hard edge and the
   // dashes' ends are softened over one segment of the strand, a few pixels.
-  const brightness = ownBrightness.mul(mix(1, tuning.pulseGain, pulse));
+  const pulsed = ownBrightness.mul(mix(1, tuning.pulseGain, pulse));
+
+  // ---------------------------------------------
+  // The intro
+  // ---------------------------------------------
+  // When the Ribbon first appears, each strand draws in along its length
+  // (ADR 0007). The mesh keeps its full shape the whole time. The intro
+  // only decides, per vertex, whether the strand has drawn this far yet,
+  // and multiplies the brightness by that: 1 where it has, 0 where it
+  // hasn't. A vertex with no brightness adds no light to the texture.
+  //
+  // introProgress runs 0 to 1 over the intro on the CPU (useIntroClock in
+  // ./shader.tsx). Below full motion the intro never plays, and the clock
+  // lands it on its first tick. That tick comes after the first frame, so
+  // the shader holds the finished ribbon on its own until then. step(edge,
+  // x) is 0 while x is under the edge and 1 from the edge up, so fullMotion
+  // is 1 at a time scale of 1 and 0 at any lower one. oneMinus() flips it,
+  // and max() then lifts the progress to 1 whenever motion is not full.
+  const fullMotion = step(FULL_MOTION, getReducedMotionTimeScale());
+  const progress = max(introProgress, fullMotion.oneMinus());
+
+  // How far along the ribbon this vertex is, in units, with 0 at the
+  // middle: ribbonPath measures it the same way. `along` 0 gives minus half
+  // the length, and 1 gives plus half.
+  const distance = along.sub(0.5).mul(ribbonLength);
+
+  // The front: the point the strands have drawn up to, measured like
+  // `distance`. progress x 2 - 1 runs -1 to 1, so the front starts at minus
+  // onCanvasStretch, where the ribbon comes onto the canvas, and ends at
+  // plus onCanvasStretch, where it leaves. It moves at a steady speed,
+  // because the clock does.
+  const front = progress.mul(2).sub(1).mul(onCanvasStretch);
+
+  // 1 behind the front and 0 ahead of it: step() reads 1 once the front
+  // has reached this vertex's distance. The edge is hard, but this runs per
+  // vertex and the pixels between two vertices blend their values, so it
+  // softens over one segment of the strand, a few pixels.
+  //
+  // The second step() is 1 only once the intro has landed, and max() then
+  // makes every vertex 1. The ribbon runs past the stretch the front
+  // covers, and without this a vertex out there would stay dark for good,
+  // and a later `angle` or `swing` change could bring it onto the canvas.
+  // With it, a landed ribbon is the ribbon with the intro off.
+  const drawn = max(step(distance, front), step(1, progress));
+
+  // The mask multiplies after the pulse, so a pulse lights only the part
+  // of a strand that has drawn in.
+  const brightness = pulsed.mul(drawn);
 
   // ---------------------------------------------
   // The strand's color
@@ -347,6 +422,25 @@ export function createStrandPass({
     mesh.rotation.z = (shape.angle.value * Math.PI) / 180;
   };
 
+  // The canvas's width over its height, which `fit` below keeps current.
+  let canvasAspect = 1;
+
+  // Work out how much of the ribbon is on the canvas, for the intro's
+  // front (./intro.ts). The answer depends on `angle`, `swing`, and
+  // `width`, and any of the three can be animated, so it is worked out
+  // from their uniforms before every draw, like the mesh's turn. The
+  // stretch can't be longer than the ribbon.
+  const measureStretch = () => {
+    onCanvasStretch.value = Math.min(
+      onCanvasHalfStretch({
+        aspect: canvasAspect,
+        angle: shape.angle.value,
+        reach: shape.swing.value + shape.width.value / 2 + INTRO_REACH_SPARE,
+      }),
+      ribbonLength.value / 2,
+    );
+  };
+
   // ---------------------------------------------
   // The camera
   // ---------------------------------------------
@@ -400,6 +494,7 @@ export function createStrandPass({
     const aspect = width / height;
     const pixelRatio = renderer.getPixelRatio();
 
+    canvasAspect = aspect;
     camera.left = -aspect / 2;
     camera.right = aspect / 2;
     camera.updateProjectionMatrix();
@@ -418,6 +513,7 @@ export function createStrandPass({
   // in docs/agents/tsl.md).
   const removePrePass = shaderContext.registerPrePass(() => {
     turnMesh();
+    measureStretch();
     pass.render();
   });
 

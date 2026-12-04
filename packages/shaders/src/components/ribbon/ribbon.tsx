@@ -118,6 +118,16 @@ export interface RibbonProps {
    */
   hoverPulse?: boolean;
   /**
+   * Whether the ribbon draws itself in when the scene first draws: each
+   * strand grows along its length, from the ribbon's start to its end, over
+   * about 1.5 seconds. It plays once per mount, from the scene's first
+   * frame, or from the mount when the Ribbon joins a scene already drawing,
+   * and a prop change doesn't replay it. Under reduced motion, and for
+   * posters, it skips to the finished ribbon. `false` starts on the
+   * finished ribbon. Defaults to true.
+   */
+  intro?: boolean;
+  /**
    * TEMPORARY (build-phase tuning only): dev overrides for the feel
    * constants. Removed at the defaults gate. Do not use.
    */
@@ -146,6 +156,7 @@ export function Ribbon({
   twistRoll = 0.12,
   depthContrast = 0.7,
   hoverPulse = false,
+  intro = true,
   tuning,
 }: RibbonProps) {
   return (
@@ -155,6 +166,7 @@ export function Ribbon({
       curl={curl}
       depthContrast={depthContrast}
       hoverPulse={hoverPulse}
+      intro={intro}
       mode={mode}
       speed={speed}
       strandCount={strandCount}

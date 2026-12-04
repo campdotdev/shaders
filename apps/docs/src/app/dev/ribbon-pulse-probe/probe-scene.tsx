@@ -5,14 +5,24 @@
 // `twistRoll`, and `stripeDrift` are all 0, and it lies level, so a sweep
 // along the middle of the canvas runs along the ribbon. The paired spec is
 // visual/ribbon-pulse.spec.ts.
+//
+// The intro starts off, so a pulse check never catches the ribbon partly
+// drawn. ?intro=1 turns it on (SHA-357).
 import { useState } from 'react';
 
 import { Ribbon, ShaderMonitor, ShaderScene } from '@camp-dev/shaders';
 
 import { MotionPolicyPicker } from '../motion-policy-picker';
 
+/** Whether a flag is on in the page's query string, as `?name=1`. */
+function queryFlag(name: string): boolean {
+  return new URLSearchParams(window.location.search).get(name) === '1';
+}
+
 export default function ProbeScene() {
   const [hoverPulse, setHoverPulse] = useState(true);
+  // Read once: the page loads this scene only in the browser.
+  const [intro] = useState(() => queryFlag('intro'));
 
   return (
     <div style={{ padding: 24, minHeight: '100vh', background: '#09090b', color: '#fafafa' }}>
@@ -38,7 +48,14 @@ export default function ProbeScene() {
         style={{ position: 'relative', width: '100%', maxWidth: 1100, aspectRatio: '1636 / 696' }}
       >
         <ShaderScene maxDPR={2}>
-          <Ribbon angle={0} hoverPulse={hoverPulse} speed={0} stripeDrift={0} twistRoll={0} />
+          <Ribbon
+            angle={0}
+            hoverPulse={hoverPulse}
+            intro={intro}
+            speed={0}
+            stripeDrift={0}
+            twistRoll={0}
+          />
           <ShaderMonitor anchor="top-left" />
         </ShaderScene>
       </div>
