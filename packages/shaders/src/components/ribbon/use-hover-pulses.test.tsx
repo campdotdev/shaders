@@ -18,7 +18,8 @@ afterEach(() => {
 // When the Ribbon launches a hover pulse and how long it keeps the scene
 // drawing, never what a pulse looks like. A stub scene stands in for the
 // real one: its scheduler records the client the hook adds, and its cursor
-// Input hands back whatever scripted stroke the test sets.
+// Input hands back whatever scripted stroke the test sets. Once a test
+// calls `move`, the Input reports a mouse at that point instead.
 function makeScene() {
   const clients: Array<(tick: { delta: number }) => void> = [];
   const releaseVote = vi.fn();
@@ -30,15 +31,23 @@ function makeScene() {
     onPauseChange: vi.fn(() => () => undefined),
   };
   let stroke: PushStroke | null = null;
+  let mouse: readonly [number, number] | null = null;
+  let moveListener: () => void = () => undefined;
   const getCursorInput = vi.fn(() => ({
-    onMove: () => () => undefined,
-    isInside: () => false,
-    getTarget: () => null,
-    isScripting: () => true,
+    onMove: (listener: () => void) => {
+      moveListener = listener;
+
+      return () => undefined;
+    },
+    isInside: () => mouse !== null,
+    getTarget: () => mouse,
+    isScripting: () => mouse === null,
     getScriptedStroke: () => stroke,
     getPush: () => null,
   }));
-  const shaderContext = { scheduler, getCursorInput } as unknown as ShaderContextValue;
+  const canvas = document.createElement('canvas');
+  const renderer = { three: { domElement: canvas } };
+  const shaderContext = { scheduler, getCursorInput, renderer } as unknown as ShaderContextValue;
 
   function wrapper({ children }: { children: ReactNode }) {
     return <ShaderContext.Provider value={shaderContext}>{children}</ShaderContext.Provider>;
@@ -49,6 +58,16 @@ function makeScene() {
     scheduler,
     getCursorInput,
     releaseVote,
+    canvas,
+    /**
+     * Move the mouse to a point on the canvas, then run one scheduler tick,
+     * the way a pointer move wakes the scene.
+     */
+    move(to: readonly [number, number]) {
+      mouse = to;
+      moveListener();
+      for (const client of clients) client({ delta: 0 });
+    },
     /**
      * Run one scheduler tick with a scripted stroke that ends at `to`, or
      * with none. A stroke starts at the canvas's center unless told
@@ -203,6 +222,44 @@ describe('useHoverPulses', () => {
     inputs.pulses.clock.value = 1;
     scene.tick(null);
     expect(scene.releaseVote).toHaveBeenCalledOnce();
+  });
+
+  // The pointer sends no move while it is off the browser window, or while
+  // another window covers this one, so each of these is the last the hook
+  // hears before the pointer comes back somewhere else.
+  it.each([
+    ['the window loses focus', () => window.dispatchEvent(new Event('blur'))],
+    [
+      'the pointer leaves the canvas',
+      (canvas: HTMLCanvasElement) => canvas.dispatchEvent(new Event('pointerleave')),
+    ],
+    [
+      'the pointer is cancelled',
+      (canvas: HTMLCanvasElement) => canvas.dispatchEvent(new Event('pointercancel')),
+    ],
+  ])('starts a new stroke where the mouse comes back after %s', (_name, leave) => {
+    const scene = makeScene();
+    const inputs = makeInputs(true);
+
+    renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+    // A short sweep on the ribbon's left launches the first pulse.
+    scene.move([0.2, 0.5]);
+    scene.move([0.25, 0.5]);
+    expect(scene.scheduler.setIdle).toHaveBeenCalledOnce();
+
+    // The pulse ends, the pointer goes away, and it comes back far to the
+    // right. That one move is no stroke, so the slots stay empty.
+    inputs.pulses.clock.value = 5;
+    scene.tick(null);
+    leave(scene.canvas);
+    scene.move([0.8, 0.5]);
+    expect(scene.scheduler.setIdle).toHaveBeenCalledOnce();
+
+    // The next move strokes from where the mouse came back, into the next
+    // slot around the ring.
+    scene.move([0.85, 0.5]);
+    expect((inputs.pulses.starts.array as Vector4[])[1]?.x).toBeCloseTo(0.6);
+    expect((inputs.pulses.points.array as Vector4[])[1]?.x).toBeCloseTo(0.7);
   });
 
   it('launches nothing under the paused reduced-motion policy', () => {

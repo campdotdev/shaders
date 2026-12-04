@@ -107,6 +107,24 @@ export function useHoverPulses({
       if (inside) scheduler.requestRender();
     });
 
+    // A move is the only way the Input learns where the pointer is, and it
+    // gets none when the pointer leaves the browser window or another
+    // window covers this one. Without this, the first move back would make
+    // one stroke from where the pointer was to where it came back, and
+    // launch a pulse along a line the pointer never crossed. So leaving the
+    // canvas or losing the window's focus ends the stroke, and the next
+    // move starts a new one where it lands. CursorTrail ends its stroke on
+    // the same events.
+    const endStroke = () => {
+      previous = null;
+      inside = false;
+    };
+    const canvas = shaderContext.renderer.three.domElement;
+
+    window.addEventListener('blur', endStroke);
+    canvas.addEventListener('pointerleave', endStroke);
+    canvas.addEventListener('pointercancel', endStroke);
+
     // Nothing ticks during a pause. Resuming starts from where the mouse is
     // now, so a move made during the pause launches nothing.
     const stopPause = scheduler.onPauseChange((paused) => {
@@ -232,6 +250,9 @@ export function useHoverPulses({
       scheduler.remove(gather);
       stopMoves();
       stopPause();
+      window.removeEventListener('blur', endStroke);
+      canvas.removeEventListener('pointerleave', endStroke);
+      canvas.removeEventListener('pointercancel', endStroke);
       motion.dispose();
       // Turning hover pulses off ends the live ones at once. Without this
       // a still scene would park with a half-faded pulse on screen.
