@@ -111,6 +111,13 @@ export interface RibbonProps {
    */
   depthContrast?: AnimatableProp<number>;
   /**
+   * Whether a cursor that sweeps across the ribbon sends a pulse of light
+   * along the strands it crossed. A stroke that code or a scrolling finger
+   * draws counts as the cursor. With it off, the ribbon never reads the
+   * cursor. Defaults to `false`.
+   */
+  hoverPulse?: boolean;
+  /**
    * TEMPORARY (build-phase tuning only): dev overrides for the feel
    * constants. Removed at the defaults gate. Do not use.
    */
@@ -138,6 +145,7 @@ export function Ribbon({
   speed = 1,
   twistRoll = 0.12,
   depthContrast = 0.7,
+  hoverPulse = false,
   tuning,
 }: RibbonProps) {
   return (
@@ -146,6 +154,7 @@ export function Ribbon({
       colors={colors}
       curl={curl}
       depthContrast={depthContrast}
+      hoverPulse={hoverPulse}
       mode={mode}
       speed={speed}
       strandCount={strandCount}

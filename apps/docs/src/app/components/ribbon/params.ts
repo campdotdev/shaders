@@ -16,6 +16,7 @@ export interface RibbonParams {
   speed: number;
   twistRoll: number;
   depthContrast: number;
+  hoverPulse: boolean;
   /** TEMPORARY (build-phase tuning only). Removed at the defaults gate. */
   tuning: Required<RibbonTuning>;
 }
@@ -41,6 +42,8 @@ export const INITIAL: RibbonParams = {
   speed: 1,
   twistRoll: 0.12,
   depthContrast: 0.7,
+  // Off by default in the package. On here, so the demo answers the cursor.
+  hoverPulse: true,
   // TEMPORARY: the feel constants' starting values, copied from
   // RIBBON_TUNING_DEFAULTS in the package's components/ribbon/tuning.ts and
   // DEFAULT_SAMPLE_COUNT beside it. The package root can't be imported here
@@ -64,6 +67,14 @@ export const INITIAL: RibbonParams = {
     deepShade: 0.6,
     stripeSoftness: 0.6,
     inkDensity: 4,
+    pulseSpeed: 0.5,
+    pulseTail: 1.5,
+    pulseLife: 2.5,
+    pulseGain: 7,
+    pulseStagger: 0.15,
+    pulseReach: 24,
+    pulseScatter: 0.08,
+    pulseUnevenness: 0.7,
     sampleCount: 361,
   },
 };

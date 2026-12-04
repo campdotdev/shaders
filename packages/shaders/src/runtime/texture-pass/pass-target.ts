@@ -36,7 +36,8 @@ export interface PassTarget {
   readonly target: RenderTarget | null;
   /**
    * Bind the target, run `draw`, and put back whatever target was bound
-   * before. A draw that throws drops the target, and the throw stops here.
+   * before. A draw that throws drops the target, and the throw stops here:
+   * it is logged with console.error unless the device is lost.
    * Does nothing once the target is gone.
    */
   drawInto: (draw: () => void) => void;
@@ -104,9 +105,14 @@ export function createPassTarget(
     },
 
     // The finally block puts the earlier target back even when the draw
-    // throws (a lost device), so the scene can't be left drawing into this
-    // texture. The throw is swallowed and the target dropped, so the
-    // caller's frame carries on.
+    // throws, so the scene can't be left drawing into this texture. The
+    // throw stops here and the target is dropped, so the caller's frame
+    // carries on.
+    //
+    // A lost device is expected, and the scene reports it. Any other throw
+    // is a bug, most often a material three could not build, and it leaves
+    // whatever reads this texture blank. So it is logged: without the log
+    // the only sign is the missing drawing.
     drawInto(draw) {
       if (!alive() || target === null) return;
       const previousTarget = renderer.getRenderTarget();
@@ -114,7 +120,8 @@ export function createPassTarget(
       try {
         renderer.setRenderTarget(target);
         draw();
-      } catch {
+      } catch (error) {
+        if (!isDeviceLost(renderer)) console.error('[shaders] a pass failed to draw:', error);
         drop();
       } finally {
         renderer.setRenderTarget(previousTarget);

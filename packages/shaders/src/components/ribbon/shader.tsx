@@ -5,7 +5,7 @@
 // that pass and the full-canvas quad that reads the texture and turns the
 // summed colored light into light for glow or into ink. The scene pass
 // still holds one quad per Source (ADR 0008).
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { exp, max, texture, uniform, uv, vec4 } from 'three/tsl';
 import { Mesh, MeshBasicNodeMaterial, PlaneGeometry, type Texture, Vector3 } from 'three/webgpu';
@@ -18,6 +18,7 @@ import { useResize } from '../../react/hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { useStaticSceneHint } from '../../react/hooks/use-static-hint/use-static-hint.js';
 import { parseColor } from '../shared/color.js';
+import { createPulseSlots } from './pulses.js';
 import { createStrandPass } from './strands.js';
 import {
   DEFAULT_SAMPLE_COUNT,
@@ -25,6 +26,7 @@ import {
   type RibbonTuningUniforms,
   useRibbonTuning,
 } from './tuning.js';
+import { useHoverPulses } from './use-hover-pulses.js';
 
 // How fast the ribbon's waves drift at a `speed` of 1, as a multiple of
 // clock time. ribbonPath's waves each travel about a radian per unit of
@@ -323,6 +325,13 @@ export interface RibbonShaderProps {
    * farthest strand vanishes. Accepts a static value or an animation signal.
    */
   depthContrast: AnimatableProp<number>;
+  /**
+   * Whether a cursor that sweeps across the ribbon sends a pulse of light
+   * along the strands it crossed. A stroke that code or a scrolling finger
+   * draws counts as the cursor. With it off, the ribbon never reads the
+   * cursor.
+   */
+  hoverPulse: boolean;
   /** TEMPORARY (build-phase tuning only). Removed at the defaults gate. */
   tuning?: RibbonTuning;
 }
@@ -343,6 +352,7 @@ export function RibbonShader({
   speed,
   twistRoll,
   depthContrast,
+  hoverPulse,
   tuning,
 }: RibbonShaderProps) {
   const shaderContext = useShaderContext();
@@ -350,6 +360,8 @@ export function RibbonShader({
   // With all three rates at a literal 0, nothing on screen ever changes.
   // Telling the scene lets its frame scheduler park instead of redrawing
   // the same ribbon. A prop change still asks for a frame of its own.
+  // A hover pulse moves too, and casts a vote of its own while one is
+  // alive (./use-hover-pulses.ts).
   useStaticSceneHint([speed, twistRoll, stripeDrift].every(isStill));
 
   // The shape props, each as a uniform: a value the shader reads that JS
@@ -379,8 +391,35 @@ export function RibbonShader({
   const tuningUniforms = useRibbonTuning(tuning);
   const sampleCount = tuning?.sampleCount ?? DEFAULT_SAMPLE_COUNT;
 
+  // The live pulses and their clock (./pulses.ts). Made once: the strands'
+  // material captures the uniforms inside when it compiles.
+  const pulses = useMemo(() => createPulseSlots(), []);
+
+  // The ribbon's two phases right now, as the strand pass hands them to
+  // ribbonPath: the drift phase scaled by DRIFT_PACE, and the twist phase.
+  // A launch records them, so the shader can work out what shape the ribbon
+  // was in at that moment and which strands were near the launch point.
+  const phasesNow = useCallback(
+    () => ({ driftPhase: driftPhase.value * DRIFT_PACE, twistPhase: twistPhase.value }),
+    [driftPhase, twistPhase],
+  );
+
   // The canvas size, which sizes the strands' texture and their camera.
   const resize = useResize();
+
+  // Launch a hover pulse where a cursor stroke crosses the ribbon, while
+  // `hoverPulse` is on.
+  useHoverPulses({
+    enabled: hoverPulse,
+    pulses,
+    resize,
+    angle: angleUniform,
+    swing: swingUniform,
+    width: widthUniform,
+    curl: curlUniform,
+    phasesNow,
+    tuning: tuningUniforms,
+  });
 
   // The quad, mounted once and kept across strand rebuilds. It stays hidden
   // until the effect below, which runs right after the hook's own in the
@@ -427,6 +466,7 @@ export function RibbonShader({
       // Scaling the phase makes a `speed` of 1 drift at DRIFT_PACE.
       driftPhase: driftPhase.mul(DRIFT_PACE),
       twistPhase,
+      pulses,
       tuning: tuningUniforms,
     });
 
@@ -467,6 +507,7 @@ export function RibbonShader({
     driftPhase,
     twistPhase,
     stripePhase,
+    pulses,
     tuningUniforms,
   ]);
 

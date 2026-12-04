@@ -55,6 +55,12 @@ const MODE_OPTIONS = [
   { label: 'Ink', value: 'ink' },
 ];
 
+// The prop is off by default, and the demo turns it on (./params.ts).
+const HOVER_PULSE_OPTIONS = [
+  { label: 'Off', value: false },
+  { label: 'On', value: true },
+];
+
 function RibbonDemo() {
   return (
     <DemoPoster
@@ -93,6 +99,9 @@ function RibbonFields() {
         <SliderInput label="Speed" max={5} min={-5} path="speed" step={0.01} />
         <SliderInput label="Twist roll" max={1} min={-1} path="twistRoll" step={0.01} />
         <SliderInput label="Stripe drift" max={10} min={-10} path="stripeDrift" step={0.1} />
+      </Section>
+      <Section title="Pulse">
+        <SelectInput label="Hover pulse" options={HOVER_PULSE_OPTIONS} path="hoverPulse" />
       </Section>
       {/* TEMPORARY (build-phase tuning only). Removed at the defaults gate. */}
       <Section title="Tuning (dev)">
@@ -138,6 +147,26 @@ function RibbonFields() {
         />
         <SliderInput label="Ink density" max={20} min={0.2} path="tuning.inkDensity" step={0.1} />
         <SliderInput label="Sample count" max={721} min={16} path="tuning.sampleCount" step={1} />
+        <SliderInput label="Pulse speed" max={8} min={0.05} path="tuning.pulseSpeed" step={0.05} />
+        <SliderInput label="Pulse tail" max={3} min={0.01} path="tuning.pulseTail" step={0.01} />
+        <SliderInput label="Pulse life" max={8} min={0.1} path="tuning.pulseLife" step={0.05} />
+        <SliderInput label="Pulse gain" max={10} min={1} path="tuning.pulseGain" step={0.1} />
+        <SliderInput label="Pulse stagger" max={6} min={0} path="tuning.pulseStagger" step={0.05} />
+        <SliderInput label="Pulse reach" max={200} min={1} path="tuning.pulseReach" step={1} />
+        <SliderInput
+          label="Pulse scatter"
+          max={0.5}
+          min={0}
+          path="tuning.pulseScatter"
+          step={0.005}
+        />
+        <SliderInput
+          label="Pulse unevenness"
+          max={1}
+          min={0}
+          path="tuning.pulseUnevenness"
+          step={0.01}
+        />
       </Section>
     </>
   );

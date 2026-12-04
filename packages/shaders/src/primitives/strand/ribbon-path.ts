@@ -151,8 +151,9 @@ export const RIBBON_PATH_TUNING_DEFAULTS = {
 
 // How far the ribbon's edges rise above its middle at a curl of 1, as a
 // share of half the ribbon's width. 0.5 is a quarter of the whole width.
-// Higher deepens the trough a curl of 1 makes.
-const CURL_LIFT = 0.5;
+// Higher deepens the trough a curl of 1 makes. Exported for the Ribbon's
+// hover pulses, which bound how far a curled strand can reach.
+export const CURL_LIFT = 0.5;
 
 // ---------------------------------------------
 // The center line

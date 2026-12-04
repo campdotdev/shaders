@@ -25,6 +25,7 @@ import {
 import type { ShaderContextValue } from '../../react/context/shader-context.js';
 import type { ResizeSignal, ResizeValue } from '../../react/hooks/use-resize/use-resize.js';
 import { createMeshPass } from '../../runtime/mesh-pass/mesh-pass.js';
+import { pulseLight, type PulseSlots } from './pulses.js';
 import { stripeColor, type StripeInputs } from './stripes.js';
 import type { RibbonTuningUniforms } from './tuning.js';
 
@@ -102,6 +103,8 @@ export interface StrandPassInputs {
   driftPhase: TSLNode;
   /** How far the twist has rolled along the ribbon, in turn-overs, as a float node. */
   twistPhase: TSLNode;
+  /** The live pulses, which ./use-hover-pulses.ts launches (./pulses.ts). */
+  pulses: PulseSlots;
   /** TEMPORARY: the feel constants, as uniforms (./tuning.ts). */
   tuning: RibbonTuningUniforms;
 }
@@ -133,6 +136,7 @@ export function createStrandPass({
   stripes,
   driftPhase,
   twistPhase,
+  pulses,
   tuning,
 }: StrandPassInputs): StrandPass | null {
   const renderer = shaderContext.renderer.three;
@@ -150,17 +154,30 @@ export function createStrandPass({
   // a rebuild.
   const ribbonLength = uniform(1);
 
+  // How tall the canvas is, in CSS pixels. `fit` below keeps it current.
+  // The pulses use it to turn a reach in CSS pixels into units.
+  const canvasHeight = uniform(1);
+
   // The ribbon at a point: one call for the strand's position and one for
   // its near-side amount. The shader only keeps the math an output it uses
   // depends on, so asking twice costs no more than each answer does alone.
-  const ribbonAt = (along: TSLValue, across: TSLValue, seed: TSLValue) =>
-    ribbonPath(along, across, seed, driftPhase, {
+  //
+  // The two phases default to now. A pulse passes the phases it launched
+  // with instead, to ask where a strand was back then.
+  const ribbonAt = (
+    along: TSLValue,
+    across: TSLValue,
+    seed: TSLValue,
+    drift: TSLNode = driftPhase,
+    twistRolled: TSLNode = twistPhase,
+  ) =>
+    ribbonPath(along, across, seed, drift, {
       length: ribbonLength,
       width: shape.width,
       swing: shape.swing,
       wavelength: shape.wavelength,
       twist: shape.twist,
-      twistPhase,
+      twistPhase: twistRolled,
       curl: shape.curl,
       // TEMPORARY: only the path's own feel constants, by name.
       tuning: {
@@ -216,7 +233,37 @@ export function createStrandPass({
   // bunch. The seed is a random number from 0 to 1 that is fixed per
   // strand, and mix() places the strand between the dimmest, 1 minus the
   // spread, and the brightest, 1.
-  const brightness = depthCue.mul(mix(tuning.brightnessSpread.oneMinus(), 1, seed));
+  const ownBrightness = depthCue.mul(mix(tuning.brightnessSpread.oneMinus(), 1, seed));
+
+  // ---------------------------------------------
+  // The pulse
+  // ---------------------------------------------
+  // A pulse is light that launches from the path a cursor swept across
+  // the ribbon and runs outward along the strands that path crossed, both
+  // ways, then fades. pulseLight is how much pulse this vertex shows, from
+  // 0 to 1: the brightest of the live pulses (./pulses.ts).
+  const pulse = pulseLight({
+    slots: pulses,
+    along,
+    across,
+    seed,
+    ribbonLength,
+    canvasHeight,
+    pathAt: (pathAlong, pathAcross, pathSeed, drift, twistRolled) =>
+      ribbonAt(pathAlong, pathAcross, pathSeed, drift, twistRolled).position,
+    tuning,
+  });
+
+  // A pulse multiplies the strand's own brightness: by 1 where there is no
+  // pulse, and by pulseGain at the head of a new one. Because it multiplies,
+  // a dim far strand gets a dim pulse, and the quad's curves do the rest:
+  // the glow's tone curve whitens a bright head, and ink's coverage curve
+  // makes it denser ink.
+  //
+  // This runs per vertex, like everything above, and the pixels between two
+  // vertices get a blend of their values. So the head's hard edge and the
+  // dashes' ends are softened over one segment of the strand, a few pixels.
+  const brightness = ownBrightness.mul(mix(1, tuning.pulseGain, pulse));
 
   // ---------------------------------------------
   // The strand's color
@@ -357,6 +404,7 @@ export function createStrandPass({
     camera.right = aspect / 2;
     camera.updateProjectionMatrix();
     ribbonLength.value = Math.hypot(aspect, 1) + OVERHANG * 2;
+    canvasHeight.value = height;
     pass.resize(Math.round(width * pixelRatio), Math.round(height * pixelRatio));
     shaderContext.scheduler.requestRender();
   };
