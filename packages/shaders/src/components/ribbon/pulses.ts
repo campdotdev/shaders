@@ -19,6 +19,7 @@ import {
   max,
   min,
   mix,
+  select,
   type ShaderNodeObject,
   smoothstep,
   uniform,
@@ -67,6 +68,14 @@ const NEVER = -10000;
 // The shortest path a pulse is treated as having, in units, squared. It
 // only keeps a division away from 0 when a pulse launches from one point.
 const MIN_PATH_LENGTH_SQUARED = 1e-8;
+
+// The shortest stretch along the ribbon a path is treated as covering, in
+// units, and the smallest change in the gap between the path and a strand
+// from one end of the path to the other, in units. Both only keep a
+// division away from 0: for a path straight across the ribbon, and for a
+// path that runs level with a strand.
+const MIN_STRETCH = 1e-4;
+const MIN_GAP_CHANGE = 1e-6;
 
 // The multipliers that scramble a strand's seed into two more random
 // numbers. Any large numbers that aren't whole work. They differ so the two
@@ -319,10 +328,9 @@ export function pulseLight({
         const end = vec2(float(point.x), float(point.y));
         const start = vec2(float(origin.x), float(origin.y));
 
-        // How long ago the cursor was at each end of the path, in seconds.
-        // The start is the older end.
+        // How long ago the cursor was at the end of the path, in seconds.
+        // The end is the newer of the path's two ends.
         const sinceEnd = slots.clock.sub(point.z);
-        const sinceStart = slots.clock.sub(origin.z);
 
         // Once even the newest end of the path is older than the longest
         // life, the pulse draws nothing, so the rest is skipped. Most of
@@ -330,30 +338,126 @@ export function pulseLight({
         // trip through the path for each slot.
         If(sinceEnd.lessThan(longestLife), () => {
           // ---------------------------------------------
-          // The hit test: did the cursor's path cross this strand here?
+          // The launch region: where the path came within reach of this strand
           // ---------------------------------------------
           // The pulse launched from a path: the straight line the cursor
           // swept from `start` to `end`. Along the ribbon, that path covers
-          // the stretch of x between its two ends. clamp() gives the point
-          // of that stretch nearest this vertex: the vertex's own x while
-          // it is inside the stretch, and the nearer end otherwise.
-          const nearest = clamp(alongRibbon, min(start.x, end.x), max(start.x, end.x));
-
+          // the stretch of x between its two ends. A strand takes light only
+          // from the part of the stretch where the path came within reach
+          // of it: its launch region. A pass along a strand stays near it
+          // the whole way, so the region is the whole stretch. A slanted
+          // cut across a strand meets it at one point, so the region is
+          // short, and the light runs outward from there along the rest of
+          // the strand.
+          //
           // The path says where a strand is for any point along it and any
-          // pair of phases. So ask it where this strand was at that x, at
-          // the phases the pulse launched with. `nearest` is in units from
-          // the middle, and the path counts `along` from 0 to 1, so divide
-          // by the length and add a half. The camera looks straight down z
-          // and draws no perspective, so the answer's x and y are where the
-          // strand was on the canvas.
-          const then = pathAt(
-            div(nearest, ribbonLength).add(0.5),
+          // pair of phases (more below). Ask it where this strand was at
+          // the stretch's two ends, at the phases the pulse launched with.
+          // The gap at each end is how far the cursor was above the strand
+          // there, across the ribbon, in units. Between the ends, treat the
+          // gap as changing in a straight line with the share of the path,
+          // from `gapStart` at 0 to `gapEnd` at 1.
+          const strandAtStart = pathAt(
+            div(start.x, ribbonLength).add(0.5),
             across,
             seed,
             float(phase.x),
             float(phase.y),
           );
-          const strandThen = vec2(nearest, then.y);
+          const strandAtEnd = pathAt(
+            div(end.x, ribbonLength).add(0.5),
+            across,
+            seed,
+            float(phase.x),
+            float(phase.y),
+          );
+          const gapStart = start.y.sub(strandAtStart.y);
+          const gapEnd = end.y.sub(strandAtEnd.y);
+
+          // The hit test below measures the miss square to the path, and a
+          // gap straight across the ribbon is longer than that miss by the
+          // path's length over its run along the ribbon. So the gap may be
+          // the reach times that much. A path straight across the ribbon
+          // has no run, and MIN_STRETCH keeps the division away from 0.
+          const pathArrow = end.sub(start);
+          const reachAcross = reach.mul(length(pathArrow).div(max(abs(pathArrow.x), MIN_STRETCH)));
+
+          // select() picks between two values on the GPU, like `? :`. Here
+          // it keeps gapChange's sign while holding it away from 0, so a
+          // path level with a strand gets two far-apart shares below, which
+          // clamp to the whole path when it is in reach and to one end when
+          // it is not.
+          const gapChange = gapEnd.sub(gapStart);
+          const safeGapChange = select(
+            gapChange.lessThan(0),
+            min(gapChange, -MIN_GAP_CHANGE),
+            max(gapChange, MIN_GAP_CHANGE),
+          );
+
+          // The first and last shares of the path where the gap was within
+          // `limit` of 0. The gap is gapStart + gapChange x share, so it is
+          // exactly `limit` on one side and `-limit` on the other at
+          // share = (+-limit - gapStart) / gapChange, and inside between
+          // them. clamp() keeps both on the path, so a strand the path
+          // never came that near gets one point, at the end where the gap
+          // was smaller, which is as near as the path came.
+          const sharesWithin = (limit: TSLValue): [TSLValue, TSLValue] => {
+            const shareBelow = limit.negate().sub(gapStart).div(safeGapChange);
+            const shareAbove = limit.sub(gapStart).div(safeGapChange);
+
+            return [
+              clamp(min(shareBelow, shareAbove), 0, 1),
+              clamp(max(shareBelow, shareAbove), 0, 1),
+            ];
+          };
+
+          // The launch region is where the path came within the reach.
+          // These are its two ends along the ribbon, in units, and when the
+          // cursor was at each, on the pulse clock. mix() reads both off the
+          // path: the start's at a share of 0, the end's at 1.
+          const [firstShare, lastShare] = sharesWithin(reachAcross);
+          const firstX = mix(start.x, end.x, firstShare);
+          const lastX = mix(start.x, end.x, lastShare);
+          const firstAt = mix(float(origin.z), float(point.z), firstShare);
+          const lastAt = mix(float(origin.z), float(point.z), lastShare);
+
+          // The core of the region is where the path came within the core
+          // of the reach, so the hit test there gives the whole pulse. Its
+          // ends along the ribbon, in units.
+          const [coreFirstShare, coreLastShare] = sharesWithin(reachAcross.mul(REACH_CORE));
+          const coreFirstX = mix(start.x, end.x, coreFirstShare);
+          const coreLastX = mix(start.x, end.x, coreLastShare);
+
+          // ---------------------------------------------
+          // The hit test: did the cursor's path cross this strand here?
+          // ---------------------------------------------
+          // clamp() gives the point of the launch region nearest this
+          // vertex: the vertex's own x while it is inside the region, and
+          // the nearer end otherwise. The light runs out from there.
+          const nearest = clamp(alongRibbon, min(firstX, lastX), max(firstX, lastX));
+
+          // Where to test the hit: `nearest` while it is in the core, and
+          // the nearer end of the core otherwise. At the launch region's
+          // own ends the path was a whole reach away, so a test there would
+          // give no light at all, and the light that runs out of the region
+          // would carry none. The core's ends are where the strand took the
+          // whole pulse, so that light runs out at full strength.
+          const hitX = clamp(nearest, min(coreFirstX, coreLastX), max(coreFirstX, coreLastX));
+
+          // Ask the path where this strand was at that x, at the phases the
+          // pulse launched with. `hitX` is in units from the middle, and
+          // the path counts `along` from 0 to 1, so divide by the length and
+          // add a half. The camera looks straight down z and draws no
+          // perspective, so the answer's x and y are where the strand was
+          // on the canvas.
+          const then = pathAt(
+            div(hitX, ribbonLength).add(0.5),
+            across,
+            seed,
+            float(phase.x),
+            float(phase.y),
+          );
+          const strandThen = vec2(hitX, then.y);
 
           // How far that point of the strand was from the cursor's path.
           // dot() of two arrows multiplies their lengths by how much they
@@ -361,7 +465,6 @@ export function pulseLight({
           // that into `share`: how far along the path the closest point is,
           // from 0 at the start to 1 at the end, and clamp() keeps it on
           // the path. The distance to that closest point is the miss.
-          const pathArrow = end.sub(start);
           const fromStart = strandThen.sub(start);
           const share = clamp(
             dot(fromStart, pathArrow).div(max(dot(pathArrow, pathArrow), MIN_PATH_LENGTH_SQUARED)),
@@ -375,9 +478,9 @@ export function pulseLight({
           // where the cursor passed inside the core of the reach, none
           // beyond the reach, and a soft edge between.
           //
-          // Inside the stretch this is worked out at the vertex's own x, so
-          // a strand lights exactly where the cursor ran over it: a long
-          // pass along a strand lights a long piece of it, and a quick cut
+          // Inside the launch region this is worked out at the vertex's own
+          // x, so a strand lights exactly where the cursor ran over it: a
+          // long pass along a strand lights a long piece of it, and a cut
           // across lights a short one.
           const hit = smoothstep(reach.mul(REACH_CORE), reach, miss).oneMinus();
 
@@ -400,34 +503,35 @@ export function pulseLight({
           const wait = seed.mul(tuning.pulseStagger);
           const strandAge = max(slots.clock.sub(launchedAt).sub(wait), 0);
 
-          // How far the light from the nearest point of the stretch has
-          // run along the strand, in units. It runs both ways.
+          // How far the light from the nearest point of the launch region
+          // has run along the strand, in units. It runs both ways.
           const run = tuning.pulseSpeed.mul(strandAge);
 
           // No light has arrived until that run covers the distance to the
-          // nearest point. Inside the stretch that distance is 0, so the
+          // nearest point. Inside the region that distance is 0, so the
           // strand is lit from the moment the cursor passes. Past the run
           // the light falls away over one reach, not at a hard line, so a
           // lit piece ends as softly as its sides do.
           const toNearest = abs(alongRibbon.sub(nearest));
           const arrived = smoothstep(run, run.add(reach), toNearest).oneMinus();
 
-          // Every point of the stretch sends a head of light this way, one
-          // after another, and the vertex stays at full brightness while
-          // heads are still arriving. The last ones come from the two ends.
-          // For each end: how far its light has run, less how far away the
-          // end is, is how far its head is past this vertex, and below 0
-          // it hasn't come yet. min() takes the end whose head is the later
-          // of the two, and max() holds the answer at 0 until it has
-          // passed. From then on the vertex is that far behind the last
-          // head, and the tail fades it (the travelingPulse primitive).
-          const pastStart = tuning.pulseSpeed
-            .mul(max(sinceStart.sub(wait), 0))
-            .sub(abs(alongRibbon.sub(start.x)));
-          const pastEnd = tuning.pulseSpeed
-            .mul(max(sinceEnd.sub(wait), 0))
-            .sub(abs(alongRibbon.sub(end.x)));
-          const light = travelingPulse(max(min(pastStart, pastEnd), 0), strandAge, {
+          // Every point of the launch region sends a head of light this
+          // way, one after another, and the vertex stays at full brightness
+          // while heads are still arriving. The last ones come from the
+          // region's two ends. For each end: how far its light has run,
+          // less how far away the end is, is how far its head is past this
+          // vertex, and below 0 it hasn't come yet. min() takes the end
+          // whose head is the later of the two, and max() holds the answer
+          // at 0 until it has passed. From then on the vertex is that far
+          // behind the last head, and the tail fades it (the travelingPulse
+          // primitive).
+          const pastFirst = tuning.pulseSpeed
+            .mul(max(slots.clock.sub(firstAt).sub(wait), 0))
+            .sub(abs(alongRibbon.sub(firstX)));
+          const pastLast = tuning.pulseSpeed
+            .mul(max(slots.clock.sub(lastAt).sub(wait), 0))
+            .sub(abs(alongRibbon.sub(lastX)));
+          const light = travelingPulse(max(min(pastFirst, pastLast), 0), strandAge, {
             tail: tuning.pulseTail,
             life: tuning.pulseLife,
           });

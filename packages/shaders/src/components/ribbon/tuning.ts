@@ -15,7 +15,7 @@ import { useShaderContext } from '../../react/hooks/use-shader-context/use-shade
 /**
  * The feel constants' starting values. The first eight are ribbonPath's own,
  * described beside RIBBON_PATH_TUNING_DEFAULTS. The rest are the Ribbon's,
- * and the ones named pulse- shape its pulses of light.
+ * and the ones whose names start with `pulse` shape its pulses of light.
  */
 const RIBBON_TUNING_DEFAULTS = {
   ...RIBBON_PATH_TUNING_DEFAULTS,
