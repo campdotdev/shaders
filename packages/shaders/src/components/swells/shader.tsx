@@ -9,7 +9,7 @@
 // beneath, shows through as the sky. The camera glides over the surface and
 // can sway sideways toward a point, and the swells travel downwind in sets.
 // The wrapper (./swells.tsx) supplies the props.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
 import {
   abs,
@@ -54,13 +54,11 @@ import {
 import {
   cameraRay,
   type ColorSpace,
-  createReducedMotionWatcher,
   createTexturePass,
   getReducedMotionTimeScale,
   type HueInterpolation,
   marchHeightMap,
   mixColor,
-  type SchedulerTick,
   stableHash,
 } from '../../engine.js';
 import type { ShaderContextValue } from '../../react/context/shader-context.js';
@@ -74,6 +72,7 @@ import { useAnimatableSpeed } from '../../react/hooks/use-animatable-speed/use-a
 import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/use-animatable-uniform.js';
 import { useAspectUniform } from '../../react/hooks/use-aspect-uniform/use-aspect-uniform.js';
 import { useColorUniform } from '../../react/hooks/use-color-uniform/use-color-uniform.js';
+import { FULL_MOTION, useIntroClock } from '../../react/hooks/use-intro-clock/use-intro-clock.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { useStaticSceneHint } from '../../react/hooks/use-static-hint/use-static-hint.js';
 
@@ -288,11 +287,6 @@ const FIELD_WIDTH = Math.min(
 const FIELD_HEIGHT = Math.ceil((MAX_DISTANCE + 1 + FIELD_BEHIND) / FIELD_TEXEL);
 const FIELD_SPAN = [FIELD_WIDTH * FIELD_TEXEL, FIELD_HEIGHT * FIELD_TEXEL] as const;
 
-// The reduced-motion time scale counts as full motion only at 1. The sway
-// toward parallaxCenter holds still at any lower scale, and this sits just
-// under 1 so step() reads 1 exactly as on.
-const FULL_MOTION = 0.999;
-
 // How far ahead of the camera, in terrain units, the point it keeps facing
 // sits while it sways. Ground at this distance holds still, nearer ground
 // slides against the sway, and farther ground slides with it. At the
@@ -324,12 +318,6 @@ const INTRO_HAZE = 0.2;
 // spreads the clearing over the whole intro, which hides more of the far
 // rise behind the haze.
 const INTRO_HAZE_SHARE = 0.5;
-
-// The longest slice of time one tick may add to the intro's clock, in
-// seconds, as in useAnimatableSpeed: a tick after a long stall would
-// otherwise jump the intro straight to its end. Normal frames, 16 to 33 ms,
-// never come near it.
-const INTRO_MAX_DELTA = 0.1;
 
 const DEGREES_TO_RADIANS = Math.PI / 180;
 
@@ -706,144 +694,6 @@ function useMotionUniforms({
 }
 
 /**
- * Whether the reduced-motion policy allows full motion, the only scale at
- * which the sway moves. Kept current as the policy changes, and each change
- * asks for a frame: the sway reads the engine's shared time-scale uniform,
- * which the engine updates without asking for one, so a parked scene would
- * keep the old sway on screen (the bare-uniform-write gotcha in
- * docs/agents/tsl.md).
- */
-function useFullMotion(scheduler: ShaderContextValue['scheduler'] | undefined): boolean {
-  const [isFullMotion, setIsFullMotion] = useState(() => {
-    const motion = createReducedMotionWatcher();
-    const scale = motion.scale();
-
-    motion.dispose();
-
-    return scale >= FULL_MOTION;
-  });
-
-  useEffect(() => {
-    const motion = createReducedMotionWatcher();
-    const stopMotion = motion.subscribe((scale) => {
-      setIsFullMotion(scale >= FULL_MOTION);
-      scheduler?.requestRender();
-    });
-
-    // A watcher reports changes only, so seed from this one's scale: the
-    // policy can change after the render read it and before this effect
-    // runs, such as from another component's layout effect.
-    setIsFullMotion(motion.scale() >= FULL_MOTION);
-
-    return () => {
-      stopMotion();
-      motion.dispose();
-    };
-  }, [scheduler]);
-
-  return isFullMotion;
-}
-
-/**
- * The intro's clock (ADR 0007): a uniform that runs 0 to 1 over the intro,
- * and whether the intro is still playing. It plays once per mount. A
- * scheduler client sums each tick's seconds into the clock and asks for the
- * next frame until the clock lands on 1, as CursorTrail does while its
- * trail fades. Once landed it stays landed, so a prop change, the intro
- * switched off and on, a resumed scene, or a later phase reset never
- * replays it.
- *
- * A phase reset before the intro lands starts the clock over from the
- * reset's origin. The scene resets at its first frame with content, so the
- * intro starts there and the renderer's start-up time doesn't eat into it.
- * The visual-test harness resets the same way. A Swells that mounts into a
- * scene already drawing gets no reset and starts its intro at mount.
- *
- * The intro lands at once when `intro` is off, and whenever the
- * reduced-motion time scale isn't 1, as under the `paused` policy posters
- * and visual tests use and the slow policy's 0.3x. The client reads the
- * engine's time scale on each tick rather than `isFullMotion`, which only
- * catches up on the next render. The shader skips the intro under reduced
- * motion on its own too ("Settle the intro" in the shader), so the first
- * frame shows the finished surface before this client's first tick.
- */
-function useIntro({
-  intro,
-  isFullMotion,
-  scheduler,
-}: {
-  intro: boolean;
-  isFullMotion: boolean;
-  scheduler: ShaderContextValue['scheduler'] | undefined;
-}) {
-  const [isIntroPlaying, setIsIntroPlaying] = useState(() => intro && isFullMotion);
-
-  // Created once, so the material that captures it never rebuilds. It starts
-  // at 1, the finished surface, unless the intro is about to play.
-  const [introUniform] = useState(() => uniform(intro && isFullMotion ? 0 : 1));
-
-  // The clock's seconds, and whether it has landed, read and written by the
-  // scheduler client below between renders.
-  const clockRef = useRef(0);
-  const landedRef = useRef(!(intro && isFullMotion));
-
-  // The prop as of the last render, read fresh by the client on each tick.
-  const introRef = useRef(intro);
-
-  useEffect(() => {
-    introRef.current = intro;
-  }, [intro]);
-
-  useEffect(() => {
-    if (!scheduler) return undefined;
-
-    const timeScale = getReducedMotionTimeScale();
-    const canPlay = () => introRef.current && timeScale.value >= FULL_MOTION;
-
-    // Writes the clock's share of the intro into the uniform, lands the
-    // intro once it reaches 1, and asks for a frame to show it. The scene
-    // draws before its children's clients each frame, so a value written
-    // on a tick shows on the next frame, and a parked scene would never
-    // draw it at all (the bare-uniform-write gotcha in docs/agents/tsl.md).
-    // That holds on the landing tick too, which draws the finished surface.
-    const writeProgress = () => {
-      const progress = Math.min(clockRef.current / INTRO_SECONDS, 1);
-
-      introUniform.value = progress;
-      landedRef.current = progress >= 1;
-      setIsIntroPlaying(!landedRef.current);
-      scheduler.requestRender();
-    };
-
-    const advance = ({ delta }: SchedulerTick) => {
-      if (landedRef.current) return;
-
-      clockRef.current = canPlay()
-        ? clockRef.current + Math.min(delta, INTRO_MAX_DELTA)
-        : Number.POSITIVE_INFINITY;
-      writeProgress();
-    };
-
-    scheduler.add(advance);
-
-    // A reset starts an intro that hasn't landed over from the origin. One
-    // that can't play now is left for the next tick to land.
-    const stopReset = scheduler.onPhaseReset((originSeconds) => {
-      if (landedRef.current || !canPlay()) return;
-      clockRef.current = originSeconds;
-      writeProgress();
-    });
-
-    return () => {
-      scheduler.remove(advance);
-      stopReset();
-    };
-  }, [scheduler, introUniform]);
-
-  return { introUniform, isIntroPlaying };
-}
-
-/**
  * Swells' render-on-demand vote: true when nothing it draws changes between
  * frames, so the scene may stop drawing. Two dials move the picture on
  * their own: the glide and the swells' travel. A signal is live
@@ -1035,7 +885,16 @@ export function SwellsShader({
   glintSize,
 }: SwellsShaderProps) {
   const shaderContext = useShaderContext();
-  const isFullMotion = useFullMotion(shaderContext?.scheduler);
+
+  // The intro's clock (ADR 0007): introUniform runs 0 to 1 over the intro,
+  // and the shader builds the surface in from it ("Settle the intro" below).
+  // The clock also reports whether the reduced-motion policy allows full
+  // motion, the only scale at which the sway moves.
+  const {
+    progress: introUniform,
+    isPlaying: isIntroPlaying,
+    isFullMotion,
+  } = useIntroClock({ intro, seconds: INTRO_SECONDS });
 
   // Every dial lives in a uniform, a value the CPU can change each frame
   // without rebuilding the shader, tracking a static number or a signal.
@@ -1070,12 +929,6 @@ export function SwellsShader({
   const rimGlowUniform = useAnimatableUniform<number>(rimGlow);
   const glintsUniform = useAnimatableUniform<number>(glints);
   const glintSizeUniform = useAnimatableUniform<number>(glintSize);
-
-  const { introUniform, isIntroPlaying } = useIntro({
-    intro,
-    isFullMotion,
-    scheduler: shaderContext?.scheduler,
-  });
 
   useStaticSceneHint(!isIntroPlaying && isSwellsStill({ glideSpeed, swellSpeed }));
 
@@ -1342,7 +1195,7 @@ export function SwellsShader({
       // Settle the intro
       // ---------------------------------------------
       // The intro builds the surface in from flat ground under thick haze.
-      // introUniform runs 0 to 1 over the intro on the CPU (useIntro
+      // introUniform runs 0 to 1 over the intro on the CPU (useIntroClock
       // above). max() with 1 - fullMotion holds it at 1, the finished
       // surface, at any reduced-motion scale below full motion, so a poster
       // or a reduced-motion first frame shows the finished surface before
