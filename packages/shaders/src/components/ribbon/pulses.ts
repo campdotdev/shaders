@@ -19,9 +19,9 @@ import {
   max,
   min,
   mix,
-  select,
   type ShaderNodeObject,
   smoothstep,
+  step,
   uniform,
   uniformArray,
   vec2,
@@ -336,6 +336,13 @@ export function pulseLight({
         // life, the pulse draws nothing, so the rest is skipped. Most of
         // the time no pulse is alive, and this saves every vertex a
         // trip through the path for each slot.
+        //
+        // Every value below that is read more than once ends in toVar(),
+        // which makes it a GPU variable. Inside an If, TSL writes a plain
+        // node out in full at each place it is read, and each copy holds
+        // copies of the nodes it reads. Without the variables the chain
+        // from the gaps to the light came out as 37 MB of GLSL (the
+        // first-use gotcha in docs/agents/tsl.md).
         If(sinceEnd.lessThan(longestLife), () => {
           // ---------------------------------------------
           // The launch region: where the path came within reach of this strand
@@ -371,28 +378,28 @@ export function pulseLight({
             float(phase.x),
             float(phase.y),
           );
-          const gapStart = start.y.sub(strandAtStart.y);
-          const gapEnd = end.y.sub(strandAtEnd.y);
+          const gapStart = start.y.sub(strandAtStart.y).toVar();
+          const gapEnd = end.y.sub(strandAtEnd.y).toVar();
 
           // The hit test below measures the miss square to the path, and a
           // gap straight across the ribbon is longer than that miss by the
           // path's length over its run along the ribbon. So the gap may be
           // the reach times that much. A path straight across the ribbon
           // has no run, and MIN_STRETCH keeps the division away from 0.
-          const pathArrow = end.sub(start);
-          const reachAcross = reach.mul(length(pathArrow).div(max(abs(pathArrow.x), MIN_STRETCH)));
+          const pathArrow = end.sub(start).toVar();
+          const reachAcross = reach
+            .mul(length(pathArrow).div(max(abs(pathArrow.x), MIN_STRETCH)))
+            .toVar();
 
-          // select() picks between two values on the GPU, like `? :`. Here
-          // it keeps gapChange's sign while holding it away from 0, so a
-          // path level with a strand gets two far-apart shares below, which
-          // clamp to the whole path when it is in reach and to one end when
-          // it is not.
+          // Hold gapChange away from 0 and keep its sign, so a path level
+          // with a strand gets two far-apart shares below, which clamp to
+          // the whole path when it is in reach and to one end when it is
+          // not. step(0, x) is 1 when x is 0 or more and 0 below, so
+          // gapSign is 1 or -1. A select() here throws when three r170
+          // builds it inside this If.
           const gapChange = gapEnd.sub(gapStart);
-          const safeGapChange = select(
-            gapChange.lessThan(0),
-            min(gapChange, -MIN_GAP_CHANGE),
-            max(gapChange, MIN_GAP_CHANGE),
-          );
+          const gapSign = step(0, gapChange).mul(2).sub(1);
+          const safeGapChange = max(abs(gapChange), MIN_GAP_CHANGE).mul(gapSign).toVar();
 
           // The first and last shares of the path where the gap was within
           // `limit` of 0. The gap is gapStart + gapChange x share, so it is
@@ -406,8 +413,8 @@ export function pulseLight({
             const shareAbove = limit.sub(gapStart).div(safeGapChange);
 
             return [
-              clamp(min(shareBelow, shareAbove), 0, 1),
-              clamp(max(shareBelow, shareAbove), 0, 1),
+              clamp(min(shareBelow, shareAbove), 0, 1).toVar(),
+              clamp(max(shareBelow, shareAbove), 0, 1).toVar(),
             ];
           };
 
@@ -416,8 +423,8 @@ export function pulseLight({
           // cursor was at each, on the pulse clock. mix() reads both off the
           // path: the start's at a share of 0, the end's at 1.
           const [firstShare, lastShare] = sharesWithin(reachAcross);
-          const firstX = mix(start.x, end.x, firstShare);
-          const lastX = mix(start.x, end.x, lastShare);
+          const firstX = mix(start.x, end.x, firstShare).toVar();
+          const lastX = mix(start.x, end.x, lastShare).toVar();
           const firstAt = mix(float(origin.z), float(point.z), firstShare);
           const lastAt = mix(float(origin.z), float(point.z), lastShare);
 
@@ -434,7 +441,7 @@ export function pulseLight({
           // clamp() gives the point of the launch region nearest this
           // vertex: the vertex's own x while it is inside the region, and
           // the nearer end otherwise. The light runs out from there.
-          const nearest = clamp(alongRibbon, min(firstX, lastX), max(firstX, lastX));
+          const nearest = clamp(alongRibbon, min(firstX, lastX), max(firstX, lastX)).toVar();
 
           // Where to test the hit: `nearest` while it is in the core, and
           // the nearer end of the core otherwise. At the launch region's
@@ -442,7 +449,11 @@ export function pulseLight({
           // give no light at all, and the light that runs out of the region
           // would carry none. The core's ends are where the strand took the
           // whole pulse, so that light runs out at full strength.
-          const hitX = clamp(nearest, min(coreFirstX, coreLastX), max(coreFirstX, coreLastX));
+          const hitX = clamp(
+            nearest,
+            min(coreFirstX, coreLastX),
+            max(coreFirstX, coreLastX),
+          ).toVar();
 
           // Ask the path where this strand was at that x, at the phases the
           // pulse launched with. `hitX` is in units from the middle, and
@@ -465,12 +476,12 @@ export function pulseLight({
           // that into `share`: how far along the path the closest point is,
           // from 0 at the start to 1 at the end, and clamp() keeps it on
           // the path. The distance to that closest point is the miss.
-          const fromStart = strandThen.sub(start);
+          const fromStart = strandThen.sub(start).toVar();
           const share = clamp(
             dot(fromStart, pathArrow).div(max(dot(pathArrow, pathArrow), MIN_PATH_LENGTH_SQUARED)),
             0,
             1,
-          );
+          ).toVar();
           const miss = length(fromStart.sub(pathArrow.mul(share)));
 
           // smoothstep() is 0 below its first edge, 1 above its second, and
@@ -500,8 +511,8 @@ export function pulseLight({
           // then it stays where the cursor left it, at full brightness, so
           // the strands let go one after another. max() holds each age at
           // 0 through the wait.
-          const wait = seed.mul(tuning.pulseStagger);
-          const strandAge = max(slots.clock.sub(launchedAt).sub(wait), 0);
+          const wait = seed.mul(tuning.pulseStagger).toVar();
+          const strandAge = max(slots.clock.sub(launchedAt).sub(wait), 0).toVar();
 
           // How far the light from the nearest point of the launch region
           // has run along the strand, in units. It runs both ways.
