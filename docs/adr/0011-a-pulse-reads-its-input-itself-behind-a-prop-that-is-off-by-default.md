@@ -16,4 +16,4 @@ We chose to let a component that sends pulses read the scene's Input directly, a
 
 - A component with its pulse prop off never reads the Input, so the prop decides its idle vote: the component votes animated only while a pulse is alive.
 - The Ribbon's press pulse (SHA-336) follows the same rule: a prop of its own, off by default.
-- Pulses need a scene's Inputs, so they are Mode 1 only. Mode 2 gets `travelingPulse` and `useCursor`.
+- Pulse props need a scene's Inputs, so they are Mode 1 only. In Mode 2, users wire the cursor themselves through r3f's `useThree()`, as the Mode 2 guide describes.
