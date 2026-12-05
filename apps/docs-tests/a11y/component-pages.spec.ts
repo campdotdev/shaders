@@ -19,6 +19,19 @@ const routes = [
   '/components/vignette',
   '/components/voronoi',
   '/components/wave-lines',
+  // The MDX guides. Their prose links need a cue besides color, which axe's
+  // link-in-text-block rule checks.
+  '/getting-started',
+  '/cli',
+  '/changelog',
+  '/guides/animation',
+  '/guides/color',
+  '/guides/perf',
+  '/guides/shared-scenes',
+  '/react/api',
+  '/react/guides/three-r3f',
+  '/react/guides/ssr-and-fallbacks',
+  '/reference/shaders',
 ];
 
 for (const route of routes) {
