@@ -14,10 +14,11 @@ import { useShaderContext } from '../../react/hooks/use-shader-context/use-shade
 
 /**
  * The feel constants' starting values. The first eight are ribbonPath's own,
- * described beside RIBBON_PATH_TUNING_DEFAULTS. The rest are the Ribbon's,
- * and the ones whose names start with `pulse` shape its pulses of light.
+ * described beside RIBBON_PATH_TUNING_DEFAULTS. The rest are the Ribbon's.
+ * The ones whose names start with `pulse` shape its pulses of light, and
+ * the ones that start with `intro` shape its intro.
  */
-const RIBBON_TUNING_DEFAULTS = {
+export const RIBBON_TUNING_DEFAULTS = {
   ...RIBBON_PATH_TUNING_DEFAULTS,
   // How much dimmer the dimmest strand is than the brightest, from 0 to 1.
   // Each strand's seed picks its place between them. 0 lights every strand
@@ -92,6 +93,21 @@ const RIBBON_TUNING_DEFAULTS = {
   // strand under a sweep alike. At 1 the strand that takes the least stays
   // dark.
   pulseUnevenness: 0.7,
+  // How long one strand takes to draw in, in seconds, from where the
+  // ribbon comes onto the canvas to where it leaves. Higher is slower and
+  // calmer.
+  introSeconds: 1.5,
+  // How long after the first strand the last one starts to draw in, in
+  // seconds. Each strand's seed picks its wait, from none to all of this,
+  // so the strands' tips form a ragged edge. 0 starts every strand
+  // together, as one flat front. The whole intro takes introSeconds plus
+  // this.
+  introStagger: 0.3,
+  // How long the soft edge at a strand's tip is, in canvas heights: the
+  // strand fades from full to nothing over this much of its length. 0
+  // cuts the tip off square, and higher fades it out over a longer
+  // stretch.
+  introSoftness: 0.05,
 };
 
 /** The feel constants that ride uniforms. */
@@ -146,6 +162,9 @@ const TUNING_NAMES = [
   'pulseReach',
   'pulseScatter',
   'pulseUnevenness',
+  'introSeconds',
+  'introStagger',
+  'introSoftness',
 ] as const satisfies readonly TuningName[];
 
 /**
@@ -186,6 +205,9 @@ export function useRibbonTuning(tuning: RibbonTuning | undefined): RibbonTuningU
       pulseReach: uniform(start.pulseReach),
       pulseScatter: uniform(start.pulseScatter),
       pulseUnevenness: uniform(start.pulseUnevenness),
+      introSeconds: uniform(start.introSeconds),
+      introStagger: uniform(start.introStagger),
+      introSoftness: uniform(start.introSoftness),
     };
   }, []);
 

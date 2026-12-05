@@ -3,7 +3,17 @@
 // places, colors, and lights each strand, and the camera, and hands them to
 // a mesh pass (src/runtime/mesh-pass). The Ribbon's quad in ./shader.tsx
 // then reads the texture. No React here: shader.tsx owns the lifecycle.
-import { max, mix, type ShaderNodeObject, step, uniform, varying, vec4 } from 'three/tsl';
+import {
+  clamp,
+  max,
+  mix,
+  type ShaderNodeObject,
+  smoothstep,
+  step,
+  uniform,
+  varying,
+  vec4,
+} from 'three/tsl';
 import {
   AdditiveBlending,
   HalfFloatType,
@@ -305,36 +315,61 @@ export function createStrandPass({
   // introProgress runs 0 to 1 over the intro on the CPU (useIntroClock in
   // ./shader.tsx). Below full motion the intro never plays, and the clock
   // lands it on its first tick. That tick comes after the first frame, so
-  // the shader holds the finished ribbon on its own until then. step(edge,
-  // x) is 0 while x is under the edge and 1 from the edge up, so fullMotion
+  // the shader holds the finished ribbon on its own until then. fullMotion
   // is 1 at a time scale of 1 and 0 at any lower one. oneMinus() flips it,
   // and max() then lifts the progress to 1 whenever motion is not full.
   const fullMotion = step(FULL_MOTION, getReducedMotionTimeScale());
   const progress = max(introProgress, fullMotion.oneMinus());
+
+  // Each strand runs the intro on its own schedule. The whole intro lasts
+  // introSeconds + introStagger, so progress times that is the seconds
+  // since it began. The strand's seed, its fixed random number from 0 to
+  // 1, picks how long the strand waits before it starts: none of
+  // introStagger up to all of it. Taking the wait off and dividing by
+  // introSeconds, the time one strand's travel takes, gives the strand's
+  // own progress. clamp() holds it at 0 while the strand waits and at 1
+  // once it has finished, so the strand with a seed of 0 finishes
+  // introStagger early and the one with a seed of 1 finishes as the intro
+  // lands.
+  const elapsed = progress.mul(tuning.introSeconds.add(tuning.introStagger));
+  const strandProgress = clamp(
+    elapsed.sub(seed.mul(tuning.introStagger)).div(tuning.introSeconds),
+    0,
+    1,
+  );
 
   // How far along the ribbon this vertex is, in units, with 0 at the
   // middle: ribbonPath measures it the same way. `along` 0 gives minus half
   // the length, and 1 gives plus half.
   const distance = along.sub(0.5).mul(ribbonLength);
 
-  // The front: the point the strands have drawn up to, measured like
-  // `distance`. progress x 2 - 1 runs -1 to 1, so the front starts at minus
-  // onCanvasStretch, where the ribbon comes onto the canvas, and ends at
-  // plus onCanvasStretch, where it leaves. It moves at a steady speed,
-  // because the clock does.
-  const front = progress.mul(2).sub(1).mul(onCanvasStretch);
+  // How long the soft edge at the strand's tip is, in units. max() keeps
+  // it a hair above 0, because smoothstep() below has no answer when its
+  // two edges are the same number.
+  const softness = max(tuning.introSoftness, 0.0001);
 
-  // 1 behind the front and 0 ahead of it: step() reads 1 once the front
-  // has reached this vertex's distance. The edge is hard, but this runs per
-  // vertex and the pixels between two vertices blend their values, so it
-  // softens over one segment of the strand, a few pixels.
+  // The front: the point this strand has drawn up to, measured like
+  // `distance`. mix() runs it from minus onCanvasStretch, where the ribbon
+  // comes onto the canvas, to plus onCanvasStretch, where it leaves, and
+  // on by the length of the soft edge, so the edge is off the canvas too
+  // when the strand finishes. It moves at a steady speed, because the
+  // clock does.
+  const front = mix(onCanvasStretch.negate(), onCanvasStretch.add(softness), strandProgress);
+
+  // The mask: 1 behind the front and 0 ahead of it, with a soft edge
+  // between. smoothstep(a, b, x) is 0 while x is under a, 1 once it is
+  // past b, and an S-shaped ramp between the two. Here it rises over the
+  // last `softness` units before the front, and oneMinus() flips it: the
+  // strand is at full brightness up to that point and fades to nothing at
+  // the front itself.
   //
-  // The second step() is 1 only once the intro has landed, and max() then
-  // makes every vertex 1. The ribbon runs past the stretch the front
-  // covers, and without this a vertex out there would stay dark for good,
-  // and a later `angle` or `swing` change could bring it onto the canvas.
-  // With it, a landed ribbon is the ribbon with the intro off.
-  const drawn = max(step(distance, front), step(1, progress));
+  // step(edge, x) is 0 while x is under the edge and 1 from the edge up,
+  // so the step() here is 1 only once the whole intro has landed, and
+  // max() then makes every vertex 1. The ribbon runs past the stretch the
+  // front covers, and without this a vertex out there would stay dark for
+  // good, and a later `angle` or `swing` change could bring it onto the
+  // canvas. With it, a landed ribbon is the ribbon with the intro off.
+  const drawn = max(smoothstep(front.sub(softness), front, distance).oneMinus(), step(1, progress));
 
   // The mask multiplies after the pulse, so a pulse lights only the part
   // of a strand that has drawn in.

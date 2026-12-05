@@ -23,6 +23,7 @@ import { createPulseSlots } from './pulses.js';
 import { createStrandPass } from './strands.js';
 import {
   DEFAULT_SAMPLE_COUNT,
+  RIBBON_TUNING_DEFAULTS,
   type RibbonTuning,
   type RibbonTuningUniforms,
   useRibbonTuning,
@@ -43,11 +44,6 @@ const DRIFT_PACE = 0.15;
 // glance, like the waves' drift. Higher makes a `stripeDrift` of 1
 // livelier.
 const STRIPE_PACE = 0.08;
-
-// How long the intro takes, in seconds: the time the strands take to draw
-// in from where the ribbon comes onto the canvas to where it leaves.
-// Higher is slower and calmer.
-const INTRO_SECONDS = 1.5;
 
 /** Whether a rate is a literal 0. An animation signal might move later, so it never counts. */
 const isStill = (rate: AnimatableProp<number>) => typeof rate === 'number' && rate === 0;
@@ -401,15 +397,23 @@ export function RibbonShader({
   const twistPhase = useAnimatableSpeed(twistRoll);
   const stripePhase = useAnimatableSpeed(stripeDrift);
 
+  // TEMPORARY: the feel constants as uniforms, and the one that isn't.
+  const tuningUniforms = useRibbonTuning(tuning);
+  const sampleCount = tuning?.sampleCount ?? DEFAULT_SAMPLE_COUNT;
+
   // The intro's clock (ADR 0007): a uniform that runs 0 to 1 over the
   // intro, once per mount. The strands' vertex stage draws each strand in
   // from it ("The intro" in ./strands.ts). The clock asks for a frame on
   // every tick until it lands, so the intro plays on a parked scene too.
-  const { progress: introProgress } = useIntroClock({ intro, seconds: INTRO_SECONDS });
-
-  // TEMPORARY: the feel constants as uniforms, and the one that isn't.
-  const tuningUniforms = useRibbonTuning(tuning);
-  const sampleCount = tuning?.sampleCount ?? DEFAULT_SAMPLE_COUNT;
+  //
+  // The whole intro is one strand's travel plus the wait of the strand
+  // that starts last. TEMPORARY: both come from the tuning rig.
+  const introSeconds = tuning?.introSeconds ?? RIBBON_TUNING_DEFAULTS.introSeconds;
+  const introStagger = tuning?.introStagger ?? RIBBON_TUNING_DEFAULTS.introStagger;
+  const { progress: introProgress } = useIntroClock({
+    intro,
+    seconds: introSeconds + introStagger,
+  });
 
   // The live pulses and their clock (./pulses.ts). Made once: the strands'
   // material captures the uniforms inside when it compiles.

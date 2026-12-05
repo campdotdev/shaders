@@ -18,9 +18,12 @@ import {
   Section,
   SelectInput,
   SliderInput,
+  usePropValue,
+  useSetProp,
   useSnapshot,
 } from '@/components/controls';
 import { DemoPoster } from '@/components/DemoPoster';
+import textButtonStyles from '@/components/text-button/text-button.module.css';
 import { VisualTestPause } from '@/lib/visualTestHooks';
 
 import styles from './demo.module.css';
@@ -69,6 +72,26 @@ function RibbonDemo() {
     >
       <LiveRibbonScene />
     </DemoPoster>
+  );
+}
+
+/**
+ * TEMPORARY (build-phase tuning only): plays the intro again. Each press
+ * adds 1 to `introReplay`, which the scene keys the Ribbon on, so a new
+ * Ribbon mounts and its intro starts over. Removed at the defaults gate.
+ */
+function ReplayIntroButton() {
+  const replays = usePropValue<number>('introReplay');
+  const setProp = useSetProp();
+
+  return (
+    <button
+      className={`${textButtonStyles.box} ${textButtonStyles.button}`}
+      onClick={() => setProp('introReplay', replays + 1)}
+      type="button"
+    >
+      Replay intro
+    </button>
   );
 }
 
@@ -167,6 +190,22 @@ function RibbonFields() {
           path="tuning.pulseUnevenness"
           step={0.01}
         />
+        <SliderInput
+          label="Intro seconds"
+          max={6}
+          min={0.2}
+          path="tuning.introSeconds"
+          step={0.05}
+        />
+        <SliderInput label="Intro stagger" max={3} min={0} path="tuning.introStagger" step={0.05} />
+        <SliderInput
+          label="Intro softness"
+          max={1}
+          min={0}
+          path="tuning.introSoftness"
+          step={0.005}
+        />
+        <ReplayIntroButton />
       </Section>
     </>
   );
