@@ -170,6 +170,10 @@ _Avoid_: Additive mode, light mode, emissive
 The Ribbon's mode that draws its strands as color laid over whatever is beneath, so they show on a light Source. Its knots fill in solid and never turn white.
 _Avoid_: Paint, dark mode, subtractive mode
 
+**Hover pulse**:
+A pulse the Ribbon sends along the strands a moving cursor crossed. It lights only those strands. A stroke that code or a scrolling finger draws counts as the cursor.
+_Avoid_: Sweep pulse, cursor pulse, trail
+
 ### Compositions
 
 **Composition**:
