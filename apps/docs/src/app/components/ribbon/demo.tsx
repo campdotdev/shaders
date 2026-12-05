@@ -205,6 +205,20 @@ function RibbonFields() {
           path="tuning.introSoftness"
           step={0.005}
         />
+        <SliderInput
+          label="Intro head gain"
+          max={10}
+          min={1}
+          path="tuning.introHeadGain"
+          step={0.1}
+        />
+        <SliderInput
+          label="Intro head length"
+          max={1}
+          min={0}
+          path="tuning.introHeadLength"
+          step={0.005}
+        />
         <ReplayIntroButton />
       </Section>
     </>

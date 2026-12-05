@@ -107,7 +107,15 @@ export const RIBBON_TUNING_DEFAULTS = {
   // strand fades from full to nothing over this much of its length. 0
   // cuts the tip off square, and higher fades it out over a longer
   // stretch.
-  introSoftness: 0.05,
+  introSoftness: 0.4,
+  // How many times brighter than its own energy a strand is at its tip
+  // while it draws in. The intro's head is that brighter stretch. 1 shows
+  // no head at all.
+  introHeadGain: 4,
+  // How far behind the tip the head's light reaches, in canvas heights:
+  // the lift falls from all of introHeadGain at the tip to none this far
+  // back. Higher draws a longer bright streak.
+  introHeadLength: 0.15,
 };
 
 /** The feel constants that ride uniforms. */
@@ -165,6 +173,8 @@ const TUNING_NAMES = [
   'introSeconds',
   'introStagger',
   'introSoftness',
+  'introHeadGain',
+  'introHeadLength',
 ] as const satisfies readonly TuningName[];
 
 /**
@@ -208,6 +218,8 @@ export function useRibbonTuning(tuning: RibbonTuning | undefined): RibbonTuningU
       introSeconds: uniform(start.introSeconds),
       introStagger: uniform(start.introStagger),
       introSoftness: uniform(start.introSoftness),
+      introHeadGain: uniform(start.introHeadGain),
+      introHeadLength: uniform(start.introHeadLength),
     };
   }, []);
 

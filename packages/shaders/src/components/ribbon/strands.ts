@@ -296,21 +296,24 @@ export function createStrandPass({
   // pulse, and by pulseGain at the head of a new one. Because it multiplies,
   // a dim far strand gets a dim pulse, and the quad's curves do the rest:
   // the glow's tone curve whitens a bright head, and ink's coverage curve
-  // makes it denser ink.
+  // makes it denser ink. pulseLift is that multiplier. The intro below has
+  // a lift of its own, and the brightness takes the larger of the two.
   //
   // This runs per vertex, like everything above, and the pixels between two
   // vertices get a blend of their values. So the head's hard edge and the
   // dashes' ends are softened over one segment of the strand, a few pixels.
-  const pulsed = ownBrightness.mul(mix(1, tuning.pulseGain, pulse));
+  const pulseLift = mix(1, tuning.pulseGain, pulse);
 
   // ---------------------------------------------
   // The intro
   // ---------------------------------------------
   // When the Ribbon first appears, each strand draws in along its length
-  // (ADR 0007). The mesh keeps its full shape the whole time. The intro
-  // only decides, per vertex, whether the strand has drawn this far yet,
-  // and multiplies the brightness by that: 1 where it has, 0 where it
-  // hasn't. A vertex with no brightness adds no light to the texture.
+  // behind a bright head (ADR 0007). The mesh keeps its full shape the
+  // whole time. The intro only works out two numbers per vertex and
+  // multiplies the brightness by them. The mask says whether the strand has
+  // drawn this far yet: 1 where it has, 0 where it hasn't, and a vertex
+  // with no brightness adds no light to the texture. The head says how
+  // close behind the strand's tip the vertex is, and brightens it.
   //
   // introProgress runs 0 to 1 over the intro on the CPU (useIntroClock in
   // ./shader.tsx). Below full motion the intro never plays, and the clock
@@ -348,20 +351,33 @@ export function createStrandPass({
   // two edges are the same number.
   const softness = max(tuning.introSoftness, 0.0001);
 
+  // How long the head's light trails behind the tip, in units, kept above
+  // 0 for the same reason.
+  const headLength = max(tuning.introHeadLength, 0.0001);
+
   // The front: the point this strand has drawn up to, measured like
   // `distance`. mix() runs it from minus onCanvasStretch, where the ribbon
   // comes onto the canvas, to plus onCanvasStretch, where it leaves, and
-  // on by the length of the soft edge, so the edge is off the canvas too
-  // when the strand finishes. It moves at a steady speed, because the
-  // clock does.
-  const front = mix(onCanvasStretch.negate(), onCanvasStretch.add(softness), strandProgress);
+  // on by the length of the soft edge and of the head. So when the strand
+  // finishes, the edge and the head have both left the canvas, and the
+  // head left at full speed. The front moves at a steady speed, because
+  // the clock does.
+  const front = mix(
+    onCanvasStretch.negate(),
+    onCanvasStretch.add(softness).add(headLength),
+    strandProgress,
+  );
+
+  // The tip: where the strand reaches its full brightness, `softness`
+  // units behind the front. The soft edge runs from the tip forward to the
+  // front, and the head's light trails back from it.
+  const tip = front.sub(softness);
 
   // The mask: 1 behind the front and 0 ahead of it, with a soft edge
   // between. smoothstep(a, b, x) is 0 while x is under a, 1 once it is
-  // past b, and an S-shaped ramp between the two. Here it rises over the
-  // last `softness` units before the front, and oneMinus() flips it: the
-  // strand is at full brightness up to that point and fades to nothing at
-  // the front itself.
+  // past b, and an S-shaped ramp between the two. Here it rises from the
+  // tip to the front, and oneMinus() flips it: the strand is at full
+  // brightness up to the tip and fades to nothing at the front itself.
   //
   // step(edge, x) is 0 while x is under the edge and 1 from the edge up,
   // so the step() here is 1 only once the whole intro has landed, and
@@ -369,11 +385,40 @@ export function createStrandPass({
   // front covers, and without this a vertex out there would stay dark for
   // good, and a later `angle` or `swing` change could bring it onto the
   // canvas. With it, a landed ribbon is the ribbon with the intro off.
-  const drawn = max(smoothstep(front.sub(softness), front, distance).oneMinus(), step(1, progress));
+  const drawn = max(smoothstep(tip, front, distance).oneMinus(), step(1, progress));
 
-  // The mask multiplies after the pulse, so a pulse lights only the part
-  // of a strand that has drawn in.
-  const brightness = pulsed.mul(drawn);
+  // The head: how much of the head's light this vertex shows, from 0 to 1.
+  // The same smoothstep() shape, unflipped: 0 further than headLength
+  // behind the tip, rising to 1 at the tip, and 1 from there forward. So
+  // the head is at its brightest at the tip, trails off behind it, and the
+  // soft edge in front of the tip is the head's own light fading out. With
+  // the head at 1 right at the front instead, the mask would hide it: the
+  // mask is 0 there.
+  //
+  // The second factor turns the head off once this strand has finished.
+  // step() is 1 from a strand progress of 1, and oneMinus() makes that 0.
+  // By then the head is past the canvas's edge, so nothing visible
+  // changes, but a vertex out there would otherwise keep its head for
+  // good, the same trouble the mask's max() above heads off.
+  //
+  // The max() adds the mask's own test, that the whole intro has landed.
+  // The strand's progress comes out of a division, which can leave the
+  // last strand a rounding error short of 1 when the intro lands.
+  const finished = max(step(1, strandProgress), step(1, progress));
+  const head = smoothstep(tip.sub(headLength), tip, distance).mul(finished.oneMinus());
+
+  // The head lifts brightness the way a pulse does: by 1 where there is no
+  // head, up to introHeadGain at the tip. There is no branch on `mode`.
+  // The glow's tone curve whitens a head, and ink draws it as denser ink.
+  const headLift = mix(1, tuning.introHeadGain, head);
+
+  // Where a pulse meets a head, max() takes the larger of the two lifts.
+  // Multiplying them would give up to pulseGain x introHeadGain, which
+  // burns the overlap out to white.
+  //
+  // The mask multiplies last, so a pulse lights only the part of a strand
+  // that has drawn in.
+  const brightness = ownBrightness.mul(max(pulseLift, headLift)).mul(drawn);
 
   // ---------------------------------------------
   // The strand's color
