@@ -506,6 +506,27 @@ describe('lost device', () => {
     field.step(1 / 60, movingStroke);
     expect(renderer.render).toHaveBeenCalledTimes(1);
   });
+
+  // A material three can't build throws from the draw with the device
+  // intact. The field still goes inert, and the error reaches the console,
+  // or the only sign would be the flat water.
+  it('logs a draw that throws while the device is intact once, and goes inert', () => {
+    const renderer = makeRenderer();
+    const field = createWaveField(renderer, 1280, 720);
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const buildError = new TypeError("Cannot read properties of undefined (reading 'build')");
+
+    vi.mocked(renderer.render).mockImplementation(() => {
+      throw buildError;
+    });
+
+    expect(() => field.step(1 / 60, movingStroke)).not.toThrow();
+    field.step(1 / 60, movingStroke);
+
+    expect(field.texture).toBeNull();
+    expect(logError.mock.calls).toEqual([['[shaders] the wave field failed to draw:', buildError]]);
+    logError.mockRestore();
+  });
 });
 
 describe('dispose', () => {
