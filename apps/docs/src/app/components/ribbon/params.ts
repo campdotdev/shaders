@@ -17,8 +17,15 @@ export interface RibbonParams {
   twistRoll: number;
   depthContrast: number;
   hoverPulse: boolean;
+  intro: boolean;
   /** TEMPORARY (build-phase tuning only). Removed at the defaults gate. */
   tuning: Required<RibbonTuning>;
+  /**
+   * TEMPORARY: how many times the Replay button was pressed. The scene
+   * keys the Ribbon on it, so each press mounts a new Ribbon and its intro
+   * plays again. Removed at the defaults gate.
+   */
+  introReplay: number;
 }
 
 // The poster the demo shows before the scene's first frame.
@@ -44,6 +51,7 @@ export const INITIAL: RibbonParams = {
   depthContrast: 0.7,
   // Off by default in the package. On here, so the demo answers the cursor.
   hoverPulse: true,
+  intro: true,
   // TEMPORARY: the feel constants' starting values, copied from
   // RIBBON_TUNING_DEFAULTS in the package's components/ribbon/tuning.ts and
   // DEFAULT_SAMPLE_COUNT beside it. The package root can't be imported here
@@ -75,6 +83,12 @@ export const INITIAL: RibbonParams = {
     pulseReach: 24,
     pulseScatter: 0.08,
     pulseUnevenness: 0.7,
+    introSeconds: 1.5,
+    introStagger: 0.3,
+    introSoftness: 0.4,
+    introHeadGain: 4,
+    introHeadLength: 0.15,
     sampleCount: 361,
   },
+  introReplay: 0,
 };

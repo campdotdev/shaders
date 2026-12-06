@@ -4,7 +4,7 @@ Status: Accepted. Swells, first named Dunes, lands it in SHA-318, for compositio
 
 A composition feels finished when its scene builds itself in as the page loads. Terrain rises from flat ground instead of fading in. A composition document holds only literal props, and ADR 0005 keeps animation code out of compositions, so nothing in a composition can play a value over time.
 
-We chose to make each intro part of its Source. A Source with an intro takes an `intro` prop, and the Source plays the intro itself, from its own clock. A composition sets `intro` like any other literal prop, and the copied file works unchanged. Each Source designs its intro from its own shape. The package has no shared tween.
+We chose to make each intro part of its Source. A Source with an intro takes an `intro` prop, and the Source plays the intro itself, from its own clock. A composition sets `intro` like any other literal prop, and the copied file works unchanged. Each Source designs its intro from its own shape. The package has no shared tween. Sources share one internal clock, `useIntroClock`, which reports how far through its intro a Source is and decides nothing about how the intro looks.
 
 ## Considered options
 

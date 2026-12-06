@@ -18,9 +18,12 @@ import {
   Section,
   SelectInput,
   SliderInput,
+  usePropValue,
+  useSetProp,
   useSnapshot,
 } from '@/components/controls';
 import { DemoPoster } from '@/components/DemoPoster';
+import textButtonStyles from '@/components/text-button/text-button.module.css';
 import { VisualTestPause } from '@/lib/visualTestHooks';
 
 import styles from './demo.module.css';
@@ -55,8 +58,8 @@ const MODE_OPTIONS = [
   { label: 'Ink', value: 'ink' },
 ];
 
-// The prop is off by default, and the demo turns it on (./params.ts).
-const HOVER_PULSE_OPTIONS = [
+// The choices for a prop that is on or off.
+const ON_OFF_OPTIONS = [
   { label: 'Off', value: false },
   { label: 'On', value: true },
 ];
@@ -69,6 +72,26 @@ function RibbonDemo() {
     >
       <LiveRibbonScene />
     </DemoPoster>
+  );
+}
+
+/**
+ * TEMPORARY (build-phase tuning only): plays the intro again. Each press
+ * adds 1 to `introReplay`, which the scene keys the Ribbon on, so a new
+ * Ribbon mounts and its intro starts over. Removed at the defaults gate.
+ */
+function ReplayIntroButton() {
+  const replays = usePropValue<number>('introReplay');
+  const setProp = useSetProp();
+
+  return (
+    <button
+      className={`${textButtonStyles.box} ${textButtonStyles.button}`}
+      onClick={() => setProp('introReplay', replays + 1)}
+      type="button"
+    >
+      Replay intro
+    </button>
   );
 }
 
@@ -99,9 +122,10 @@ function RibbonFields() {
         <SliderInput label="Speed" max={5} min={-5} path="speed" step={0.01} />
         <SliderInput label="Twist roll" max={1} min={-1} path="twistRoll" step={0.01} />
         <SliderInput label="Stripe drift" max={10} min={-10} path="stripeDrift" step={0.1} />
+        <SelectInput label="Intro" options={ON_OFF_OPTIONS} path="intro" />
       </Section>
       <Section title="Pulse">
-        <SelectInput label="Hover pulse" options={HOVER_PULSE_OPTIONS} path="hoverPulse" />
+        <SelectInput label="Hover pulse" options={ON_OFF_OPTIONS} path="hoverPulse" />
       </Section>
       {/* TEMPORARY (build-phase tuning only). Removed at the defaults gate. */}
       <Section title="Tuning (dev)">
@@ -167,6 +191,36 @@ function RibbonFields() {
           path="tuning.pulseUnevenness"
           step={0.01}
         />
+        <SliderInput
+          label="Intro seconds"
+          max={6}
+          min={0.2}
+          path="tuning.introSeconds"
+          step={0.05}
+        />
+        <SliderInput label="Intro stagger" max={3} min={0} path="tuning.introStagger" step={0.05} />
+        <SliderInput
+          label="Intro softness"
+          max={1}
+          min={0}
+          path="tuning.introSoftness"
+          step={0.005}
+        />
+        <SliderInput
+          label="Intro head gain"
+          max={10}
+          min={1}
+          path="tuning.introHeadGain"
+          step={0.1}
+        />
+        <SliderInput
+          label="Intro head length"
+          max={1}
+          min={0}
+          path="tuning.introHeadLength"
+          step={0.005}
+        />
+        <ReplayIntroButton />
       </Section>
     </>
   );

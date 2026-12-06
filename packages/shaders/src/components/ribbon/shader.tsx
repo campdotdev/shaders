@@ -14,6 +14,7 @@ import { linearSrgbToOklab } from '../../primitives/color-space/cpu-convert.js';
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
 import { useAnimatableSpeed } from '../../react/hooks/use-animatable-speed/use-animatable-speed.js';
 import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/use-animatable-uniform.js';
+import { useIntroClock } from '../../react/hooks/use-intro-clock/use-intro-clock.js';
 import { useResize } from '../../react/hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { useStaticSceneHint } from '../../react/hooks/use-static-hint/use-static-hint.js';
@@ -22,6 +23,7 @@ import { createPulseSlots } from './pulses.js';
 import { createStrandPass } from './strands.js';
 import {
   DEFAULT_SAMPLE_COUNT,
+  RIBBON_TUNING_DEFAULTS,
   type RibbonTuning,
   type RibbonTuningUniforms,
   useRibbonTuning,
@@ -332,6 +334,13 @@ export interface RibbonShaderProps {
    * cursor.
    */
   hoverPulse: boolean;
+  /**
+   * Whether the ribbon draws itself in when the scene first draws: each
+   * strand grows along its length, from the ribbon's start to its end.
+   * Plays once per mount, and skips to the finished ribbon under reduced
+   * motion.
+   */
+  intro: boolean;
   /** TEMPORARY (build-phase tuning only). Removed at the defaults gate. */
   tuning?: RibbonTuning;
 }
@@ -353,16 +362,10 @@ export function RibbonShader({
   twistRoll,
   depthContrast,
   hoverPulse,
+  intro,
   tuning,
 }: RibbonShaderProps) {
   const shaderContext = useShaderContext();
-
-  // With all three rates at a literal 0, nothing on screen ever changes.
-  // Telling the scene lets its frame scheduler park instead of redrawing
-  // the same ribbon. A prop change still asks for a frame of its own.
-  // A hover pulse moves too, and casts a vote of its own while one is
-  // alive (./use-hover-pulses.ts).
-  useStaticSceneHint([speed, twistRoll, stripeDrift].every(isStill));
 
   // The shape props, each as a uniform: a value the shader reads that JS
   // can change without a rebuild. A slider drag or an animation signal
@@ -390,6 +393,27 @@ export function RibbonShader({
   // TEMPORARY: the feel constants as uniforms, and the one that isn't.
   const tuningUniforms = useRibbonTuning(tuning);
   const sampleCount = tuning?.sampleCount ?? DEFAULT_SAMPLE_COUNT;
+
+  // The intro's clock (ADR 0007): a uniform that runs 0 to 1 over the
+  // intro, once per mount. The strands' vertex stage draws each strand in
+  // from it ("The intro" in ./strands.ts). The clock asks for a frame on
+  // every tick until it lands, so the intro plays on a parked scene too.
+  //
+  // The whole intro is one strand's travel plus the wait of the strand
+  // that starts last. TEMPORARY: both come from the tuning rig.
+  const introSeconds = tuning?.introSeconds ?? RIBBON_TUNING_DEFAULTS.introSeconds;
+  const introStagger = tuning?.introStagger ?? RIBBON_TUNING_DEFAULTS.introStagger;
+  const { progress: introProgress, isPlaying: isIntroPlaying } = useIntroClock({
+    intro,
+    seconds: introSeconds + introStagger,
+  });
+
+  // Once the intro has landed, and with all three rates at a literal 0,
+  // nothing on screen ever changes. Telling the scene lets its frame
+  // scheduler park instead of redrawing the same ribbon. A prop change
+  // still asks for a frame of its own. A hover pulse moves too, and casts
+  // a vote of its own while one is alive (./use-hover-pulses.ts).
+  useStaticSceneHint(!isIntroPlaying && [speed, twistRoll, stripeDrift].every(isStill));
 
   // The live pulses and their clock (./pulses.ts). Made once: the strands'
   // material captures the uniforms inside when it compiles.
@@ -467,6 +491,7 @@ export function RibbonShader({
       driftPhase: driftPhase.mul(DRIFT_PACE),
       twistPhase,
       pulses,
+      introProgress,
       tuning: tuningUniforms,
     });
 
@@ -508,6 +533,7 @@ export function RibbonShader({
     twistPhase,
     stripePhase,
     pulses,
+    introProgress,
     tuningUniforms,
   ]);
 
