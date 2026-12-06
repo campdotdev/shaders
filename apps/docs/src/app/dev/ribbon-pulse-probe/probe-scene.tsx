@@ -14,6 +14,7 @@
 import { useLayoutEffect, useState } from 'react';
 
 import {
+  getReducedMotionPolicy,
   type ReducedMotionPolicy,
   Ribbon,
   setReducedMotionPolicy,
@@ -40,16 +41,20 @@ function queryPolicy(): ReducedMotionPolicy | undefined {
 /**
  * Sets the query string's motion policy, then mounts the probe. The Ribbon
  * decides whether its intro plays as it mounts, so the policy has to be in
- * place first.
+ * place first. Restores the policy from before the override when the probe
+ * closes, so the override never leaks into the rest of the app.
  */
 export default function ProbeScene() {
   const [ready, setReady] = useState(false);
 
   useLayoutEffect(() => {
+    const previous = getReducedMotionPolicy();
     const policy = queryPolicy();
 
     if (policy !== undefined) setReducedMotionPolicy(policy);
     setReady(true);
+
+    return () => setReducedMotionPolicy(previous);
   }, []);
 
   return ready ? <Probe /> : null;
@@ -77,7 +82,7 @@ function Probe() {
           />{' '}
           Hover pulse
         </label>
-        <MotionPolicyPicker />
+        <MotionPolicyPicker restoreOnClose={false} />
       </div>
       <div
         data-pulse-probe
