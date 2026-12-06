@@ -487,14 +487,16 @@ describe('lost device', () => {
     expect(field.texture).toBeNull();
   });
 
-  it('goes inert when a draw throws, without rethrowing, and restores the bound target', () => {
+  it('goes inert without logging when a lost device makes a draw throw, and restores the bound target', () => {
     const renderer = makeRenderer();
     const field = createWaveField(renderer, 1280, 720);
     const onInert = vi.fn();
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     field.onInert(onInert);
 
     vi.mocked(renderer.render).mockImplementationOnce(() => {
+      loseDevice(renderer);
       throw new Error('device lost');
     });
 
@@ -505,6 +507,8 @@ describe('lost device', () => {
 
     field.step(1 / 60, movingStroke);
     expect(renderer.render).toHaveBeenCalledTimes(1);
+    expect(logError).not.toHaveBeenCalled();
+    logError.mockRestore();
   });
 
   // A material three can't build throws from the draw with the device
