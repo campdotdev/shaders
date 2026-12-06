@@ -73,7 +73,7 @@ export const RIBBON_TUNING_DEFAULTS = {
   pulseLife: 2.5,
   // How many times brighter than its own energy a strand is at the head of
   // a new pulse. 1 shows no pulse at all.
-  pulseGain: 7,
+  pulseGain: 4,
   // How long the last strand's light waits before it starts to run along
   // the strand, in seconds. Each strand's seed picks its wait, from none to
   // all of this, and until then the light stays where the cursor left it.
