@@ -58,8 +58,8 @@ const MODE_OPTIONS = [
   { label: 'Ink', value: 'ink' },
 ];
 
-// The prop is off by default, and the demo turns it on (./params.ts).
-const HOVER_PULSE_OPTIONS = [
+// The choices for a prop that is on or off.
+const ON_OFF_OPTIONS = [
   { label: 'Off', value: false },
   { label: 'On', value: true },
 ];
@@ -122,9 +122,10 @@ function RibbonFields() {
         <SliderInput label="Speed" max={5} min={-5} path="speed" step={0.01} />
         <SliderInput label="Twist roll" max={1} min={-1} path="twistRoll" step={0.01} />
         <SliderInput label="Stripe drift" max={10} min={-10} path="stripeDrift" step={0.1} />
+        <SelectInput label="Intro" options={ON_OFF_OPTIONS} path="intro" />
       </Section>
       <Section title="Pulse">
-        <SelectInput label="Hover pulse" options={HOVER_PULSE_OPTIONS} path="hoverPulse" />
+        <SelectInput label="Hover pulse" options={ON_OFF_OPTIONS} path="hoverPulse" />
       </Section>
       {/* TEMPORARY (build-phase tuning only). Removed at the defaults gate. */}
       <Section title="Tuning (dev)">

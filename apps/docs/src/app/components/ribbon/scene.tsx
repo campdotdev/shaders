@@ -29,6 +29,7 @@ export default function RibbonScene({
         curl={params.curl}
         depthContrast={params.depthContrast}
         hoverPulse={params.hoverPulse}
+        intro={params.intro}
         key={params.introReplay}
         mode={params.mode}
         speed={params.speed}

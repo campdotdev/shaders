@@ -17,6 +17,7 @@ export interface RibbonParams {
   twistRoll: number;
   depthContrast: number;
   hoverPulse: boolean;
+  intro: boolean;
   /** TEMPORARY (build-phase tuning only). Removed at the defaults gate. */
   tuning: Required<RibbonTuning>;
   /**
@@ -50,6 +51,7 @@ export const INITIAL: RibbonParams = {
   depthContrast: 0.7,
   // Off by default in the package. On here, so the demo answers the cursor.
   hoverPulse: true,
+  intro: true,
   // TEMPORARY: the feel constants' starting values, copied from
   // RIBBON_TUNING_DEFAULTS in the package's components/ribbon/tuning.ts and
   // DEFAULT_SAMPLE_COUNT beside it. The package root can't be imported here

@@ -367,13 +367,6 @@ export function RibbonShader({
 }: RibbonShaderProps) {
   const shaderContext = useShaderContext();
 
-  // With all three rates at a literal 0, nothing on screen ever changes.
-  // Telling the scene lets its frame scheduler park instead of redrawing
-  // the same ribbon. A prop change still asks for a frame of its own.
-  // A hover pulse moves too, and casts a vote of its own while one is
-  // alive (./use-hover-pulses.ts).
-  useStaticSceneHint([speed, twistRoll, stripeDrift].every(isStill));
-
   // The shape props, each as a uniform: a value the shader reads that JS
   // can change without a rebuild. A slider drag or an animation signal
   // writes the uniform and nothing recompiles.
@@ -410,10 +403,17 @@ export function RibbonShader({
   // that starts last. TEMPORARY: both come from the tuning rig.
   const introSeconds = tuning?.introSeconds ?? RIBBON_TUNING_DEFAULTS.introSeconds;
   const introStagger = tuning?.introStagger ?? RIBBON_TUNING_DEFAULTS.introStagger;
-  const { progress: introProgress } = useIntroClock({
+  const { progress: introProgress, isPlaying: isIntroPlaying } = useIntroClock({
     intro,
     seconds: introSeconds + introStagger,
   });
+
+  // Once the intro has landed, and with all three rates at a literal 0,
+  // nothing on screen ever changes. Telling the scene lets its frame
+  // scheduler park instead of redrawing the same ribbon. A prop change
+  // still asks for a frame of its own. A hover pulse moves too, and casts
+  // a vote of its own while one is alive (./use-hover-pulses.ts).
+  useStaticSceneHint(!isIntroPlaying && [speed, twistRoll, stripeDrift].every(isStill));
 
   // The live pulses and their clock (./pulses.ts). Made once: the strands'
   // material captures the uniforms inside when it compiles.

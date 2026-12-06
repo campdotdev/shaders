@@ -7,19 +7,55 @@
 // visual/ribbon-pulse.spec.ts.
 //
 // The intro starts off, so a pulse check never catches the ribbon partly
-// drawn. ?intro=1 turns it on (SHA-357).
-import { useState } from 'react';
+// drawn. ?intro=1 turns it on (SHA-357), and ?reducedMotion=paused, or any
+// other policy's name, loads the probe under that policy, where the picker
+// could only switch to it after the first frame. The intro's spec is
+// visual/ribbon-intro.spec.ts.
+import { useLayoutEffect, useState } from 'react';
 
-import { Ribbon, ShaderMonitor, ShaderScene } from '@camp-dev/shaders';
+import {
+  type ReducedMotionPolicy,
+  Ribbon,
+  setReducedMotionPolicy,
+  ShaderMonitor,
+  ShaderScene,
+} from '@camp-dev/shaders';
 
 import { MotionPolicyPicker } from '../motion-policy-picker';
+
+const POLICIES: ReducedMotionPolicy[] = ['auto', 'off', 'slow', 'paused'];
 
 /** Whether a flag is on in the page's query string, as `?name=1`. */
 function queryFlag(name: string): boolean {
   return new URLSearchParams(window.location.search).get(name) === '1';
 }
 
+/** The policy `?reducedMotion=` names, or undefined when it names none. */
+function queryPolicy(): ReducedMotionPolicy | undefined {
+  const raw = new URLSearchParams(window.location.search).get('reducedMotion');
+
+  return POLICIES.find((policy) => policy === raw);
+}
+
+/**
+ * Sets the query string's motion policy, then mounts the probe. The Ribbon
+ * decides whether its intro plays as it mounts, so the policy has to be in
+ * place first.
+ */
 export default function ProbeScene() {
+  const [ready, setReady] = useState(false);
+
+  useLayoutEffect(() => {
+    const policy = queryPolicy();
+
+    if (policy !== undefined) setReducedMotionPolicy(policy);
+    setReady(true);
+  }, []);
+
+  return ready ? <Probe /> : null;
+}
+
+function Probe() {
   const [hoverPulse, setHoverPulse] = useState(true);
   // Read once: the page loads this scene only in the browser.
   const [intro] = useState(() => queryFlag('intro'));
