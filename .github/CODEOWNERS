@@ -1,0 +1,4 @@
+# With "Require review from Code Owners" on in the ruleset for main, an
+# approval from a GitHub Actions job can't meet the rule. The release workflow
+# needs the Actions setting that also lets a job approve pull requests.
+* @hunterbecton
