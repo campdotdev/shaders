@@ -44,7 +44,7 @@ function makeScene() {
 
       return () => undefined;
     },
-    isInside: () => mouse !== null,
+    isInside: () => mouse !== null && mouse[0] >= 0 && mouse[0] < 1,
     getTarget: () => mouse,
     isScripting: () => mouse === null,
     getScriptedStroke: () => stroke,
@@ -334,6 +334,37 @@ describe('useHoverPulses', () => {
 
       expectNewPulseWhereTheMouseCameBack(inputs);
     });
+
+    // A finger dragged off the canvas keeps sending it moves, and sends no
+    // pointerleave until it lifts.
+    it('starts a new pulse where the pointer comes back after a move off the canvas', () => {
+      const scene = makeScene();
+      const inputs = makeInputs(true);
+
+      renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+      scene.move([0.2, 0.5]);
+      scene.move([0.25, 0.5]);
+
+      inputs.pulses.clock.value = age;
+      scene.move([-0.1, 0.5]);
+      scene.move([0.8, 0.5]);
+      scene.move([0.85, 0.5]);
+
+      expectNewPulseWhereTheMouseCameBack(inputs);
+    });
+  });
+
+  it.each(LEAVES)('goes on stretching a scripted pulse after %s', (_name, leave) => {
+    const scene = makeScene();
+    const inputs = makeInputs(true);
+
+    renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+    scene.tick([0.55, 0.5]);
+    inputs.pulses.clock.value = 0.02;
+    leave(scene.canvas);
+    scene.tick([0.75, 0.5], [0.55, 0.5]);
+
+    expect(slotPath(inputs, 0)).toEqual({ fromX: 0, startedAt: 0, toX: 0.5, endedAt: 0.02 });
   });
 
   it('launches nothing under the paused reduced-motion policy', () => {

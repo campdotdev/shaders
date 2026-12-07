@@ -96,17 +96,6 @@ export function useHoverPulses({
     // When the newest pulse's path last got a new end, on the pulse clock.
     let lastEndAt = Number.NEGATIVE_INFINITY;
 
-    // A move back onto the canvas starts a new stroke where it lands,
-    // instead of one from wherever the mouse left. A parked scene ticks
-    // only when asked, so each move on the canvas asks for a frame.
-    const stopMoves = input.onMove(() => {
-      const nowInside = input.isInside();
-
-      if (!nowInside || !inside) previous = nowInside ? input.getTarget() : null;
-      inside = nowInside;
-      if (inside) scheduler.requestRender();
-    });
-
     // A move is the only way the Input learns where the pointer is, and it
     // gets none when the pointer leaves the browser window or another
     // window covers this one. Without this, the first move back would make
@@ -114,11 +103,31 @@ export function useHoverPulses({
     // launch a pulse along a line the pointer never crossed. So leaving the
     // canvas or losing the window's focus ends the stroke, and the next
     // move starts a new one where it lands. CursorTrail ends its stroke on
-    // the same events.
+    // the same events. The pulse that was following the mouse is let go too,
+    // or it would stretch across the gap to where the mouse came back. A
+    // scripted stroke doesn't come from the mouse, so its pulse goes on.
     const endStroke = () => {
       previous = null;
       inside = false;
+      if (!input.isScripting()) sweep.letGo();
     };
+
+    // A move back onto the canvas starts a new stroke where it lands,
+    // instead of one from wherever the mouse left. A move off it ends the
+    // stroke, because a finger dragged off the canvas sends no pointerleave
+    // until it lifts. A parked scene ticks only when asked, so each move on
+    // the canvas asks for a frame.
+    const stopMoves = input.onMove(() => {
+      if (!input.isInside()) {
+        if (inside) endStroke();
+
+        return;
+      }
+      if (!inside) previous = input.getTarget();
+      inside = true;
+      scheduler.requestRender();
+    });
+
     const canvas = shaderContext.renderer.three.domElement;
 
     window.addEventListener('blur', endStroke);
@@ -126,9 +135,13 @@ export function useHoverPulses({
     canvas.addEventListener('pointercancel', endStroke);
 
     // Nothing ticks during a pause. Resuming starts from where the mouse is
-    // now, so a move made during the pause launches nothing.
+    // now, so a move made during the pause launches nothing. The pulse clock
+    // stands still during a pause, so the pulse that was following the mouse
+    // would still be following it. Letting it go starts the next one afresh.
     const stopPause = scheduler.onPauseChange((paused) => {
-      if (!paused) previous = inside ? input.getTarget() : null;
+      if (paused) return;
+      previous = inside ? input.getTarget() : null;
+      sweep.letGo();
     });
 
     const gather = () => {
