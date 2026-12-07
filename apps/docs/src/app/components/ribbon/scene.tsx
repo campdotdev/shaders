@@ -22,11 +22,15 @@ export default function RibbonScene({
   return (
     <ShaderScene>
       {params.mode === 'ink' ? <LinearGradient angle={270} stops={PAPER} /> : null}
+      {/* TEMPORARY: the key remounts the Ribbon when Replay is pressed. */}
       <Ribbon
         angle={params.angle}
         colors={params.colors}
         curl={params.curl}
         depthContrast={params.depthContrast}
+        hoverPulse={params.hoverPulse}
+        intro={params.intro}
+        key={params.introReplay}
         mode={params.mode}
         speed={params.speed}
         strandCount={params.strandCount}

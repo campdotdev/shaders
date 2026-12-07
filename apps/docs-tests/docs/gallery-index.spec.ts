@@ -8,7 +8,7 @@ import type { Page } from '@playwright/test';
  * shows a broken image here and fails the poster test, the way
  * components-index.spec.ts catches a missing thumbnail.
  *
- * Each test reads every card in one evaluate rather than stepping card by
+ * The card tests read every card in one evaluate rather than stepping card by
  * card, because the section banner's live scene slows every Playwright step
  * on CI's software renderer.
  */
@@ -96,4 +96,23 @@ test('each card shows its poster', async ({ page }) => {
       (await readCards(page)).filter((card) => !card.posterLoaded).map((card) => card.href),
     )
     .toEqual([]);
+});
+
+test('the Gallery fills the content column with at least three tracks on a wide desktop', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+
+  const article = page.getByRole('article');
+  const grid = article.getByRole('list');
+  const articleWidth = await article.evaluate((element) => element.clientWidth);
+  const { width, columns } = await grid.evaluate((element) => ({
+    width: element.clientWidth,
+    // auto-fill includes empty tracks when there are fewer cards than columns.
+    columns: getComputedStyle(element).gridTemplateColumns.split(' ').length,
+  }));
+
+  expect(width).toBe(articleWidth);
+  expect(columns).toBeGreaterThanOrEqual(3);
 });

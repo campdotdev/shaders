@@ -47,7 +47,7 @@ A component's response that grows toward a point and needs the component's own i
 _Avoid_: Interaction, cursor ability, hover effect
 
 **Pulse**:
-Light a component sends out once from a point. The light travels on its own and fades with age. A pulse is not a reaction: nothing holds it toward its point, so it has no radius or center prop.
+Light a component sends out once from a point, or from the path a cursor swept. The light travels on its own and fades with age. A pulse is not a reaction: nothing holds it toward its point, so it has no radius or center prop.
 _Avoid_: Ripple (that is CursorRipple), wave, burst
 
 **Cursor effect**:

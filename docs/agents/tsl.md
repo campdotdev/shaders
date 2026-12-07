@@ -92,6 +92,8 @@ A loop in a fragment shader runs once per step for every pixel, so work inside i
 
 A JS `const` that holds a TSL node names a node in the graph, not a GPU variable. Codegen writes the expression at its first use, so a value first used inside `Loop` lands inside the `for` and runs on every step. `.toVar()` appends an assignment where you call it, which pins the value there. Aurora pins its ray direction and jitter seed before its loop this way, and its phase rotations too when it works out the field inline.
 
+Inside an `If`, the same rule can blow up the shader's size. TSL writes a plain node out in full at each place the `If` body reads it, and each copy holds copies of the nodes it reads. A chain of values that each read the one before two or three times doubles or triples at every link. The Ribbon's pulse loop reached 37 MB of GLSL this way, which took over a minute to compile and failed to link (#321). End every value an `If` body reads more than once in `.toVar()`.
+
 The GPU's own compiler may already move a loop-invariant expression out of the loop. Apple's Metal compiler did on the M1 Max: pinning Aurora's values changed the WGSL but not the GPU time (SHA-207). Pin them anyway, because nothing promises that every compiler does the same.
 
 ## Draw into render targets the renderer can bind, and read them cheaply

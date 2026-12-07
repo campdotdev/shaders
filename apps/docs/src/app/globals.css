@@ -172,6 +172,17 @@ a:hover {
   text-decoration: underline;
 }
 
+/* A link in guide text keeps its underline. Lime on the body's white is
+   1.68:1, under the 3:1 that axe's link-in-text-block rule (WCAG 1.4.1) asks
+   of a link told apart by color alone, so the underline is the cue. The
+   article's own navs, the breadcrumbs and the prev/next nav, keep their
+   styles. This sits outside @layer base because the bare `a` rule above is
+   unlayered and would beat it there. */
+.prose a:not(nav a) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 /* ---- Containers ---- */
 
 /* The site's width rules are container queries, not media queries, and they

@@ -346,17 +346,40 @@ describe('lost device', () => {
   it('goes inert when a draw throws, without rethrowing, and restores the bound target', () => {
     const renderer = makeRenderer();
     const pass = createTexturePass(renderer, red, floatSlices);
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     vi.mocked(renderer.render).mockImplementationOnce(() => {
+      loseDevice(renderer);
       throw new Error('device lost');
     });
 
     expect(() => pass.render()).not.toThrow();
     expect(pass.texture).toBeNull();
     expect(renderer.getRenderTarget()).toBeNull();
+    expect(logError).not.toHaveBeenCalled();
 
     pass.render();
     expect(renderer.render).toHaveBeenCalledTimes(1);
+    logError.mockRestore();
+  });
+
+  // A material three can't build throws from the draw with the device
+  // intact. The pass still goes inert, and the error reaches the console,
+  // or the only sign would be the missing drawing.
+  it('logs a draw that throws while the device is intact, and goes inert', () => {
+    const renderer = makeRenderer();
+    const pass = createTexturePass(renderer, red, floatSlices);
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const buildError = new TypeError("Cannot read properties of undefined (reading 'build')");
+
+    vi.mocked(renderer.render).mockImplementationOnce(() => {
+      throw buildError;
+    });
+
+    expect(() => pass.render()).not.toThrow();
+    expect(pass.texture).toBeNull();
+    expect(logError).toHaveBeenCalledWith('[shaders] a pass failed to draw:', buildError);
+    logError.mockRestore();
   });
 });
 

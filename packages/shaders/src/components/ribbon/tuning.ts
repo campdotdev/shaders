@@ -15,8 +15,10 @@ import { useShaderContext } from '../../react/hooks/use-shader-context/use-shade
 /**
  * The feel constants' starting values. The first eight are ribbonPath's own,
  * described beside RIBBON_PATH_TUNING_DEFAULTS. The rest are the Ribbon's.
+ * The ones whose names start with `pulse` shape its pulses of light, and
+ * the ones that start with `intro` shape its intro.
  */
-const RIBBON_TUNING_DEFAULTS = {
+export const RIBBON_TUNING_DEFAULTS = {
   ...RIBBON_PATH_TUNING_DEFAULTS,
   // How much dimmer the dimmest strand is than the brightest, from 0 to 1.
   // Each strand's seed picks its place between them. 0 lights every strand
@@ -55,6 +57,65 @@ const RIBBON_TUNING_DEFAULTS = {
   // more solid line and fills the knots in sooner. Lower thins the ink
   // toward a wash.
   inkDensity: 4,
+  // How fast a pulse's light runs along a strand once the cursor lets it
+  // go, in canvas heights per second. Higher carries it further before it
+  // fades.
+  pulseSpeed: 0.5,
+  // How long the tail behind a running piece of light is, in canvas
+  // heights: the light is down to about 37% this far back. Higher leaves
+  // more of the strand lit behind it.
+  pulseTail: 1.5,
+  // How long a pulse lasts on one strand, in seconds, from when that
+  // strand's pulse starts. It fades the whole way, so higher also keeps it
+  // bright for longer. A sweep is drawn in straight pieces, each a life
+  // divided by the slot count long, so higher also makes the pieces longer
+  // and a curved sweep more angular.
+  pulseLife: 2.5,
+  // How many times brighter than its own energy a strand is at the head of
+  // a new pulse. 1 shows no pulse at all.
+  pulseGain: 4,
+  // How long the last strand's light waits before it starts to run along
+  // the strand, in seconds. Each strand's seed picks its wait, from none to
+  // all of this, and until then the light stays where the cursor left it.
+  // 0 lets every strand go together, and higher scatters them.
+  pulseStagger: 0.15,
+  // How close to a strand the cursor has to pass to light it, in CSS
+  // pixels. The light fades out over the outer half of this. Higher lights
+  // more strands either side of the cursor.
+  pulseReach: 24,
+  // How far apart along the strands the lit pieces of one sweep are slid,
+  // in canvas heights. Each strand's piece lands up to half of this before
+  // or after the spot the cursor crossed it. 0 lines the pieces up into a
+  // band along the cursor's path, and higher breaks the band into
+  // scattered dashes.
+  pulseScatter: 0.08,
+  // How unevenly the strands take a pulse, from 0 to 1. 0 lights every
+  // strand under a sweep alike. At 1 the strand that takes the least stays
+  // dark.
+  pulseUnevenness: 0.7,
+  // How long one strand takes to draw in, in seconds, from where the
+  // ribbon comes onto the canvas to where it leaves. Higher is slower and
+  // calmer.
+  introSeconds: 1.5,
+  // How long after the first strand the last one starts to draw in, in
+  // seconds. Each strand's seed picks its wait, from none to all of this,
+  // so the strands' tips form a ragged edge. 0 starts every strand
+  // together, as one flat front. The whole intro takes introSeconds plus
+  // this.
+  introStagger: 0.3,
+  // How long the soft edge at a strand's tip is, in canvas heights: the
+  // strand fades from full to nothing over this much of its length. 0
+  // cuts the tip off square, and higher fades it out over a longer
+  // stretch.
+  introSoftness: 0.4,
+  // How many times brighter than its own energy a strand is at its tip
+  // while it draws in. The intro's head is that brighter stretch. 1 shows
+  // no head at all.
+  introHeadGain: 4,
+  // How far behind the tip the head's light reaches, in canvas heights:
+  // the lift falls from all of introHeadGain at the tip to none this far
+  // back. Higher draws a longer bright streak.
+  introHeadLength: 0.15,
 };
 
 /** The feel constants that ride uniforms. */
@@ -101,6 +162,19 @@ const TUNING_NAMES = [
   'deepShade',
   'stripeSoftness',
   'inkDensity',
+  'pulseSpeed',
+  'pulseTail',
+  'pulseLife',
+  'pulseGain',
+  'pulseStagger',
+  'pulseReach',
+  'pulseScatter',
+  'pulseUnevenness',
+  'introSeconds',
+  'introStagger',
+  'introSoftness',
+  'introHeadGain',
+  'introHeadLength',
 ] as const satisfies readonly TuningName[];
 
 /**
@@ -133,6 +207,19 @@ export function useRibbonTuning(tuning: RibbonTuning | undefined): RibbonTuningU
       deepShade: uniform(start.deepShade),
       stripeSoftness: uniform(start.stripeSoftness),
       inkDensity: uniform(start.inkDensity),
+      pulseSpeed: uniform(start.pulseSpeed),
+      pulseTail: uniform(start.pulseTail),
+      pulseLife: uniform(start.pulseLife),
+      pulseGain: uniform(start.pulseGain),
+      pulseStagger: uniform(start.pulseStagger),
+      pulseReach: uniform(start.pulseReach),
+      pulseScatter: uniform(start.pulseScatter),
+      pulseUnevenness: uniform(start.pulseUnevenness),
+      introSeconds: uniform(start.introSeconds),
+      introStagger: uniform(start.introStagger),
+      introSoftness: uniform(start.introSoftness),
+      introHeadGain: uniform(start.introHeadGain),
+      introHeadLength: uniform(start.introHeadLength),
     };
   }, []);
 

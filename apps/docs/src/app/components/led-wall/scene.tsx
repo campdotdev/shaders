@@ -7,9 +7,10 @@ import { LedWall, MeshGradient, ShaderScene } from '@camp-dev/shaders';
 import { INITIAL, type LedWallParams } from './params';
 
 /**
- * The wall swells toward the pointer through the `"cursor"` shorthand. Until
- * the pointer first moves, LedWall parks the swell below the canvas, so the
- * demo and the poster rendered from this scene show no swell.
+ * The wall swells toward the pointer through the `"cursor"` shorthand. While
+ * the pointer is off the canvas, and until its first move, LedWall parks the
+ * swell below the canvas, so the demo and the poster rendered from this scene
+ * show no swell.
  */
 export default function LedWallScene({
   params = INITIAL,

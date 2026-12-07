@@ -59,8 +59,8 @@ export interface LedWallProps {
    * Center of the swell: the point the dots grow toward, 0..1 across the
    * canvas with `[0, 0]` at the top-left corner. Defaults to `[0.5, 0.5]`.
    * Pass `"cursor"` to follow the pointer, which parks the swell below the
-   * canvas until the first move. Accepts a static value or an animation
-   * signal.
+   * canvas while the pointer is off it. Accepts a static value or an
+   * animation signal.
    */
   swellCenter?: PositionProp;
   /**

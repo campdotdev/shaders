@@ -1,6 +1,6 @@
 import { type ReactNode, StrictMode } from 'react';
 
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import {
   type Color,
   HalfFloatType,
@@ -13,7 +13,7 @@ import {
 } from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { PrePass } from '../../engine.js';
+import { type PrePass, type SchedulerTick, setReducedMotionPolicy } from '../../engine.js';
 import { ShaderContext, type ShaderContextValue } from '../../react/context/shader-context.js';
 import type { ResizeValue } from '../../react/hooks/use-resize/use-resize.js';
 import { Ribbon } from './ribbon.js';
@@ -28,6 +28,7 @@ beforeEach(() => {
   vi.stubGlobal('cancelAnimationFrame', () => {});
 });
 afterEach(() => {
+  setReducedMotionPolicy('auto');
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -278,7 +279,8 @@ describe('Ribbon', () => {
 });
 
 // The scene parks when every component votes still. The Ribbon moves by
-// three rates, so it is still only when all three are a literal 0.
+// three rates and by its intro, so it is still only when all three rates
+// are a literal 0 and the intro has landed.
 describe('Ribbon idle vote', () => {
   it('votes animated at its defaults', () => {
     const scene = makeScene(makeRenderer());
@@ -290,27 +292,123 @@ describe('Ribbon idle vote', () => {
 
   it('votes animated while either rate is not 0', () => {
     const scene = makeScene(makeRenderer());
-    const { rerender } = render(<Ribbon speed={0} twistRoll={0.1} />, { wrapper: scene.Wrapper });
+    const { rerender } = render(<Ribbon intro={false} speed={0} twistRoll={0.1} />, {
+      wrapper: scene.Wrapper,
+    });
 
     expect(scene.scheduler.setIdle).toHaveBeenLastCalledWith(false);
 
-    rerender(<Ribbon speed={0.5} twistRoll={0} />);
+    rerender(<Ribbon intro={false} speed={0.5} twistRoll={0} />);
     expect(scene.scheduler.setIdle).toHaveBeenLastCalledWith(false);
   });
 
   it('votes animated while the stripes drift', () => {
     const scene = makeScene(makeRenderer());
 
-    render(<Ribbon speed={0} stripeDrift={0.5} twistRoll={0} />, { wrapper: scene.Wrapper });
+    render(<Ribbon intro={false} speed={0} stripeDrift={0.5} twistRoll={0} />, {
+      wrapper: scene.Wrapper,
+    });
 
     expect(scene.scheduler.setIdle).toHaveBeenLastCalledWith(false);
   });
 
-  it('votes idle when speed, twistRoll, and stripeDrift are all 0', () => {
+  // With the intro off there is nothing to play, so the Ribbon never votes
+  // animated, not even for its first frame.
+  it('votes idle from the start when every rate is 0 and the intro is off', () => {
+    setReducedMotionPolicy('off');
     const scene = makeScene(makeRenderer());
 
-    render(<Ribbon speed={0} stripeDrift={0} twistRoll={0} />, { wrapper: scene.Wrapper });
+    render(<Ribbon intro={false} speed={0} stripeDrift={0} twistRoll={0} />, {
+      wrapper: scene.Wrapper,
+    });
 
+    expect(scene.scheduler.setIdle).not.toHaveBeenCalledWith(false);
+    expect(scene.scheduler.setIdle).toHaveBeenLastCalledWith(true);
+  });
+});
+
+// The intro runs on the clock Swells' intro runs on, and Swells' tests
+// cover the clock's own rules. These cover what the Ribbon does with it:
+// its vote, and that a prop change leaves a landed intro landed. They run
+// the clients the Ribbon registered by hand, as the scene's frame loop
+// would. Every rate is 0, so the intro alone decides the vote.
+describe('Ribbon intro', () => {
+  const still = { speed: 0, stripeDrift: 0, twistRoll: 0 } as const;
+
+  /** Runs `seconds` of scheduler ticks, 0.05 seconds apiece, through every client the Ribbon added. */
+  const run = (scene: ReturnType<typeof makeScene>, seconds: number) => {
+    for (let elapsed = 0; elapsed < seconds; elapsed += 0.05) {
+      act(() => {
+        for (const [client] of scene.scheduler.add.mock.calls) {
+          (client as (tick: SchedulerTick) => void)({ delta: 0.05, elapsed: 0, now: 0 });
+        }
+      });
+    }
+  };
+
+  it('votes animated while the intro plays, and idle once it lands', () => {
+    setReducedMotionPolicy('off');
+    const scene = makeScene(makeRenderer());
+
+    render(<Ribbon {...still} />, { wrapper: scene.Wrapper });
+    expect(scene.scheduler.setIdle, 'vote at mount').toHaveBeenLastCalledWith(false);
+
+    run(scene, 0.5);
+    expect(scene.scheduler.setIdle, 'vote half a second in').toHaveBeenLastCalledWith(false);
+
+    run(scene, 10);
+    expect(scene.scheduler.setIdle, 'vote once the intro lands').toHaveBeenLastCalledWith(true);
+
+    scene.scheduler.requestRender.mockClear();
+    run(scene, 0.05);
+    expect(scene.scheduler.requestRender, 'frames after the intro lands').not.toHaveBeenCalled();
+  });
+
+  // The intro plays once per mount. A prop change, the intro switched off
+  // and on again included, and a strand rebuild leave a landed intro landed.
+  it('does not replay the intro on a prop change', () => {
+    setReducedMotionPolicy('off');
+    const scene = makeScene(makeRenderer());
+    const { rerender } = render(<Ribbon {...still} />, { wrapper: scene.Wrapper });
+
+    run(scene, 10);
+    rerender(<Ribbon {...still} width={0.4} />);
+    rerender(<Ribbon {...still} intro={false} width={0.4} />);
+    rerender(<Ribbon {...still} strandCount={12} width={0.4} />);
+
+    scene.scheduler.requestRender.mockClear();
+    run(scene, 0.05);
+    expect(scene.scheduler.setIdle).toHaveBeenLastCalledWith(true);
+    expect(scene.scheduler.requestRender).not.toHaveBeenCalled();
+  });
+
+  // A strandCount or mode change rebuilds the strands' material partway
+  // through. The clock is not part of that material, so the intro carries
+  // on from where it was: it neither lands at the rebuild nor starts over.
+  it('carries the intro on through a strand rebuild', () => {
+    setReducedMotionPolicy('off');
+    const scene = makeScene(makeRenderer());
+    const { rerender } = render(<Ribbon {...still} />, { wrapper: scene.Wrapper });
+
+    run(scene, 1);
+    rerender(<Ribbon {...still} mode="ink" strandCount={12} />);
+    expect(scene.scheduler.setIdle, 'vote after the rebuild').toHaveBeenLastCalledWith(false);
+
+    // The intro takes 1.8 seconds, so one more second lands it. An intro
+    // that started over would still be playing.
+    run(scene, 1);
+    expect(scene.scheduler.setIdle, 'vote two seconds in').toHaveBeenLastCalledWith(true);
+  });
+
+  // Posters and visual tests load under the paused policy, and the Ribbon's
+  // baselines are captures of the finished ribbon.
+  it.each(['slow', 'paused'] as const)('skips the intro under the %s policy', (policy) => {
+    setReducedMotionPolicy(policy);
+    const scene = makeScene(makeRenderer());
+
+    render(<Ribbon {...still} />, { wrapper: scene.Wrapper });
+
+    expect(scene.scheduler.setIdle).not.toHaveBeenCalledWith(false);
     expect(scene.scheduler.setIdle).toHaveBeenLastCalledWith(true);
   });
 });

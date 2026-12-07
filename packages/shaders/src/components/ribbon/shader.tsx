@@ -5,7 +5,7 @@
 // that pass and the full-canvas quad that reads the texture and turns the
 // summed colored light into light for glow or into ink. The scene pass
 // still holds one quad per Source (ADR 0008).
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { exp, max, texture, uniform, uv, vec4 } from 'three/tsl';
 import { Mesh, MeshBasicNodeMaterial, PlaneGeometry, type Texture, Vector3 } from 'three/webgpu';
@@ -14,17 +14,21 @@ import { linearSrgbToOklab } from '../../primitives/color-space/cpu-convert.js';
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
 import { useAnimatableSpeed } from '../../react/hooks/use-animatable-speed/use-animatable-speed.js';
 import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/use-animatable-uniform.js';
+import { useIntroClock } from '../../react/hooks/use-intro-clock/use-intro-clock.js';
 import { useResize } from '../../react/hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { useStaticSceneHint } from '../../react/hooks/use-static-hint/use-static-hint.js';
 import { parseColor } from '../shared/color.js';
+import { createPulseSlots } from './pulses.js';
 import { createStrandPass } from './strands.js';
 import {
   DEFAULT_SAMPLE_COUNT,
+  RIBBON_TUNING_DEFAULTS,
   type RibbonTuning,
   type RibbonTuningUniforms,
   useRibbonTuning,
 } from './tuning.js';
+import { useHoverPulses } from './use-hover-pulses.js';
 
 // How fast the ribbon's waves drift at a `speed` of 1, as a multiple of
 // clock time. ribbonPath's waves each travel about a radian per unit of
@@ -323,6 +327,20 @@ export interface RibbonShaderProps {
    * farthest strand vanishes. Accepts a static value or an animation signal.
    */
   depthContrast: AnimatableProp<number>;
+  /**
+   * Whether a cursor that sweeps across the ribbon sends a pulse of light
+   * along the strands it crossed. A stroke that code or a scrolling finger
+   * draws counts as the cursor. With it off, the ribbon never reads the
+   * cursor.
+   */
+  hoverPulse: boolean;
+  /**
+   * Whether the ribbon draws itself in when the scene first draws: each
+   * strand grows along its length, from the ribbon's start to its end.
+   * Plays once per mount, and skips to the finished ribbon under reduced
+   * motion.
+   */
+  intro: boolean;
   /** TEMPORARY (build-phase tuning only). Removed at the defaults gate. */
   tuning?: RibbonTuning;
 }
@@ -343,14 +361,11 @@ export function RibbonShader({
   speed,
   twistRoll,
   depthContrast,
+  hoverPulse,
+  intro,
   tuning,
 }: RibbonShaderProps) {
   const shaderContext = useShaderContext();
-
-  // With all three rates at a literal 0, nothing on screen ever changes.
-  // Telling the scene lets its frame scheduler park instead of redrawing
-  // the same ribbon. A prop change still asks for a frame of its own.
-  useStaticSceneHint([speed, twistRoll, stripeDrift].every(isStill));
 
   // The shape props, each as a uniform: a value the shader reads that JS
   // can change without a rebuild. A slider drag or an animation signal
@@ -379,8 +394,56 @@ export function RibbonShader({
   const tuningUniforms = useRibbonTuning(tuning);
   const sampleCount = tuning?.sampleCount ?? DEFAULT_SAMPLE_COUNT;
 
+  // The intro's clock (ADR 0007): a uniform that runs 0 to 1 over the
+  // intro, once per mount. The strands' vertex stage draws each strand in
+  // from it ("The intro" in ./strands.ts). The clock asks for a frame on
+  // every tick until it lands, so the intro plays on a parked scene too.
+  //
+  // The whole intro is one strand's travel plus the wait of the strand
+  // that starts last. TEMPORARY: both come from the tuning rig.
+  const introSeconds = tuning?.introSeconds ?? RIBBON_TUNING_DEFAULTS.introSeconds;
+  const introStagger = tuning?.introStagger ?? RIBBON_TUNING_DEFAULTS.introStagger;
+  const { progress: introProgress, isPlaying: isIntroPlaying } = useIntroClock({
+    intro,
+    seconds: introSeconds + introStagger,
+  });
+
+  // Once the intro has landed, and with all three rates at a literal 0,
+  // nothing on screen ever changes. Telling the scene lets its frame
+  // scheduler park instead of redrawing the same ribbon. A prop change
+  // still asks for a frame of its own. A hover pulse moves too, and casts
+  // a vote of its own while one is alive (./use-hover-pulses.ts).
+  useStaticSceneHint(!isIntroPlaying && [speed, twistRoll, stripeDrift].every(isStill));
+
+  // The live pulses and their clock (./pulses.ts). Made once: the strands'
+  // material captures the uniforms inside when it compiles.
+  const pulses = useMemo(() => createPulseSlots(), []);
+
+  // The ribbon's two phases right now, as the strand pass hands them to
+  // ribbonPath: the drift phase scaled by DRIFT_PACE, and the twist phase.
+  // A launch records them, so the shader can work out what shape the ribbon
+  // was in at that moment and which strands were near the launch point.
+  const phasesNow = useCallback(
+    () => ({ driftPhase: driftPhase.value * DRIFT_PACE, twistPhase: twistPhase.value }),
+    [driftPhase, twistPhase],
+  );
+
   // The canvas size, which sizes the strands' texture and their camera.
   const resize = useResize();
+
+  // Launch a hover pulse where a cursor stroke crosses the ribbon, while
+  // `hoverPulse` is on.
+  useHoverPulses({
+    enabled: hoverPulse,
+    pulses,
+    resize,
+    angle: angleUniform,
+    swing: swingUniform,
+    width: widthUniform,
+    curl: curlUniform,
+    phasesNow,
+    tuning: tuningUniforms,
+  });
 
   // The quad, mounted once and kept across strand rebuilds. It stays hidden
   // until the effect below, which runs right after the hook's own in the
@@ -427,6 +490,8 @@ export function RibbonShader({
       // Scaling the phase makes a `speed` of 1 drift at DRIFT_PACE.
       driftPhase: driftPhase.mul(DRIFT_PACE),
       twistPhase,
+      pulses,
+      introProgress,
       tuning: tuningUniforms,
     });
 
@@ -467,6 +532,8 @@ export function RibbonShader({
     driftPhase,
     twistPhase,
     stripePhase,
+    pulses,
+    introProgress,
     tuningUniforms,
   ]);
 

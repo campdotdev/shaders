@@ -1,12 +1,10 @@
 /* The Gallery's plain grid, until the author designs it: a card per
    composition, its 3:2 poster over its title and description, as many
-   across as fit at 18rem or wider, capped at the 4xl column the composition
-   pages share. */
+   across as fit at 18rem or wider, across the whole content column. */
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
   gap: var(--spacing-6);
-  max-width: var(--container-4xl);
   margin: var(--spacing-6) 0 var(--spacing-16);
   padding: 0;
   list-style: none;

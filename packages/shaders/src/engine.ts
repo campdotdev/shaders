@@ -100,6 +100,9 @@ export { MIN_STRAND_HALF_WIDTH, strandProfile } from './primitives/strand/strand
 export { ribbonPath } from './primitives/strand/ribbon-path.js';
 export type { RibbonPathOptions, RibbonPathResult } from './primitives/strand/ribbon-path.js';
 
+export { travelingPulse } from './primitives/traveling-pulse/traveling-pulse.js';
+export type { TravelingPulseOptions } from './primitives/traveling-pulse/traveling-pulse.js';
+
 export { cursorRipple } from './primitives/cursor-ripple/cursor-ripple.js';
 export type { CursorRippleOptions } from './primitives/cursor-ripple/cursor-ripple.js';
 
