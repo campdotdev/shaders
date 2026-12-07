@@ -19,7 +19,8 @@ afterEach(() => {
 // drawing, never what a pulse looks like. A stub scene stands in for the
 // real one: its scheduler records the client the hook adds, and its cursor
 // Input hands back whatever scripted stroke the test sets. Once a test
-// calls `move`, the Input reports a mouse at that point instead.
+// calls `move`, the Input reports a mouse at that point instead, until the
+// test calls `attachPoint`.
 function makeScene() {
   const clients: Array<(tick: { delta: number }) => void> = [];
   const releaseVote = vi.fn();
@@ -37,6 +38,7 @@ function makeScene() {
   };
   let stroke: PushStroke | null = null;
   let mouse: readonly [number, number] | null = null;
+  let pointAttached = false;
   let moveListener: () => void = () => undefined;
   const getCursorInput = vi.fn(() => ({
     onMove: (listener: () => void) => {
@@ -46,7 +48,7 @@ function makeScene() {
     },
     isInside: () => mouse !== null && mouse[0] >= 0 && mouse[0] < 1,
     getTarget: () => mouse,
-    isScripting: () => mouse === null,
+    isScripting: () => pointAttached || mouse === null,
     getScriptedStroke: () => stroke,
     getPush: () => null,
   }));
@@ -82,6 +84,10 @@ function makeScene() {
     move(to: readonly [number, number]) {
       moveWithoutTick(to);
       for (const client of clients) client({ delta: 0 });
+    },
+    /** Attach a scripted stroke's point after the mouse has moved. */
+    attachPoint() {
+      pointAttached = true;
     },
     /**
      * Run one scheduler tick with a scripted stroke that ends at `to`, or
@@ -282,11 +288,11 @@ describe('useHoverPulses', () => {
   });
 
   // The pulse from before the event is still within its hold of 0.1 seconds
-  // when the mouse moves again. At 0.02 seconds a pulse that went on
-  // following would stretch to the mouse. At 0.05 its successor would start
-  // from its old end.
+  // when the next stroke comes. At 0.02 seconds a pulse that went on
+  // following would stretch to that stroke. At 0.05 its successor would
+  // start from its old end.
   describe.each([0.02, 0.05])('with a pulse launched %s seconds ago', (age) => {
-    function expectNewPulseWhereTheMouseCameBack(inputs: HoverPulseInputs) {
+    function expectNewPulseWhereTheNextStrokeStarts(inputs: HoverPulseInputs) {
       // The old pulse keeps its slot, its path, and its times, so it plays out.
       const first = slotPath(inputs, 0);
 
@@ -294,7 +300,7 @@ describe('useHoverPulses', () => {
       expect(first.toX).toBeCloseTo(-0.5);
       expect(first).toMatchObject({ startedAt: 0, endedAt: 0 });
 
-      // The new one starts at 0.8 of the canvas, where the mouse came back.
+      // The new one starts at 0.8 of the canvas, where the next stroke starts.
       const second = slotPath(inputs, 1);
 
       expect(second.fromX).toBeCloseTo(0.6);
@@ -316,7 +322,7 @@ describe('useHoverPulses', () => {
       scene.setPaused(false);
       scene.move([0.85, 0.5]);
 
-      expectNewPulseWhereTheMouseCameBack(inputs);
+      expectNewPulseWhereTheNextStrokeStarts(inputs);
     });
 
     it.each(LEAVES)('starts a new pulse where the mouse comes back after %s', (_name, leave) => {
@@ -332,7 +338,7 @@ describe('useHoverPulses', () => {
       scene.move([0.8, 0.5]);
       scene.move([0.85, 0.5]);
 
-      expectNewPulseWhereTheMouseCameBack(inputs);
+      expectNewPulseWhereTheNextStrokeStarts(inputs);
     });
 
     // A finger dragged off the canvas keeps sending it moves, and sends no
@@ -350,7 +356,37 @@ describe('useHoverPulses', () => {
       scene.move([0.8, 0.5]);
       scene.move([0.85, 0.5]);
 
-      expectNewPulseWhereTheMouseCameBack(inputs);
+      expectNewPulseWhereTheNextStrokeStarts(inputs);
+    });
+
+    it('starts a new pulse where the mouse is after a scripted stroke', () => {
+      const scene = makeScene();
+      const inputs = makeInputs(true);
+
+      renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+      scene.tick([0.25, 0.5], [0.2, 0.5]);
+
+      // The first mouse move also detaches the fake Input's point.
+      inputs.pulses.clock.value = age;
+      scene.move([0.8, 0.5]);
+      scene.move([0.85, 0.5]);
+
+      expectNewPulseWhereTheNextStrokeStarts(inputs);
+    });
+
+    it('starts a new pulse where a scripted stroke starts after a mouse stroke', () => {
+      const scene = makeScene();
+      const inputs = makeInputs(true);
+
+      renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+      scene.move([0.2, 0.5]);
+      scene.move([0.25, 0.5]);
+
+      inputs.pulses.clock.value = age;
+      scene.attachPoint();
+      scene.tick([0.85, 0.5], [0.8, 0.5]);
+
+      expectNewPulseWhereTheNextStrokeStarts(inputs);
     });
   });
 
