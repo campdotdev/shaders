@@ -61,6 +61,12 @@ export interface HoverSweep {
    * the pulse clock. Returns what to do to the slots, or null for nothing.
    */
   step: (stroke: SweepStroke | null, now: number, guards: SweepGuards) => SweepStep | null;
+  /**
+   * Let go of the pulse that is following the cursor, so the next stroke
+   * starts a new pulse where that stroke starts. Call it when the cursor's
+   * path breaks off, such as when the mouse leaves the canvas.
+   */
+  letGo: () => void;
 }
 
 /**
@@ -92,9 +98,9 @@ const HOLD_SECONDS = 0.1;
  * pulse's path to the cursor. Once the pulse has followed for long enough
  * and a slot is free, the next pulse takes over from where it ended, so
  * the light under the cursor never breaks. A pulse is let go when the next
- * takes over, when the cursor stops, or when it leaves the ribbon. From
- * then on its path never changes, and it runs out along the strands and
- * fades.
+ * takes over, when the cursor stops, when it leaves the ribbon, or when
+ * the caller calls `letGo`. From then on its path never changes, and it
+ * runs out along the strands and fades.
  */
 export function createHoverSweep(): HoverSweep {
   // Whether a pulse is following the cursor, when it started, and where
@@ -169,6 +175,9 @@ export function createHoverSweep(): HoverSweep {
       end = stroke.to;
 
       return { kind: 'start', from, to: end };
+    },
+    letGo() {
+      following = false;
     },
   };
 }

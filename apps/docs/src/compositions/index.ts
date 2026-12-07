@@ -7,8 +7,9 @@
 import { bitComet } from './bit-comet/composition';
 import type { Composition } from './define';
 import { reededGlass } from './reeded-glass/composition';
+import { slipstream } from './slipstream/composition';
 
-export const COMPOSITIONS: readonly Composition[] = [reededGlass, bitComet];
+export const COMPOSITIONS: readonly Composition[] = [reededGlass, bitComet, slipstream];
 
 /** The composition with this slug, or undefined when there is none. */
 export function findComposition(slug: string): Composition | undefined {
