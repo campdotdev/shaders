@@ -88,6 +88,8 @@ export function useHoverPulses({
     // canvas, and whether it is on the canvas now.
     let previous: Vector2 | null = null;
     let inside = false;
+    // Whether a scripted stroke's point was attached at the last tick.
+    let wasScripting = false;
 
     // The scene parks when every component votes still. While a pulse is
     // alive the Ribbon is not still, so a launch casts a vote to keep
@@ -168,9 +170,16 @@ export function useHoverPulses({
       // draws beats the mouse, and the mouse beats a scrolling finger.
       const current = input.getTarget();
       const mouse = mouseStroke(inside, previous, current);
-      const stroke = input.isScripting() ? input.getScriptedStroke() : (mouse ?? input.getPush());
+      const scripting = input.isScripting();
+      const stroke = scripting ? input.getScriptedStroke() : (mouse ?? input.getPush());
 
       previous = inside ? current : null;
+
+      // A script that takes over from the mouse, or hands back to it, starts
+      // its stroke somewhere else. Let the old stroke's pulse go, or it would
+      // stretch across the gap between the two.
+      if (scripting !== wasScripting) sweep.letGo();
+      wasScripting = scripting;
 
       const [canvasWidth, canvasHeight] = resize.get();
 
