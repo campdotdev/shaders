@@ -26,6 +26,12 @@ export interface RibbonParams {
    * plays again. Removed at the defaults gate.
    */
   introReplay: number;
+  /**
+   * TEMPORARY: the props of the Bloom the scene stacks above the Ribbon in
+   * glow mode. The defaults gate picks Bloom's default threshold here, then
+   * the demo mounts a plain `<Bloom />`.
+   */
+  bloom: { threshold: number; radius: number; strength: number };
 }
 
 // The poster the demo shows before the scene's first frame.
@@ -91,4 +97,7 @@ export const INITIAL: RibbonParams = {
     sampleCount: 361,
   },
   introReplay: 0,
+  // TEMPORARY: Bloom's current defaults, from the package's
+  // components/bloom/bloom.tsx.
+  bloom: { threshold: 0.3, radius: 0.5, strength: 0.7 },
 };

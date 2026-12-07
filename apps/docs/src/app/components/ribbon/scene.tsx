@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 
-import { LinearGradient, Ribbon, ShaderScene } from '@camp-dev/shaders';
+import { Bloom, LinearGradient, Ribbon, ShaderScene } from '@camp-dev/shaders';
 
 import { INITIAL, type RibbonParams } from './params';
 
@@ -44,6 +44,16 @@ export default function RibbonScene({
         wavelength={params.wavelength}
         width={params.width}
       />
+      {/* Bloom spreads the light of the knots, which pass 1, into a haze.
+          Glow mode only: in ink mode the paper is the brightest thing in
+          the scene, and it would bloom instead of the ribbon. */}
+      {params.mode === 'glow' ? (
+        <Bloom
+          radius={params.bloom.radius}
+          strength={params.bloom.strength}
+          threshold={params.bloom.threshold}
+        />
+      ) : null}
       {children}
     </ShaderScene>
   );

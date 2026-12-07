@@ -129,6 +129,9 @@ function RibbonFields() {
       </Section>
       {/* TEMPORARY (build-phase tuning only). Removed at the defaults gate. */}
       <Section title="Tuning (dev)">
+        <SliderInput label="Bloom threshold" max={3} min={0} path="bloom.threshold" step={0.01} />
+        <SliderInput label="Bloom radius" max={1} min={0} path="bloom.radius" step={0.01} />
+        <SliderInput label="Bloom strength" max={3} min={0} path="bloom.strength" step={0.01} />
         <SliderInput label="Sway 2 ratio" max={4} min={1} path="tuning.swayRatio2" step={0.01} />
         <SliderInput label="Sway 2 share" max={0.5} min={0} path="tuning.swayShare2" step={0.01} />
         <SliderInput label="Sway 3 ratio" max={6} min={1} path="tuning.swayRatio3" step={0.01} />
