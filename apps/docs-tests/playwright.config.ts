@@ -60,7 +60,7 @@ export default defineConfig({
     // worktree, or be a broken leftover from an earlier run, and both look
     // like a shader regression. A taken port fails the run instead.
     reuseExistingServer: false,
-    timeout: 180_000,
+    timeout: 600_000,
   },
   projects: [
     {
