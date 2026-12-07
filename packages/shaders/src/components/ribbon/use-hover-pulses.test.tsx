@@ -23,12 +23,17 @@ afterEach(() => {
 function makeScene() {
   const clients: Array<(tick: { delta: number }) => void> = [];
   const releaseVote = vi.fn();
+  let pauseListener: (paused: boolean) => void = () => undefined;
   const scheduler = {
     add: vi.fn((client: (tick: { delta: number }) => void) => clients.push(client)),
     remove: vi.fn(),
     requestRender: vi.fn(() => true),
     setIdle: vi.fn(() => releaseVote),
-    onPauseChange: vi.fn(() => () => undefined),
+    onPauseChange: vi.fn((listener: (paused: boolean) => void) => {
+      pauseListener = listener;
+
+      return () => undefined;
+    }),
   };
   let stroke: PushStroke | null = null;
   let mouse: readonly [number, number] | null = null;
@@ -53,19 +58,29 @@ function makeScene() {
     return <ShaderContext.Provider value={shaderContext}>{children}</ShaderContext.Provider>;
   }
 
+  function moveWithoutTick(to: readonly [number, number]) {
+    mouse = to;
+    moveListener();
+  }
+
   return {
     wrapper,
     scheduler,
     getCursorInput,
     releaseVote,
     canvas,
+    /** Pause or resume the scheduler. */
+    setPaused(paused: boolean) {
+      pauseListener(paused);
+    },
+    /** Move the mouse to a point on the canvas with no tick, as in a pause. */
+    moveWithoutTick,
     /**
      * Move the mouse to a point on the canvas, then run one scheduler tick,
      * the way a pointer move wakes the scene.
      */
     move(to: readonly [number, number]) {
-      mouse = to;
-      moveListener();
+      moveWithoutTick(to);
       for (const client of clients) client({ delta: 0 });
     },
     /**
@@ -105,8 +120,25 @@ function makeInputs(enabled: boolean): HoverPulseInputs {
   };
 }
 
+// A slot's path along the ribbon, in units, and the pulse clock at each end.
+const slotPath = ({ pulses }: HoverPulseInputs, slot: number) => {
+  const start = (pulses.starts.array as Vector4[])[slot];
+  const end = (pulses.points.array as Vector4[])[slot];
+
+  return { fromX: start?.x, startedAt: start?.z, toX: end?.x, endedAt: end?.z };
+};
+
 const firstSlot = (inputs: HoverPulseInputs) =>
   (inputs.pulses.points.array as Vector4[])[0]?.toArray();
+
+// The pointer sends no move while it is off the browser window, or while
+// another window covers this one, so each of these is the last the hook
+// hears before the pointer comes back somewhere else.
+const LEAVES: Array<[string, (canvas: HTMLCanvasElement) => void]> = [
+  ['the window loses focus', () => window.dispatchEvent(new Event('blur'))],
+  ['the pointer leaves the canvas', (canvas) => canvas.dispatchEvent(new Event('pointerleave'))],
+  ['the pointer is cancelled', (canvas) => canvas.dispatchEvent(new Event('pointercancel'))],
+];
 
 describe('useHoverPulses', () => {
   it('never asks for the cursor Input while hover pulses are off', () => {
@@ -224,20 +256,7 @@ describe('useHoverPulses', () => {
     expect(scene.releaseVote).toHaveBeenCalledOnce();
   });
 
-  // The pointer sends no move while it is off the browser window, or while
-  // another window covers this one, so each of these is the last the hook
-  // hears before the pointer comes back somewhere else.
-  it.each([
-    ['the window loses focus', () => window.dispatchEvent(new Event('blur'))],
-    [
-      'the pointer leaves the canvas',
-      (canvas: HTMLCanvasElement) => canvas.dispatchEvent(new Event('pointerleave')),
-    ],
-    [
-      'the pointer is cancelled',
-      (canvas: HTMLCanvasElement) => canvas.dispatchEvent(new Event('pointercancel')),
-    ],
-  ])('starts a new stroke where the mouse comes back after %s', (_name, leave) => {
+  it.each(LEAVES)('starts a new stroke where the mouse comes back after %s', (_name, leave) => {
     const scene = makeScene();
     const inputs = makeInputs(true);
 
@@ -260,6 +279,61 @@ describe('useHoverPulses', () => {
     scene.move([0.85, 0.5]);
     expect((inputs.pulses.starts.array as Vector4[])[1]?.x).toBeCloseTo(0.6);
     expect((inputs.pulses.points.array as Vector4[])[1]?.x).toBeCloseTo(0.7);
+  });
+
+  // The pulse from before the event is still within its hold of 0.1 seconds
+  // when the mouse moves again. At 0.02 seconds a pulse that went on
+  // following would stretch to the mouse. At 0.05 its successor would start
+  // from its old end.
+  describe.each([0.02, 0.05])('with a pulse launched %s seconds ago', (age) => {
+    function expectNewPulseWhereTheMouseCameBack(inputs: HoverPulseInputs) {
+      // The old pulse keeps its slot, its path, and its times, so it plays out.
+      const first = slotPath(inputs, 0);
+
+      expect(first.fromX).toBeCloseTo(-0.6);
+      expect(first.toX).toBeCloseTo(-0.5);
+      expect(first).toMatchObject({ startedAt: 0, endedAt: 0 });
+
+      // The new one starts at 0.8 of the canvas, where the mouse came back.
+      const second = slotPath(inputs, 1);
+
+      expect(second.fromX).toBeCloseTo(0.6);
+      expect(second.toX).toBeCloseTo(0.7);
+      expect(second).toMatchObject({ startedAt: age, endedAt: age });
+    }
+
+    it('starts a new pulse where the mouse is after a pause', () => {
+      const scene = makeScene();
+      const inputs = makeInputs(true);
+
+      renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+      scene.move([0.2, 0.5]);
+      scene.move([0.25, 0.5]);
+
+      inputs.pulses.clock.value = age;
+      scene.setPaused(true);
+      scene.moveWithoutTick([0.8, 0.5]);
+      scene.setPaused(false);
+      scene.move([0.85, 0.5]);
+
+      expectNewPulseWhereTheMouseCameBack(inputs);
+    });
+
+    it.each(LEAVES)('starts a new pulse where the mouse comes back after %s', (_name, leave) => {
+      const scene = makeScene();
+      const inputs = makeInputs(true);
+
+      renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+      scene.move([0.2, 0.5]);
+      scene.move([0.25, 0.5]);
+
+      inputs.pulses.clock.value = age;
+      leave(scene.canvas);
+      scene.move([0.8, 0.5]);
+      scene.move([0.85, 0.5]);
+
+      expectNewPulseWhereTheMouseCameBack(inputs);
+    });
   });
 
   it('launches nothing under the paused reduced-motion policy', () => {
