@@ -512,8 +512,8 @@ describe('lost device', () => {
   });
 
   // A material three can't build throws from the draw with the device
-  // intact. The field still goes inert, and the error reaches the console,
-  // or the only sign would be the flat water.
+  // intact. The field still goes inert, and it logs the error itself, because
+  // an inert listener never receives it.
   it('logs a draw that throws while the device is intact once, and goes inert', () => {
     const renderer = makeRenderer();
     const field = createWaveField(renderer, 1280, 720);

@@ -577,9 +577,9 @@ export function createWaveField(
   // loop. `flatten` clears the field whatever the settle model says.
   //
   // A lost device is expected, and three's renderer logs it. Any other throw is
-  // a bug, most often a material three could not build, and it leaves the
-  // water flat. So it is logged: without the log the only sign is the missing
-  // ripple.
+  // a bug, most often a material three could not build, so the error is logged
+  // here. An inert listener never receives the error: CursorRipple's warning
+  // blames the render target or a lost device, and production prints no warning.
   const runPasses = (stamp: boolean, substeps: number, flatten = false) => {
     const previousTarget = renderer.getRenderTarget();
 
