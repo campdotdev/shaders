@@ -5,6 +5,17 @@
 // and the strands' vertex stage builds the front from it. No React and no
 // TSL here.
 
+// How long one strand takes to draw in, in seconds, from where the ribbon
+// comes onto the canvas to where it leaves. Higher is slower and calmer.
+// Both of these were set by eye at the defaults gate (SHA-337).
+export const INTRO_SECONDS = 1.5;
+
+// How long after the first strand the last one starts to draw in, in
+// seconds. Each strand's seed picks its wait, from none to all of this, so
+// the strands' tips form a ragged edge. 0 starts every strand together, as
+// one flat front. The whole intro takes INTRO_SECONDS plus this.
+export const INTRO_STAGGER = 0.3;
+
 export interface OnCanvasInputs {
   /** The canvas's width over its height. The canvas is `aspect` units wide and 1 unit tall. */
   aspect: number;

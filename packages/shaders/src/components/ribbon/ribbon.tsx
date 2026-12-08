@@ -7,10 +7,8 @@
 // mode, so stack it above a dark Source or a light one in a <ShaderScene>.
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
 import { type RibbonMode, RibbonShader } from './shader.js';
-import type { RibbonTuning } from './tuning.js';
 
 export type { RibbonMode } from './shader.js';
-export type { RibbonTuning } from './tuning.js';
 
 export interface RibbonProps {
   /**
@@ -127,18 +125,13 @@ export interface RibbonProps {
    * finished ribbon. Defaults to true.
    */
   intro?: boolean;
-  /**
-   * TEMPORARY (build-phase tuning only): dev overrides for the feel
-   * constants. Removed at the defaults gate. Do not use.
-   */
-  tuning?: RibbonTuning;
 }
 
 // The default colors: a violet near hue 295 and an electric blue near hue
 // 250. Hoisted so the default is one array, not a new one per render.
 const DEFAULT_COLORS: readonly [string, string] = ['oklch(0.62 0.24 295)', 'oklch(0.68 0.19 250)'];
 
-// First guesses, to be set by eye at the defaults gate.
+// The defaults were set by eye at the defaults gate (SHA-337).
 export function Ribbon({
   strandCount = 64,
   strandWidth = 3,
@@ -157,7 +150,6 @@ export function Ribbon({
   depthContrast = 0.7,
   hoverPulse = false,
   intro = true,
-  tuning,
 }: RibbonProps) {
   return (
     <RibbonShader
@@ -174,7 +166,6 @@ export function Ribbon({
       stripeCount={stripeCount}
       stripeDrift={stripeDrift}
       swing={swing}
-      tuning={tuning}
       twist={twist}
       twistRoll={twistRoll}
       wavelength={wavelength}

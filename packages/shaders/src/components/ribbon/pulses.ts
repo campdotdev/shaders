@@ -29,7 +29,6 @@ import {
 import { type Node, Vector4 } from 'three/webgpu';
 
 import { travelingPulse, type TSLNode } from '../../engine.js';
-import type { RibbonTuningUniforms } from './tuning.js';
 
 type TSLValue = ShaderNodeObject<Node>;
 // What Loop hands its body: the loop's counter, under the name the loop gives it.
@@ -59,6 +58,53 @@ export const PULSE_SLOT_COUNT = 32;
  * the slots.
  */
 export const HOVER_PULSE = 0;
+
+// The seven constants below shape a pulse. They were set by eye at the defaults gate (SHA-337),
+// with PULSE_GAIN in ./strands.ts.
+
+// How fast a pulse's light runs along a strand once the cursor lets it go,
+// in canvas heights per second. Higher carries it further before it fades.
+const PULSE_SPEED = 0.5;
+
+// How long the tail behind a running piece of light is, in canvas heights:
+// the light is down to about 37% this far back. Higher leaves more of the
+// strand lit behind it.
+const PULSE_TAIL = 1.5;
+
+/**
+ * How long a pulse lasts on one strand, in seconds, from when that strand's
+ * pulse starts. It fades the whole way, so higher also keeps it bright for
+ * longer. A sweep is drawn in straight pieces, each a life divided by the
+ * slot count long, so higher also makes the pieces longer and a curved
+ * sweep more angular.
+ */
+export const PULSE_LIFE = 2.5;
+
+/**
+ * How long the last strand's light waits before it starts to run along the
+ * strand, in seconds. Each strand's seed picks its wait, from none to all
+ * of this, and until then the light stays where the cursor left it. 0 lets
+ * every strand go together, and higher scatters them.
+ */
+export const PULSE_STAGGER = 0.15;
+
+/**
+ * How close to a strand the cursor has to pass to light it, in CSS pixels.
+ * The light fades out over the outer half of this. Higher lights more
+ * strands either side of the cursor.
+ */
+export const PULSE_REACH = 24;
+
+// How far apart along the strands the lit pieces of one sweep are slid, in
+// canvas heights. Each strand's piece lands up to half of this before or
+// after the spot the cursor crossed it. 0 lines the pieces up into a band
+// along the cursor's path, and higher breaks the band into scattered
+// dashes.
+const PULSE_SCATTER = 0.08;
+
+// How unevenly the strands take a pulse, from 0 to 1. 0 lights every strand
+// under a sweep alike. At 1 the strand that takes the least stays dark.
+const PULSE_UNEVENNESS = 0.7;
 
 // The launch time an empty slot holds, in seconds on the pulse clock. The
 // clock starts at 0, so a pulse launched this long ago is far older than
@@ -248,8 +294,6 @@ export interface PulseLightInputs {
     driftPhase: TSLValue,
     twistPhase: TSLValue,
   ) => TSLValue;
-  /** TEMPORARY: the feel constants, as uniforms (./tuning.ts). */
-  tuning: RibbonTuningUniforms;
 }
 
 /**
@@ -268,7 +312,6 @@ export function pulseLight({
   ribbonLength,
   canvasHeight,
   pathAt,
-  tuning,
 }: PulseLightInputs): TSLValue {
   // Fn() wraps the math in a real GPU function, which is what lets it hold
   // a variable and a loop. A plain chain of max() calls would also work,
@@ -298,23 +341,23 @@ export function pulseLight({
     const alongRibbon = along
       .sub(0.5)
       .mul(ribbonLength)
-      .add(slide.sub(0.5).mul(tuning.pulseScatter))
+      .add(slide.sub(0.5).mul(PULSE_SCATTER))
       .toVar();
 
     // How much of a pulse this strand shows, from 1 minus the unevenness
     // for the strand that takes the least to 1 for the one that takes the
     // most. Its `pick` places it between them. So neighboring strands
     // under the same sweep light by different amounts, as separate dashes.
-    const strandShare = mix(tuning.pulseUnevenness.oneMinus(), 1, pick).toVar();
+    const strandShare = mix(1 - PULSE_UNEVENNESS, 1, pick).toVar();
 
     // How long any strand's pulse can still be drawing: the longest wait
     // the stagger gives a strand, plus one life.
-    const longestLife = tuning.pulseLife.add(tuning.pulseStagger).toVar();
+    const longestLife = PULSE_LIFE + PULSE_STAGGER;
 
     // How close to the launch point a strand has to have been to light up,
     // in units. The reach is in CSS pixels, and a unit is the canvas
     // height, so dividing by the height in CSS pixels converts it.
-    const reach = tuning.pulseReach.div(canvasHeight).toVar();
+    const reach = float(PULSE_REACH).div(canvasHeight).toVar();
 
     Loop(
       { start: int(0), end: int(PULSE_SLOT_COUNT), name: 'slot', condition: '<' },
@@ -511,12 +554,12 @@ export function pulseLight({
           // then it stays where the cursor left it, at full brightness, so
           // the strands let go one after another. max() holds each age at
           // 0 through the wait.
-          const wait = seed.mul(tuning.pulseStagger).toVar();
+          const wait = seed.mul(PULSE_STAGGER).toVar();
           const strandAge = max(slots.clock.sub(launchedAt).sub(wait), 0).toVar();
 
           // How far the light from the nearest point of the launch region
           // has run along the strand, in units. It runs both ways.
-          const run = tuning.pulseSpeed.mul(strandAge);
+          const run = strandAge.mul(PULSE_SPEED);
 
           // No light has arrived until that run covers the distance to the
           // nearest point. Inside the region that distance is 0, so the
@@ -536,15 +579,15 @@ export function pulseLight({
           // at 0 until it has passed. From then on the vertex is that far
           // behind the last head, and the tail fades it (the travelingPulse
           // primitive).
-          const pastFirst = tuning.pulseSpeed
-            .mul(max(slots.clock.sub(firstAt).sub(wait), 0))
+          const pastFirst = max(slots.clock.sub(firstAt).sub(wait), 0)
+            .mul(PULSE_SPEED)
             .sub(abs(alongRibbon.sub(firstX)));
-          const pastLast = tuning.pulseSpeed
-            .mul(max(slots.clock.sub(lastAt).sub(wait), 0))
+          const pastLast = max(slots.clock.sub(lastAt).sub(wait), 0)
+            .mul(PULSE_SPEED)
             .sub(abs(alongRibbon.sub(lastX)));
           const light = travelingPulse(max(min(pastFirst, pastLast), 0), strandAge, {
-            tail: tuning.pulseTail,
-            life: tuning.pulseLife,
+            tail: PULSE_TAIL,
+            life: PULSE_LIFE,
           });
 
           brightest.assign(max(brightest, light.mul(arrived).mul(hit).mul(strandShare)));

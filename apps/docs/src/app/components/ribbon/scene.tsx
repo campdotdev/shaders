@@ -22,7 +22,6 @@ export default function RibbonScene({
   return (
     <ShaderScene>
       {params.mode === 'ink' ? <LinearGradient angle={270} stops={PAPER} /> : null}
-      {/* TEMPORARY: the key remounts the Ribbon when Replay is pressed. */}
       <Ribbon
         angle={params.angle}
         colors={params.colors}
@@ -30,7 +29,6 @@ export default function RibbonScene({
         depthContrast={params.depthContrast}
         hoverPulse={params.hoverPulse}
         intro={params.intro}
-        key={params.introReplay}
         mode={params.mode}
         speed={params.speed}
         strandCount={params.strandCount}
@@ -38,7 +36,6 @@ export default function RibbonScene({
         stripeCount={params.stripeCount}
         stripeDrift={params.stripeDrift}
         swing={params.swing}
-        tuning={params.tuning}
         twist={params.twist}
         twistRoll={params.twistRoll}
         wavelength={params.wavelength}
@@ -47,13 +44,7 @@ export default function RibbonScene({
       {/* Bloom spreads the light of the knots, which pass 1, into a haze.
           Glow mode only: in ink mode the paper is the brightest thing in
           the scene, and it would bloom instead of the ribbon. */}
-      {params.mode === 'glow' ? (
-        <Bloom
-          radius={params.bloom.radius}
-          strength={params.bloom.strength}
-          threshold={params.bloom.threshold}
-        />
-      ) : null}
+      {params.mode === 'glow' ? <Bloom /> : null}
       {children}
     </ShaderScene>
   );

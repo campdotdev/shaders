@@ -25,11 +25,20 @@ export interface StripeInputs {
   stripeCount: TSLNode;
   /** How far the stripes have drifted across the strands, in repeats of the palette, as a float. */
   drift: TSLNode;
-  /** How light the deep shade is, as a share of the first color's lightness, from 0 to 1. */
-  deepShade: TSLNode;
-  /** How softly one stripe blends into the next, from near 0, hard edges, to 1. */
-  softness: TSLNode;
 }
+
+// Both of these were set by eye at the defaults gate (SHA-337).
+
+// How light the deep shade is, as a share of the first color's OKLab
+// lightness, from 0 to 1. The deep shade is the palette's third color. At 1
+// it is the first color again, and lower darkens it toward black. Light
+// falls with the cube of this, so 0.6 keeps about a fifth of the light.
+const DEEP_SHADE = 0.6;
+
+// How softly one stripe blends into the next, above 0 and up to 1. Near 0 every
+// strand takes one of the three colors outright. At 1 the stripes melt into
+// each other and most strands are a blend.
+const STRIPE_SOFTNESS = 0.6;
 
 /**
  * The color of the strand at `across`, as linear rgb. `across` runs from 0
@@ -37,7 +46,7 @@ export interface StripeInputs {
  */
 export function stripeColor(
   across: TSLValue,
-  { first, second, stripeCount, drift, deepShade, softness }: StripeInputs,
+  { first, second, stripeCount, drift }: StripeInputs,
 ): TSLValue {
   // ---------------------------------------------
   // The palette
@@ -53,7 +62,7 @@ export function stripeColor(
   // is the same color with less of it: OKLab is a cube root of light, so a
   // share of 0.5 leaves 0.5 cubed, an eighth of the light. At 1 the deep
   // shade is the first color again, and at 0 it is black.
-  const deepLab = firstLab.mul(deepShade);
+  const deepLab = firstLab.mul(DEEP_SHADE);
 
   // ---------------------------------------------
   // Where the strand sits in the palette
@@ -96,11 +105,11 @@ export function stripeColor(
   // Straight-line weights blend the colors evenly, so no strand is purely
   // one color except on a stop. smoothstep(low, high, x) is 0 below low, 1
   // above high, and an S-curve between, which steepens the handover around
-  // a weight of 0.5, halfway between two stops. softness is how wide that
+  // a weight of 0.5, halfway between two stops. STRIPE_SOFTNESS is how wide that
   // handover is. At 1 the S-curve spans the whole weight and the stripes
   // melt into each other. Near 0 it is a step, and each strand takes
   // whichever color is nearest.
-  const halfSpan = float(softness).mul(0.5);
+  const halfSpan = float(STRIPE_SOFTNESS).mul(0.5);
   const low = float(0.5).sub(halfSpan);
   const high = float(0.5).add(halfSpan);
   const firstWeight = smoothstep(low, high, firstCloseness);
