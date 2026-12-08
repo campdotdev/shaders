@@ -136,11 +136,9 @@ describe('Bloom', () => {
 
   // Bloom reads the image beneath only through the sampler it is handed
   // (ADR 0010), so every resample beneath Bloom shapes the glow. The
-  // chain's first level reads it four times per texel, once at each of the
-  // four canvas pixels the texel covers. Building the resample makes those
-  // four reads, and each use of the sampler it returns makes one more, for
-  // the image the glow is added to.
-  it('reads the image beneath through the sampler, four times, for the chain', () => {
+  // bright pass reads the four corners of each scene pixel. The final composite reads
+  // the underlying image once more at the requested coordinate.
+  it('reads the bright pass through the sampler at all four offsets', () => {
     const scene = makeScene();
 
     render(<Bloom />, { wrapper: scene.Wrapper });
