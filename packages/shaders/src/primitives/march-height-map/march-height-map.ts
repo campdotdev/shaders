@@ -12,6 +12,7 @@ import {
   If,
   Loop,
   max,
+  min,
   normalize,
   type ShaderNodeObject,
   step,
@@ -58,6 +59,14 @@ export interface MarchHeightMapOptions {
    * noise. Default 0.01.
    */
   normalOffset?: TSLNode | number;
+  /**
+   * A height the ground never rises above, in world units. With it, the
+   * march skips the air above that height: a ray heading down starts where
+   * it drops to that height, and a ray heading level or up stops where it
+   * climbs past it. Ground that does rise above it is cut off there.
+   * Default none, and the march starts at the ray's origin.
+   */
+  maxHeight?: TSLNode | number;
 }
 
 export interface MarchHeightMapResult {
@@ -97,9 +106,10 @@ const HIT_TOLERANCE = 0.02;
 const REFINE_STEPS = 8;
 
 /**
- * March a ray over a height map: from the ray's origin, step forward by a
- * share of the height above the ground until the ray is close enough to the
- * ground to count as a hit, goes past `maxDistance`, or runs out of steps.
+ * March a ray over a height map: from the ray's origin, or from where the
+ * ray drops to `maxHeight`, step forward by a share of the height above the
+ * ground until the ray is close enough to the ground to count as a hit,
+ * goes past `maxDistance` or climbs past `maxHeight`, or runs out of steps.
  * A step that lands under the ground, as one can on a steep slope, is then
  * walked back to the surface between it and the last point above.
  *
@@ -150,6 +160,40 @@ export function marchHeightMap(
 
     const travelled = float(0).toVar();
 
+    // How far along the ray the march looks. `maxDistance`, unless the ray
+    // leaves the ground's reach sooner (below).
+    const reach = float(maxDistance).toVar();
+
+    // ---------------------------------------------
+    // Skip the air above the tallest ground
+    // ---------------------------------------------
+    // No ground rises above `maxHeight`, so a ray can't meet any while it
+    // is higher than that. Each step moves a share of the height above the
+    // ground, so a ray that skims far over the terrain would spend most of
+    // its steps up there.
+    //
+    // `drop` is how far the origin sits above maxHeight. A ray heading
+    // down loses -direction.y of height per unit travelled, so it reaches
+    // maxHeight after drop / -direction.y units, and the march starts
+    // there. max() keeps an origin already under maxHeight at 0, and min()
+    // keeps a ray that skims the horizon from starting past maxDistance,
+    // where the caller's height function may have nothing to read. A ray
+    // heading level or up can meet ground only while it is under maxHeight,
+    // and it climbs the -drop units to it over -drop / direction.y units,
+    // so the march stops there. From an origin above maxHeight that
+    // distance is 0: the first step ends the loop, and the ray counts as a
+    // miss because it stopped far above the ground. The 1e-6 keeps a level
+    // ray from dividing by 0.
+    if (options.maxHeight !== undefined) {
+      const drop = origin.y.sub(float(options.maxHeight)).toVar();
+
+      If(direction.y.lessThan(0), () => {
+        travelled.assign(min(max(drop, 0).div(direction.y.negate()), maxDistance));
+      }).Else(() => {
+        reach.assign(min(reach, max(drop.negate(), 0).div(max(direction.y, 1e-6))));
+      });
+    }
+
     // The furthest point along the ray the march has measured above the
     // ground. If a step goes under, the surface lies between here and there.
     const above = float(0).toVar();
@@ -187,7 +231,7 @@ export function marchHeightMap(
       // ground, which the refinement below walks back.
       travelled.addAssign(clearance.mul(stepScale));
 
-      If(travelled.greaterThan(maxDistance), () => {
+      If(travelled.greaterThan(reach), () => {
         Break();
       });
     });

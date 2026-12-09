@@ -1161,35 +1161,72 @@ export function SwellsShader({
       // A camera aimed further down than the texture allows for (FIELD_BEHIND
       // above) reaches ground past the texture's edge, where a read would
       // repeat the edge texel. Those reads work the fields out inline too.
-      // The bounds sit half a texel in from each edge, where the filter
-      // still has a texel on both sides. If() makes the inline work a real
-      // GPU branch, so pixels whose reads all land inside the texture skip
-      // it. At the demo's camera settings every read on the camera's ray
-      // does. A shadow ray walks toward the light and can pass the edge.
+      //
+      // Each walk decides that once, before its loop, and not at every
+      // read: a check inside the march cost about 1 ms a frame at the
+      // composition page's size. The texture covers a rectangle of ground,
+      // and a straight walk that starts and ends inside a rectangle stays
+      // inside it. So leavesField tests a walk's two ends, and is 1 when
+      // either lies past the texture. A shadow ray runs from the surface to
+      // the end of its reach. The camera's ray runs from the ground under
+      // the camera to MAX_DISTANCE along the ray, or to where the ray comes
+      // down to height 0 if that is nearer: no swell dips below 0, so the
+      // ray meets the ground by then. The origin's height over the ray's
+      // fall per unit is that distance, and the 1e-4 keeps a level ray from
+      // dividing by 0. Without the nearer end, a ray aimed past straight
+      // down would count as leaving the texture MAX_DISTANCE behind the
+      // camera, though it meets the ground a few units away.
+      //
+      // The bounds sit a texel and a half in from each edge: half a texel
+      // so the filter still has a texel on both sides, and one more for the
+      // normal's reads, which land NORMAL_OFFSET, half a texel, to either
+      // side of the hit. A shadow ray walks toward the light and can pass
+      // the edge.
+      //
+      // If() makes the choice a real GPU branch on a value that holds for
+      // the whole walk, so a pixel inside the texture never runs the
+      // inline noise.
       const groupOffset = strengthDrift(swellClock, swellLength, wind);
       const crestPhase = fract(swellClock.div(swellLength)).toVar();
       const inlineFieldsAt = (worldPoint: TSLValue) =>
         surfaceFields(worldPoint, swellLength, groupOffset);
-      const fieldsAt = (() => {
-        if (fieldPass === null) return inlineFieldsAt;
-        const fieldCorner = fieldCornerFor(vec2(swayRight, travelUniform)).toVar();
-        const coveredHalf = vec2(0.5 - 0.5 / FIELD_WIDTH, 0.5 - 0.5 / FIELD_HEIGHT);
+      // The ground point under the camera, in world units: the sway to
+      // the side and the glide ahead. Pinned, because every height read adds
+      // it to its point.
+      const cameraGround = vec2(swayRight, travelUniform).toVar();
+      const fieldCorner = fieldCornerFor(cameraGround).toVar();
+      const fieldUvAt = (worldPoint: TSLValue) =>
+        worldPoint.sub(fieldCorner).div(vec2(...FIELD_SPAN));
+      const coveredHalf = vec2(0.5 - 1.5 / FIELD_WIDTH, 0.5 - 1.5 / FIELD_HEIGHT);
+      const leavesField = (from: TSLValue, to: TSLValue) => {
+        const fromOvershoot = abs(fieldUvAt(from).sub(0.5)).sub(coveredHalf);
+        const toOvershoot = abs(fieldUvAt(to).sub(0.5)).sub(coveredHalf);
 
-        return (worldPoint: TSLValue) => {
-          const fieldUv = worldPoint
-            .sub(fieldCorner)
-            .div(vec2(...FIELD_SPAN))
-            .toVar();
-          const fields = texture(fieldPass.texture, fieldUv, float(0)).xy.toVar();
-          const overshoot = abs(fieldUv.sub(0.5)).sub(coveredHalf);
+        return step(
+          0,
+          max(max(fromOvershoot.x, fromOvershoot.y), max(toOvershoot.x, toOvershoot.y)),
+        );
+      };
+      const fieldsAt = (worldPoint: TSLValue, inline: TSLValue) => {
+        if (fieldPass === null) return inlineFieldsAt(worldPoint);
 
-          If(max(overshoot.x, overshoot.y).greaterThan(0), () => {
-            fields.assign(inlineFieldsAt(worldPoint));
-          });
+        const fields = vec2(0).toVar();
 
-          return fields;
-        };
-      })();
+        If(inline.greaterThan(0.5), () => {
+          fields.assign(inlineFieldsAt(worldPoint));
+        }).Else(() => {
+          fields.assign(texture(fieldPass.texture, fieldUvAt(worldPoint), float(0)).xy);
+        });
+
+        return fields;
+      };
+      const rayDirection = vec3(ray.direction);
+      const groundLevelAt = vec3(ray.origin).y.div(max(rayDirection.y.negate(), 1e-4));
+      const marchEnd = min(groundLevelAt, MAX_DISTANCE);
+      const marchInline = leavesField(
+        cameraGround,
+        cameraGround.add(vec2(rayDirection.x, rayDirection.z).mul(marchEnd)),
+      ).toVar();
 
       // ---------------------------------------------
       // Settle the intro
@@ -1233,7 +1270,11 @@ export function SwellsShader({
       // The shadow ray passes includeRipples as false and reads the swells
       // alone. The ripples are finer than the shadow ray's steps, so reading
       // them there would speckle the shadows.
-      const heightAt = (groundPoint: TSLValue, includeRipples = true) => {
+      const heightAt = (
+        groundPoint: TSLValue,
+        includeRipples = true,
+        inline: TSLValue = marchInline,
+      ) => {
         // The glide. The camera stays at the origin, and the surface slides
         // toward it instead: every point reads the surface `travel` units
         // further ahead (+z, the way the camera faces). That looks the same
@@ -1243,14 +1284,14 @@ export function SwellsShader({
         // travel to within about a thousandth of a unit until it reaches
         // about 8,000 units, which takes over 7 hours at the default speed,
         // so the ripples, the finest detail, stay sharp that long.
-        const worldPoint = groundPoint.add(vec2(swayRight, travelUniform));
+        const worldPoint = groundPoint.add(cameraGround).toVar();
 
         // The point in swell lengths, so one unit is one swell, crest to crest.
         const swellPoint = worldPoint.div(swellLength);
 
         // The roll and each swell's strength ("Read the surface's fields"
         // above), both 0..1.
-        const fields = fieldsAt(worldPoint).toVar();
+        const fields = fieldsAt(worldPoint, inline).toVar();
         const roll = fields.x;
         const strength = fields.y;
 
@@ -1319,8 +1360,8 @@ export function SwellsShader({
         // march still follows it. Once the intro lands the front sits a band
         // behind the camera, and every point reads 1. The ripples rise with
         // the swells (below), so the ground at the start is smooth and level.
-        const distance = length(groundPoint);
-        const risen = smoothstep(riseFront, riseFrontEnd, distance);
+        const distance = length(groundPoint).toVar();
+        const risen = smoothstep(riseFront, riseFrontEnd, distance).toVar();
         const swells = profile
           .mul(mix(MIN_STRENGTH, 1, strength))
           .add(roll.mul(ROLL_SHARE))
@@ -1330,48 +1371,67 @@ export function SwellsShader({
 
         if (!includeRipples) return swells;
 
-        // The ripples: a sine wave whose crests run square to the wind,
-        // one per ripple length, its phase wobbled across the wind and bent
-        // by the roll so the crests curve. sin() of the phase times 2 pi
-        // runs one full wave per ripple length; * 0.5 + 0.5 moves it to
-        // 0..1, so a ripple only ever adds height.
-        const ripplePoint = worldPoint.div(rippleLength);
-        const ripplePhase = alongWind(ripplePoint)
-          .add(
-            sin(acrossWind(ripplePoint).mul((Math.PI * 2) / RIPPLE_WOBBLE_LENGTH)).mul(
-              RIPPLE_WOBBLE,
-            ),
-          )
-          .add(roll.mul(RIPPLE_ROLL_BEND));
-        const wave = sin(ripplePhase.mul(Math.PI * 2))
-          .mul(0.5)
-          .add(0.5);
+        // The ripples fade to nothing RIPPLE_FADE_END ripple lengths from
+        // the camera, 6 units, and most of the march's steps land further
+        // out. If() makes the ripple math a real GPU branch, so those steps
+        // skip its two sin() calls. The values the branch reads more than
+        // once are pinned, above and in the branch (the first-use gotcha in
+        // docs/agents/tsl.md).
+        const surface = swells.toVar();
 
-        // Fade the ripples out with distance from the camera, measured in
-        // ripple lengths. The camera stands over (0, 0) of the ground point,
-        // not of the glided one, so the distance comes from groundPoint.
-        // smoothstep() runs 0..1 from the fade's start to its end, and
-        // oneMinus() flips it, so the ripples hold full strength up close
-        // and reach 0 at the end. They also scale by `risen`, the intro's rise
-        // above, so they come in with the swells rather than striping the
-        // flat ground ahead of them.
-        const fade = smoothstep(
-          RIPPLE_FADE_START,
-          RIPPLE_FADE_END,
-          distance.div(rippleLength),
-        ).oneMinus();
+        If(distance.lessThan(RIPPLE_FADE_END * RIPPLE_SIZE), () => {
+          // The ripples: a sine wave whose crests run square to the wind,
+          // one per ripple length, its phase wobbled across the wind and bent
+          // by the roll so the crests curve. sin() of the phase times 2 pi
+          // runs one full wave per ripple length; * 0.5 + 0.5 moves it to
+          // 0..1, so a ripple only ever adds height.
+          const ripplePoint = worldPoint.div(rippleLength).toVar();
+          const ripplePhase = alongWind(ripplePoint)
+            .add(
+              sin(acrossWind(ripplePoint).mul((Math.PI * 2) / RIPPLE_WOBBLE_LENGTH)).mul(
+                RIPPLE_WOBBLE,
+              ),
+            )
+            .add(roll.mul(RIPPLE_ROLL_BEND));
+          const wave = sin(ripplePhase.mul(Math.PI * 2))
+            .mul(0.5)
+            .add(0.5);
 
-        return swells.add(wave.mul(rippleAmplitude).mul(fade).mul(risen));
+          // Fade the ripples out with distance from the camera, measured in
+          // ripple lengths. The camera stands over (0, 0) of the ground point,
+          // not of the glided one, so the distance comes from groundPoint.
+          // smoothstep() runs 0..1 from the fade's start to its end, and
+          // oneMinus() flips it, so the ripples hold full strength up close
+          // and reach 0 at the end. They also scale by `risen`, the intro's rise
+          // above, so they come in with the swells rather than striping the
+          // flat ground ahead of them.
+          const fade = smoothstep(
+            RIPPLE_FADE_START,
+            RIPPLE_FADE_END,
+            distance.div(rippleLength),
+          ).oneMinus();
+
+          surface.addAssign(wave.mul(rippleAmplitude).mul(fade).mul(risen));
+        });
+
+        return surface;
       };
 
       // ---------------------------------------------
       // Find where the ray meets the surface
       // ---------------------------------------------
+      // maxHeight is the tallest the surface gets: the swells reach
+      // limitedRelief and the ripples add up to rippleAmplitude on top. The
+      // march skips the air above it, which is most of the way for a ray
+      // that skims the far crests from a camera above them. max() holds
+      // each at 0 for a negative `relief` or `ripples`, which lowers the
+      // surface and leaves its tallest point at 0.
       const march = marchHeightMap(ray, heightAt, {
         steps: STEP_COUNT,
         maxDistance: MAX_DISTANCE,
         stepScale: STEP_SCALE,
         normalOffset: NORMAL_OFFSET,
+        maxHeight: max(limitedRelief, 0).add(max(rippleAmplitude, 0)),
       });
 
       // ---------------------------------------------
@@ -1466,11 +1526,17 @@ export function SwellsShader({
             SHADOW_REACH,
           ).toVar();
 
+          const shadowStart = vec2(start.x, start.z).add(cameraGround).toVar();
+          const shadowInline = leavesField(
+            shadowStart,
+            shadowStart.add(vec2(toLight.x, toLight.z).mul(reach)),
+          ).toVar();
+
           Loop(SHADOW_STEPS, ({ i }: { i: TSLValue }) => {
             const share = float(i).add(1).div(SHADOW_STEPS);
             const along = reach.mul(share).mul(share).toVar();
             const point = start.add(toLight.mul(along)).toVar();
-            const clearance = point.y.sub(heightAt(vec2(point.x, point.z), false));
+            const clearance = point.y.sub(heightAt(vec2(point.x, point.z), false, shadowInline));
 
             sunlit.assign(min(sunlit, clearance.div(max(along, 1e-4).mul(SHADOW_EDGE))));
 
@@ -1599,9 +1665,7 @@ export function SwellsShader({
       // direct sun: `lit` cuts faces turned from the light, and sunShare
       // cuts cast shadows.
       const grainSize = clamp(glintSizeUniform, GLINT_SIZE_MIN, GLINT_SIZE_MAX).toVar();
-      const grainPoint = vec2(march.position.x, march.position.z)
-        .add(vec2(swayRight, travelUniform))
-        .div(grainSize);
+      const grainPoint = vec2(march.position.x, march.position.z).add(cameraGround).div(grainSize);
       const grainCell = floor(grainPoint);
       const grainSeed = wrapInto(grainCell.x, GLINT_STRIDE)
         .add(wrapInto(grainCell.y, GLINT_STRIDE).mul(GLINT_STRIDE))

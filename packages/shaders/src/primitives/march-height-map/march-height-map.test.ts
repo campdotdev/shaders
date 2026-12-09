@@ -48,12 +48,14 @@ describe('marchHeightMap', () => {
       maxDistance: 50,
       stepScale: 0.5,
       normalOffset: 0.01,
+      maxHeight: 0.5,
     });
     const nodes = marchHeightMap(cameraRay(uv()), rolling, {
       steps: 16,
       maxDistance: uniform(50),
       stepScale: uniform(0.5),
       normalOffset: uniform(0.01),
+      maxHeight: uniform(0.5),
     });
 
     expect(numeric.normal).toBeDefined();
