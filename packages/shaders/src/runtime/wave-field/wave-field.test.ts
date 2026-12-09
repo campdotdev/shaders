@@ -492,9 +492,12 @@ describe('lost device', () => {
     const field = createWaveField(renderer, 1280, 720);
     const onInert = vi.fn();
 
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
     field.onInert(onInert);
 
     vi.mocked(renderer.render).mockImplementationOnce(() => {
+      loseDevice(renderer);
       throw new Error('device lost');
     });
 
@@ -502,9 +505,35 @@ describe('lost device', () => {
     expect(field.texture).toBeNull();
     expect(renderer.getRenderTarget()).toBeNull();
     expect(onInert).toHaveBeenCalledTimes(1);
+    expect(logError).not.toHaveBeenCalled();
 
     field.step(1 / 60, movingStroke);
     expect(renderer.render).toHaveBeenCalledTimes(1);
+    logError.mockRestore();
+  });
+
+  // A material three can't build throws from the draw with the device
+  // intact. The field still goes inert, and the error reaches the console,
+  // or the only sign would be flat water.
+  it('logs a draw that throws while the device is intact, and goes inert', () => {
+    const renderer = makeRenderer();
+    const field = createWaveField(renderer, 1280, 720);
+    const onInert = vi.fn();
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const buildError = new TypeError("Cannot read properties of undefined (reading 'build')");
+
+    field.onInert(onInert);
+
+    vi.mocked(renderer.render).mockImplementationOnce(() => {
+      throw buildError;
+    });
+
+    expect(() => field.step(1 / 60, movingStroke)).not.toThrow();
+    expect(field.texture).toBeNull();
+    expect(onInert).toHaveBeenCalledTimes(1);
+    expect(logError).toHaveBeenCalledTimes(1);
+    expect(logError).toHaveBeenCalledWith('[shaders] the wave field failed to draw:', buildError);
+    logError.mockRestore();
   });
 });
 
