@@ -37,10 +37,9 @@ import type { ShaderContextValue } from '../../react/context/shader-context.js';
 import { FULL_MOTION } from '../../react/hooks/use-intro-clock/use-intro-clock.js';
 import type { ResizeSignal, ResizeValue } from '../../react/hooks/use-resize/use-resize.js';
 import { createMeshPass } from '../../runtime/mesh-pass/mesh-pass.js';
-import { onCanvasHalfStretch } from './intro.js';
+import { INTRO_SECONDS, INTRO_STAGGER, onCanvasHalfStretch } from './intro.js';
 import { pulseLight, type PulseSlots } from './pulses.js';
 import { stripeColor, type StripeInputs } from './stripes.js';
-import type { RibbonTuningUniforms } from './tuning.js';
 
 type TSLValue = ShaderNodeObject<Node>;
 
@@ -53,6 +52,47 @@ type TSLValue = ShaderNodeObject<Node>;
 // makes the far side finer, and strandProfile dims what it can't draw
 // thinner.
 const FAR_THIN = 0.5;
+
+// The constants from here to INTRO_HEAD_LENGTH are the strands' feel
+// constants, set by eye at the defaults gate (SHA-337).
+
+// How much wider and how much brighter a strand draws at its nearest than
+// level with the ribbon's center line, at a depthContrast of 1. 0.6 is 60%
+// more. Higher makes the ribbon read as more solid, and past about 1 the
+// near edge looks like a separate band.
+const NEAR_WIDEN = 0.6;
+const NEAR_BRIGHTEN = 0.6;
+
+// How much dimmer the dimmest strand is than the brightest, from 0 to 1.
+// Each strand's seed picks its place between them. 0 lights every strand
+// alike, and higher makes single strands stand out from their neighbors.
+const BRIGHTNESS_SPREAD = 0.4;
+
+// How much energy the brightest strand adds at its center line. Energy is
+// the Ribbon's word for the summed light before the quad's curves shape it
+// (./shader.tsx). Higher brightens every strand and widens the knots'
+// burnt-out cores.
+const STRAND_ENERGY = 0.3;
+
+// How many times brighter than its own energy a strand is at the head of a
+// new pulse. 1 shows no pulse at all.
+const PULSE_GAIN = 4;
+
+// How long the soft edge at a strand's tip is while it draws in, in canvas
+// heights: the strand fades from full to nothing over this much of its
+// length. Higher fades the tip out over a longer stretch. Above 0, because
+// smoothstep() has no answer when its two edges are the same number.
+const INTRO_SOFTNESS = 0.4;
+
+// How many times brighter than its own energy a strand is at its tip while
+// it draws in. The intro's head is that brighter stretch. 1 shows no head
+// at all.
+const INTRO_HEAD_GAIN = 4;
+
+// How far behind the tip the head's light reaches, in canvas heights: the
+// lift falls from all of INTRO_HEAD_GAIN at the tip to none this far back.
+// Higher draws a longer bright streak. Above 0, like INTRO_SOFTNESS.
+const INTRO_HEAD_LENGTH = 0.15;
 
 // How far the ribbon runs past the longest line across the canvas at each
 // end, in units, so no strand's end ever shows.
@@ -106,13 +146,6 @@ export interface RibbonShape {
   depthContrast: TSLNode;
 }
 
-/**
- * What the Ribbon's color props give the stripes: the two colors and the
- * stripe count as uniforms, and how far the stripes have drifted as a node.
- * The feel constants come from the tuning rig instead.
- */
-export type RibbonStripes = Omit<StripeInputs, 'deepShade' | 'softness'>;
-
 export interface StrandPassInputs {
   /** The scene's plumbing: the renderer, the scheduler, and the pre-pass registry. */
   shaderContext: ShaderContextValue;
@@ -125,7 +158,7 @@ export interface StrandPassInputs {
   /** The shape props, as uniforms. */
   shape: RibbonShape;
   /** The colors, the stripe count, and the stripes' drift. */
-  stripes: RibbonStripes;
+  stripes: StripeInputs;
   /** The drift phase that moves the ribbon's waves, as a float node. */
   driftPhase: TSLNode;
   /** How far the twist has rolled along the ribbon, in turn-overs, as a float node. */
@@ -137,8 +170,6 @@ export interface StrandPassInputs {
    * uniform. 1 is the finished ribbon.
    */
   introProgress: TSLNode;
-  /** TEMPORARY: the feel constants, as uniforms (./tuning.ts). */
-  tuning: RibbonTuningUniforms;
 }
 
 export interface StrandPass {
@@ -170,7 +201,6 @@ export function createStrandPass({
   twistPhase,
   pulses,
   introProgress,
-  tuning,
 }: StrandPassInputs): StrandPass | null {
   const renderer = shaderContext.renderer.three;
 
@@ -217,17 +247,6 @@ export function createStrandPass({
       twist: shape.twist,
       twistPhase: twistRolled,
       curl: shape.curl,
-      // TEMPORARY: only the path's own feel constants, by name.
-      tuning: {
-        swayRatio2: tuning.swayRatio2,
-        swayRatio3: tuning.swayRatio3,
-        swayShare2: tuning.swayShare2,
-        swayShare3: tuning.swayShare3,
-        depthSway: tuning.depthSway,
-        spacingShift: tuning.spacingShift,
-        wobbleSize: tuning.wobbleSize,
-        wobbleRate: tuning.wobbleRate,
-      },
     });
 
   // ---------------------------------------------
@@ -251,18 +270,14 @@ export function createStrandPass({
   // per vertex, so one strand swells and thins along its length as the
   // twist carries it around. strandProfile dims a strand asked to be
   // thinner than it can be drawn, so the far side loses light this way too.
-  const widthScale = near
-    .mul(tuning.nearWiden)
-    .sub(far.mul(FAR_THIN))
-    .mul(shape.depthContrast)
-    .add(1);
+  const widthScale = near.mul(NEAR_WIDEN).sub(far.mul(FAR_THIN)).mul(shape.depthContrast).add(1);
   const widthHere = widthScale.mul(shape.strandWidth);
 
   // The strand's brightness: up toward the viewer, and down to nothing at
   // the farthest point when depthContrast is 1. oneMinus() flips the far
   // amount, so 0 keeps all the light and 1 keeps none.
   const depthCue = near
-    .mul(tuning.nearBrighten)
+    .mul(NEAR_BRIGHTEN)
     .mul(shape.depthContrast)
     .add(1)
     .mul(far.mul(shape.depthContrast).oneMinus());
@@ -271,7 +286,7 @@ export function createStrandPass({
   // bunch. The seed is a random number from 0 to 1 that is fixed per
   // strand, and mix() places the strand between the dimmest, 1 minus the
   // spread, and the brightest, 1.
-  const ownBrightness = depthCue.mul(mix(tuning.brightnessSpread.oneMinus(), 1, seed));
+  const ownBrightness = depthCue.mul(mix(1 - BRIGHTNESS_SPREAD, 1, seed));
 
   // ---------------------------------------------
   // The pulse
@@ -289,11 +304,10 @@ export function createStrandPass({
     canvasHeight,
     pathAt: (pathAlong, pathAcross, pathSeed, drift, twistRolled) =>
       ribbonAt(pathAlong, pathAcross, pathSeed, drift, twistRolled).position,
-    tuning,
   });
 
   // A pulse multiplies the strand's own brightness: by 1 where there is no
-  // pulse, and by pulseGain at the head of a new one. Because it multiplies,
+  // pulse, and by PULSE_GAIN at the head of a new one. Because it multiplies,
   // a dim far strand gets a dim pulse, and the quad's curves do the rest:
   // the glow's tone curve whitens a bright head, and ink's coverage curve
   // makes it denser ink. pulseLift is that multiplier. The intro below has
@@ -302,7 +316,7 @@ export function createStrandPass({
   // This runs per vertex, like everything above, and the pixels between two
   // vertices get a blend of their values. So the head's hard edge and the
   // dashes' ends are softened over one segment of the strand, a few pixels.
-  const pulseLift = mix(1, tuning.pulseGain, pulse);
+  const pulseLift = mix(1, PULSE_GAIN, pulse);
 
   // ---------------------------------------------
   // The intro
@@ -325,53 +339,40 @@ export function createStrandPass({
   const progress = max(introProgress, fullMotion.oneMinus());
 
   // Each strand runs the intro on its own schedule. The whole intro lasts
-  // introSeconds + introStagger, so progress times that is the seconds
+  // INTRO_SECONDS + INTRO_STAGGER, so progress times that is the seconds
   // since it began. The strand's seed, its fixed random number from 0 to
   // 1, picks how long the strand waits before it starts: none of
-  // introStagger up to all of it. Taking the wait off and dividing by
-  // introSeconds, the time one strand's travel takes, gives the strand's
+  // INTRO_STAGGER up to all of it. Taking the wait off and dividing by
+  // INTRO_SECONDS, the time one strand's travel takes, gives the strand's
   // own progress. clamp() holds it at 0 while the strand waits and at 1
   // once it has finished, so the strand with a seed of 0 finishes
-  // introStagger early and the one with a seed of 1 finishes as the intro
+  // INTRO_STAGGER early and the one with a seed of 1 finishes as the intro
   // lands.
-  const elapsed = progress.mul(tuning.introSeconds.add(tuning.introStagger));
-  const strandProgress = clamp(
-    elapsed.sub(seed.mul(tuning.introStagger)).div(tuning.introSeconds),
-    0,
-    1,
-  );
+  const elapsed = progress.mul(INTRO_SECONDS + INTRO_STAGGER);
+  const strandProgress = clamp(elapsed.sub(seed.mul(INTRO_STAGGER)).div(INTRO_SECONDS), 0, 1);
 
   // How far along the ribbon this vertex is, in units, with 0 at the
   // middle: ribbonPath measures it the same way. `along` 0 gives minus half
   // the length, and 1 gives plus half.
   const distance = along.sub(0.5).mul(ribbonLength);
 
-  // How long the soft edge at the strand's tip is, in units. max() keeps
-  // it a hair above 0, because smoothstep() below has no answer when its
-  // two edges are the same number.
-  const softness = max(tuning.introSoftness, 0.0001);
-
-  // How long the head's light trails behind the tip, in units, kept above
-  // 0 for the same reason.
-  const headLength = max(tuning.introHeadLength, 0.0001);
-
   // The front: the point this strand has drawn up to, measured like
   // `distance`. mix() runs it from minus onCanvasStretch, where the ribbon
   // comes onto the canvas, to plus onCanvasStretch, where it leaves, and
-  // on by the length of the soft edge and of the head. So when the strand
+  // on by the length of the soft edge and of the head, both in units. So when the strand
   // finishes, the edge and the head have both left the canvas, and the
   // head left at full speed. The front moves at a steady speed, because
   // the clock does.
   const front = mix(
     onCanvasStretch.negate(),
-    onCanvasStretch.add(softness).add(headLength),
+    onCanvasStretch.add(INTRO_SOFTNESS + INTRO_HEAD_LENGTH),
     strandProgress,
   );
 
-  // The tip: where the strand reaches its full brightness, `softness`
+  // The tip: where the strand reaches its full brightness, INTRO_SOFTNESS
   // units behind the front. The soft edge runs from the tip forward to the
   // front, and the head's light trails back from it.
-  const tip = front.sub(softness);
+  const tip = front.sub(INTRO_SOFTNESS);
 
   // The mask: 1 behind the front and 0 ahead of it, with a soft edge
   // between. smoothstep(a, b, x) is 0 while x is under a, 1 once it is
@@ -388,7 +389,7 @@ export function createStrandPass({
   const drawn = max(smoothstep(tip, front, distance).oneMinus(), step(1, progress));
 
   // The head: how much of the head's light this vertex shows, from 0 to 1.
-  // The same smoothstep() shape, unflipped: 0 further than headLength
+  // The same smoothstep() shape, unflipped: 0 further than INTRO_HEAD_LENGTH
   // behind the tip, rising to 1 at the tip, and 1 from there forward. So
   // the head is at its brightest at the tip, trails off behind it, and the
   // soft edge in front of the tip is the head's own light fading out. With
@@ -405,15 +406,15 @@ export function createStrandPass({
   // The strand's progress comes out of a division, which can leave the
   // last strand a rounding error short of 1 when the intro lands.
   const finished = max(step(1, strandProgress), step(1, progress));
-  const head = smoothstep(tip.sub(headLength), tip, distance).mul(finished.oneMinus());
+  const head = smoothstep(tip.sub(INTRO_HEAD_LENGTH), tip, distance).mul(finished.oneMinus());
 
   // The head lifts brightness the way a pulse does: by 1 where there is no
-  // head, up to introHeadGain at the tip. There is no branch on `mode`.
+  // head, up to INTRO_HEAD_GAIN at the tip. There is no branch on `mode`.
   // The glow's tone curve whitens a head, and ink draws it as denser ink.
-  const headLift = mix(1, tuning.introHeadGain, head);
+  const headLift = mix(1, INTRO_HEAD_GAIN, head);
 
   // Where a pulse meets a head, max() takes the larger of the two lifts.
-  // Multiplying them would give up to pulseGain x introHeadGain, which
+  // Multiplying them would give up to PULSE_GAIN x INTRO_HEAD_GAIN, which
   // burns the overlap out to white.
   //
   // The mask multiplies last, so a pulse lights only the part of a strand
@@ -432,14 +433,7 @@ export function createStrandPass({
   // shows, with a channel below 0, and so can a vivid oklch() color. Light
   // can't be negative, and one negative strand would take light away from
   // the strands it crosses, so each channel is held at 0 or above.
-  const color = max(
-    stripeColor(across, {
-      ...stripes,
-      deepShade: tuning.deepShade,
-      softness: tuning.stripeSoftness,
-    }),
-    0,
-  );
+  const color = max(stripeColor(across, stripes), 0);
 
   // ---------------------------------------------
   // The vertex and pixel stages
@@ -460,7 +454,7 @@ export function createStrandPass({
   // each triangle, so no pixel runs the path or the stripes again.
   const energy = strandProfile(strand.distance, varying(widthHere))
     .mul(varying(brightness))
-    .mul(tuning.strandEnergy);
+    .mul(STRAND_ENERGY);
 
   const material = new NodeMaterial();
 

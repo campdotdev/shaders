@@ -18,12 +18,9 @@ import {
   Section,
   SelectInput,
   SliderInput,
-  usePropValue,
-  useSetProp,
   useSnapshot,
 } from '@/components/controls';
 import { DemoPoster } from '@/components/DemoPoster';
-import textButtonStyles from '@/components/text-button/text-button.module.css';
 import { VisualTestPause } from '@/lib/visualTestHooks';
 
 import styles from './demo.module.css';
@@ -75,26 +72,6 @@ function RibbonDemo() {
   );
 }
 
-/**
- * TEMPORARY (build-phase tuning only): plays the intro again. Each press
- * adds 1 to `introReplay`, which the scene keys the Ribbon on, so a new
- * Ribbon mounts and its intro starts over. Removed at the defaults gate.
- */
-function ReplayIntroButton() {
-  const replays = usePropValue<number>('introReplay');
-  const setProp = useSetProp();
-
-  return (
-    <button
-      className={`${textButtonStyles.box} ${textButtonStyles.button}`}
-      onClick={() => setProp('introReplay', replays + 1)}
-      type="button"
-    >
-      Replay intro
-    </button>
-  );
-}
-
 /** The panel's controls without the panel around them. */
 function RibbonFields() {
   return (
@@ -126,101 +103,6 @@ function RibbonFields() {
       </Section>
       <Section title="Pulse">
         <SelectInput label="Hover pulse" options={ON_OFF_OPTIONS} path="hoverPulse" />
-      </Section>
-      {/* TEMPORARY (build-phase tuning only). Removed at the defaults gate. */}
-      <Section title="Tuning (dev)">
-        <SliderInput label="Sway 2 ratio" max={4} min={1} path="tuning.swayRatio2" step={0.01} />
-        <SliderInput label="Sway 2 share" max={0.5} min={0} path="tuning.swayShare2" step={0.01} />
-        <SliderInput label="Sway 3 ratio" max={6} min={1} path="tuning.swayRatio3" step={0.01} />
-        <SliderInput label="Sway 3 share" max={0.5} min={0} path="tuning.swayShare3" step={0.01} />
-        <SliderInput label="Depth sway" max={1} min={0} path="tuning.depthSway" step={0.01} />
-        <SliderInput
-          label="Spacing shift"
-          max={0.1}
-          min={0}
-          path="tuning.spacingShift"
-          step={0.001}
-        />
-        <SliderInput label="Wobble size" max={0.05} min={0} path="tuning.wobbleSize" step={0.001} />
-        <SliderInput label="Wobble rate" max={12} min={0} path="tuning.wobbleRate" step={0.1} />
-        <SliderInput
-          label="Brightness spread"
-          max={1}
-          min={0}
-          path="tuning.brightnessSpread"
-          step={0.01}
-        />
-        <SliderInput
-          label="Strand energy"
-          max={2}
-          min={0.02}
-          path="tuning.strandEnergy"
-          step={0.01}
-        />
-        <SliderInput label="Exposure" max={5} min={0.1} path="tuning.exposure" step={0.01} />
-        <SliderInput label="Peak" max={5} min={1} path="tuning.peak" step={0.01} />
-        <SliderInput label="Near widen" max={2} min={0} path="tuning.nearWiden" step={0.01} />
-        <SliderInput label="Near brighten" max={2} min={0} path="tuning.nearBrighten" step={0.01} />
-        <SliderInput label="Deep shade" max={1} min={0} path="tuning.deepShade" step={0.01} />
-        <SliderInput
-          label="Stripe softness"
-          max={1}
-          min={0.01}
-          path="tuning.stripeSoftness"
-          step={0.01}
-        />
-        <SliderInput label="Ink density" max={20} min={0.2} path="tuning.inkDensity" step={0.1} />
-        <SliderInput label="Sample count" max={721} min={16} path="tuning.sampleCount" step={1} />
-        <SliderInput label="Pulse speed" max={8} min={0.05} path="tuning.pulseSpeed" step={0.05} />
-        <SliderInput label="Pulse tail" max={3} min={0.01} path="tuning.pulseTail" step={0.01} />
-        <SliderInput label="Pulse life" max={8} min={0.1} path="tuning.pulseLife" step={0.05} />
-        <SliderInput label="Pulse gain" max={10} min={1} path="tuning.pulseGain" step={0.1} />
-        <SliderInput label="Pulse stagger" max={6} min={0} path="tuning.pulseStagger" step={0.05} />
-        <SliderInput label="Pulse reach" max={200} min={1} path="tuning.pulseReach" step={1} />
-        <SliderInput
-          label="Pulse scatter"
-          max={0.5}
-          min={0}
-          path="tuning.pulseScatter"
-          step={0.005}
-        />
-        <SliderInput
-          label="Pulse unevenness"
-          max={1}
-          min={0}
-          path="tuning.pulseUnevenness"
-          step={0.01}
-        />
-        <SliderInput
-          label="Intro seconds"
-          max={6}
-          min={0.2}
-          path="tuning.introSeconds"
-          step={0.05}
-        />
-        <SliderInput label="Intro stagger" max={3} min={0} path="tuning.introStagger" step={0.05} />
-        <SliderInput
-          label="Intro softness"
-          max={1}
-          min={0}
-          path="tuning.introSoftness"
-          step={0.005}
-        />
-        <SliderInput
-          label="Intro head gain"
-          max={10}
-          min={1}
-          path="tuning.introHeadGain"
-          step={0.1}
-        />
-        <SliderInput
-          label="Intro head length"
-          max={1}
-          min={0}
-          path="tuning.introHeadLength"
-          step={0.005}
-        />
-        <ReplayIntroButton />
       </Section>
     </>
   );

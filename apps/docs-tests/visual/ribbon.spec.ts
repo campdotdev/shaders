@@ -3,7 +3,8 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { type CanvasPixels, readCanvasPixels, waitForShader } from './helpers';
 
-// The Ribbon on its component page, at the page's defaults. Its strands are
+// The Ribbon on its component page, at the page's defaults, with the Bloom
+// the demo stacks above it in glow mode. Its strands are
 // a mesh drawn in a pre-pass, and the Source's quad turns their summed
 // colored light into light in glow mode and into ink in ink mode. Headless
 // Chromium runs the WebGL2 fallback, so this is the check that the pre-pass
@@ -109,32 +110,39 @@ test('Ribbon — dark gaps separate the strands', async ({ page }) => {
   expect(Math.max(...counts), 'most strands one column crosses').toBeGreaterThanOrEqual(8);
 });
 
+// A pixel whose weakest channel is this bright, as light, has burnt out to
+// white.
+const BURNT_OUT = 0.9;
+
 // Where the twist turns the ribbon edge-on, its strands pile into a knot.
 // A lone strand keeps its stripe's color, which is strong in one or two
 // channels and weak in the rest. A knot burns out to white, where all three
 // channels reach the display's limit. So a pixel's weakest channel shows a
-// knot in either of the default stripe colors, and each column's brightest
-// weakest-channel is measured here. On macOS the knots reached 1 against a
-// median column of 0.42.
+// knot in either of the default stripe colors.
+//
+// The demo stacks Bloom above the Ribbon, and the glow lifts a thin line of
+// the near strands to white along most of the ribbon. A knot's white core
+// is many pixels tall, so each column's count of burnt-out pixels is
+// measured here. On macOS the tallest core was 12 pixels against a median
+// column of 1.
 test('Ribbon — the knots burn brighter than the rest', async ({ page }) => {
   await loadRibbon(page);
 
   const { width, height, rgb } = await readCanvasPixels(page);
-  const whitest = Array.from({ length: width }, (_, x) => {
-    let weakest = 0;
+  const burntOut = Array.from({ length: width }, (_, x) => {
+    let count = 0;
 
     for (let y = 0; y < height; y += 1) {
-      weakest = Math.max(weakest, Math.min(...rgb(x, y).map(toLight)));
+      if (Math.min(...rgb(x, y).map(toLight)) >= BURNT_OUT) count += 1;
     }
 
-    return weakest;
+    return count;
   });
-  const median = [...whitest].sort((a, b) => a - b)[Math.floor(width / 2)]!;
+  const median = [...burntOut].sort((a, b) => a - b)[Math.floor(width / 2)]!;
+  const tallest = Math.max(...burntOut);
 
-  expect(median, 'the median column is lit').toBeGreaterThan(0.1);
-  expect(Math.max(...whitest), 'whitest column against the median').toBeGreaterThanOrEqual(
-    median * 2,
-  );
+  expect(tallest, 'the tallest burnt-out core, in pixels').toBeGreaterThanOrEqual(6);
+  expect(tallest, 'tallest core against the median column').toBeGreaterThanOrEqual(median * 3);
 });
 
 // ---- Ink mode

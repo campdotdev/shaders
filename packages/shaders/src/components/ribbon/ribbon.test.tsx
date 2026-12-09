@@ -413,22 +413,6 @@ describe('Ribbon intro', () => {
   });
 });
 
-// TEMPORARY: the tuning rig. Removed at the defaults gate.
-describe('Ribbon tuning', () => {
-  it('rebuilds the strand mesh when the sample count changes, and not for a uniform', () => {
-    const renderer = makeRenderer();
-    const scene = makeScene(renderer);
-    const { rerender } = render(<Ribbon tuning={{ peak: 2 }} />, { wrapper: scene.Wrapper });
-    const first = scene.livePrePasses()[0]!;
-
-    rerender(<Ribbon tuning={{ peak: 3 }} />);
-    expect(scene.livePrePasses()).toEqual([first]);
-
-    rerender(<Ribbon tuning={{ peak: 3, sampleCount: 101 }} />);
-    expect(scene.livePrePasses()[0]).not.toBe(first);
-  });
-});
-
 // The Ribbon has no other way to draw its strands, so without float targets
 // it draws them into 8 bits, where a crossing clips at 1 (ADR 0008).
 describe('Ribbon without half-float targets', () => {

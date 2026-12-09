@@ -162,34 +162,21 @@ export function BloomShader({ threshold, radius, strength }: BloomShaderProps) {
   // callback again each time it rebuilds, with a new sampleBeneath.
   useResample(
     (sampleBeneath) => {
-      // What the chain blurs. uv() here is the 0..1 position of a texel of
-      // the chain's first level. That level is half the canvas's size, so
-      // each texel sits where four of the canvas's pixels meet, and those
-      // pixels' centers are a quarter of a texel out along each diagonal.
-      // One read at each center returns that pixel alone. The bright pass
-      // runs on each read, and the four results are averaged.
-      //
-      // The order matters. One read at the texel's own position would
-      // return the average of the four pixels, and a lone bright pixel,
-      // such as one of Swells' glints, would drop to a quarter of its
-      // brightness before the bright pass saw it and fall below the
-      // threshold. Run per pixel, the bright pass keeps it, and the average
-      // then spreads its light over the texel.
-      //
-      // Every read goes through sampleBeneath, so each resample mounted
-      // beneath Bloom shapes the glow as it shapes the image. They run four
-      // times per texel here, which is once per pixel of the canvas.
       const brightAt = (offsetX: number, offsetY: number) =>
         keepBright(
-          sampleBeneath(uv().add(vec2(offsetX, offsetY).mul(chain.firstTexel))),
+          sampleBeneath(uv().add(vec2(offsetX, offsetY).mul(chain.brightTexel))),
           thresholdUniform,
         );
 
+      // Extract at every scene pixel. The four reads cover its corners,
+      // keeping the soft bright pass centered on thin strands. Applying
+      // the threshold here gives every subsequent blur the same field
+      // of light whichever pair of rows a strand happens to cross.
       chain.setSource(
-        brightAt(-0.25, -0.25)
-          .add(brightAt(0.25, -0.25))
-          .add(brightAt(-0.25, 0.25))
-          .add(brightAt(0.25, 0.25))
+        brightAt(-0.5, -0.5)
+          .add(brightAt(0.5, -0.5))
+          .add(brightAt(-0.5, 0.5))
+          .add(brightAt(0.5, 0.5))
           .mul(0.25),
       );
 

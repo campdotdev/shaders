@@ -19,15 +19,9 @@ import { useResize } from '../../react/hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { useStaticSceneHint } from '../../react/hooks/use-static-hint/use-static-hint.js';
 import { parseColor } from '../shared/color.js';
+import { INTRO_SECONDS, INTRO_STAGGER } from './intro.js';
 import { createPulseSlots } from './pulses.js';
 import { createStrandPass } from './strands.js';
-import {
-  DEFAULT_SAMPLE_COUNT,
-  RIBBON_TUNING_DEFAULTS,
-  type RibbonTuning,
-  type RibbonTuningUniforms,
-  useRibbonTuning,
-} from './tuning.js';
 import { useHoverPulses } from './use-hover-pulses.js';
 
 // How fast the ribbon's waves drift at a `speed` of 1, as a multiple of
@@ -44,6 +38,32 @@ const DRIFT_PACE = 0.15;
 // glance, like the waves' drift. Higher makes a `stripeDrift` of 1
 // livelier.
 const STRIPE_PACE = 0.08;
+
+// The four constants below were set by eye at the defaults gate (SHA-337).
+
+// How fast energy turns into light in glow mode. Energy is the Ribbon's
+// word for the strands' summed light before a curve shapes it. The tone
+// curve reaches about 63% of its peak where energy x EXPOSURE is 1. Higher
+// brightens the lone strands and makes more of each knot burn out to white.
+const EXPOSURE = 1.2;
+
+// The most light the tone curve can give, where 1 is the brightest a
+// display shows. Above 1 the knots keep light in reserve for a Bloom
+// stacked above the Ribbon. Lower flattens the knots toward the strands
+// around them.
+const PEAK = 2.5;
+
+// Ink mode only: how fast energy turns into coverage. Coverage reaches
+// about 63% where energy x INK_DENSITY is 1. Higher makes each strand a
+// more solid line and fills the knots in sooner. Lower thins the ink toward
+// a wash.
+const INK_DENSITY = 4;
+
+// How many points along each strand the mesh holds. The ribbon is drawn as
+// straight segments between them, so more follow a tight bend more smoothly
+// and cost more vertices. At 361 a segment is a few pixels long on a wide
+// canvas.
+const SAMPLE_COUNT = 361;
 
 /** Whether a rate is a literal 0. An animation signal might move later, so it never counts. */
 const isStill = (rate: AnimatableProp<number>) => typeof rate === 'number' && rate === 0;
@@ -133,11 +153,7 @@ function useRibbonQuad() {
  * Build the material for the Ribbon's quad: read the strands' texture and
  * turn it into light for glow or into ink. The caller disposes it.
  */
-function createQuadMaterial(
-  mode: RibbonMode,
-  strandTexture: Texture,
-  tuning: RibbonTuningUniforms,
-): MeshBasicNodeMaterial {
+function createQuadMaterial(mode: RibbonMode, strandTexture: Texture): MeshBasicNodeMaterial {
   // One quad that covers the canvas. uv() is the pixel's 0..1 position on
   // it, and the strands' texture is the canvas's size, so each pixel reads
   // the texel the strands drew at that same spot.
@@ -176,21 +192,19 @@ function createQuadMaterial(
     // The sum has no upper limit: a knot can reach 10 or more. The tone
     // curve squeezes it into 0..peak:
     //
-    //   light = peak x (1 - exp(-summed x exposure))
+    //   light = PEAK x (1 - exp(-summed x EXPOSURE))
     //
     // exp(-x) is 1 at x = 0 and falls toward 0 as x grows, so the light
     // is 0 with nothing summed, rises almost in a straight line while the
-    // sum is small, and levels off at peak. It can never pass peak, so a
+    // sum is small, and levels off at PEAK. It can never pass PEAK, so a
     // knot doesn't clip to a flat blob the way the raw sum would.
     //
     // The sum is a color, so the curve runs once per channel, each on its
     // own amount. A lone strand sums to little, where the curve is still
     // a straight line, so its light is its own stripe's color. In a knot
-    // every channel has leveled off at peak, the weak ones later than the
+    // every channel has leveled off at PEAK, the weak ones later than the
     // strong ones, so the knot burns out through a pale tint to white.
-    //
-    // exposure and peak are feel constants, described in ./tuning.ts.
-    const light = exp(summed.negate().mul(tuning.exposure)).oneMinus().mul(tuning.peak);
+    const light = exp(summed.negate().mul(EXPOSURE)).oneMinus().mul(PEAK);
 
     // Light covers nothing, so its alpha is 0, and the blend above comes
     // to color + beneath: the light adds to the Source under the Ribbon
@@ -205,15 +219,14 @@ function createQuadMaterial(
     // still white, but ink shows. So the energy becomes coverage, the
     // share of the pixel the ink hides, from 0 to 1:
     //
-    //   coverage = 1 - exp(-energy x inkDensity)
+    //   coverage = 1 - exp(-energy x INK_DENSITY)
     //
     // The same curve as the glow's, for the same reason: energy has no
     // upper limit and coverage must stop at 1. A lone strand covers part
     // of its pixels, and a knot levels off at solid ink. It is also how
     // real layers of ink stack: each one hides the same share of what
-    // still shows through. inkDensity is a feel constant, described in
-    // ./tuning.ts.
-    const coverage = exp(energy.negate().mul(tuning.inkDensity)).oneMinus();
+    // still shows through.
+    const coverage = exp(energy.negate().mul(INK_DENSITY)).oneMinus();
 
     // The ink's color. `summed` is color times energy, added up, so
     // dividing by the energy, added up, takes the energy back out: what
@@ -341,8 +354,6 @@ export interface RibbonShaderProps {
    * motion.
    */
   intro: boolean;
-  /** TEMPORARY (build-phase tuning only). Removed at the defaults gate. */
-  tuning?: RibbonTuning;
 }
 
 export function RibbonShader({
@@ -363,7 +374,6 @@ export function RibbonShader({
   depthContrast,
   hoverPulse,
   intro,
-  tuning,
 }: RibbonShaderProps) {
   const shaderContext = useShaderContext();
 
@@ -390,22 +400,16 @@ export function RibbonShader({
   const twistPhase = useAnimatableSpeed(twistRoll);
   const stripePhase = useAnimatableSpeed(stripeDrift);
 
-  // TEMPORARY: the feel constants as uniforms, and the one that isn't.
-  const tuningUniforms = useRibbonTuning(tuning);
-  const sampleCount = tuning?.sampleCount ?? DEFAULT_SAMPLE_COUNT;
-
   // The intro's clock (ADR 0007): a uniform that runs 0 to 1 over the
   // intro, once per mount. The strands' vertex stage draws each strand in
   // from it ("The intro" in ./strands.ts). The clock asks for a frame on
   // every tick until it lands, so the intro plays on a parked scene too.
   //
   // The whole intro is one strand's travel plus the wait of the strand
-  // that starts last. TEMPORARY: both come from the tuning rig.
-  const introSeconds = tuning?.introSeconds ?? RIBBON_TUNING_DEFAULTS.introSeconds;
-  const introStagger = tuning?.introStagger ?? RIBBON_TUNING_DEFAULTS.introStagger;
+  // that starts last.
   const { progress: introProgress, isPlaying: isIntroPlaying } = useIntroClock({
     intro,
-    seconds: introSeconds + introStagger,
+    seconds: INTRO_SECONDS + INTRO_STAGGER,
   });
 
   // Once the intro has landed, and with all three rates at a literal 0,
@@ -442,7 +446,6 @@ export function RibbonShader({
     width: widthUniform,
     curl: curlUniform,
     phasesNow,
-    tuning: tuningUniforms,
   });
 
   // The quad, mounted once and kept across strand rebuilds. It stays hidden
@@ -453,10 +456,9 @@ export function RibbonShader({
   // ---------------------------------------------
   // Mount the pre-pass and the quad's material
   // ---------------------------------------------
-  // Runs once per mount, and again only when the strand count, the sample
-  // count, or the mode changes. The counts set how many vertices the strand
-  // mesh holds, and the mode picks which math the quad's material is built
-  // from. Everything else flows through uniforms. The pass and the material are
+  // Runs once per mount, and again only when the strand count or the mode
+  // changes. The count sets how many vertices the strand mesh holds, and
+  // the mode picks which math the quad's material is built from. Everything else flows through uniforms. The pass and the material are
   // created and disposed here together, so a Strict Mode remount builds
   // fresh ones (the Strict Mode gotcha in docs/agents/tsl.md).
   useEffect(() => {
@@ -469,7 +471,7 @@ export function RibbonShader({
       shaderContext,
       resize,
       strandCount,
-      sampleCount,
+      sampleCount: SAMPLE_COUNT,
       shape: {
         strandWidth: strandWidthUniform,
         width: widthUniform,
@@ -492,12 +494,11 @@ export function RibbonShader({
       twistPhase,
       pulses,
       introProgress,
-      tuning: tuningUniforms,
     });
 
     if (strands === null) return;
 
-    const material = createQuadMaterial(mode, strands.texture, tuningUniforms);
+    const material = createQuadMaterial(mode, strands.texture);
 
     mesh.material = material;
     mesh.visible = true;
@@ -517,7 +518,6 @@ export function RibbonShader({
     meshRef,
     resize,
     strandCount,
-    sampleCount,
     mode,
     strandWidthUniform,
     widthUniform,
@@ -534,7 +534,6 @@ export function RibbonShader({
     stripePhase,
     pulses,
     introProgress,
-    tuningUniforms,
   ]);
 
   return null;

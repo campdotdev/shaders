@@ -8,7 +8,16 @@
 // what a threshold above 1 keeps.
 import { useState } from 'react';
 
-import { Bloom, DotField, ShaderMonitor, ShaderScene, Swells } from '@camp-dev/shaders';
+import {
+  Bloom,
+  DotField,
+  Ribbon,
+  ShaderMonitor,
+  ShaderScene,
+  Swells,
+  useBasePassUv,
+} from '@camp-dev/shaders';
+import { vec2 } from 'three/tsl';
 
 import neonMotel from '@/components/photo/neon-motel.webp';
 import { PhotoSource, usePhoto } from '@/components/photo/photo-source';
@@ -68,6 +77,14 @@ function Slider({ label, max, value, onChange }: SliderProps) {
   );
 }
 
+// Move the complete strand image across Bloom's sampling grid without
+// changing the ribbon's shape, colors or animation phase.
+function ShiftRibbon({ offset }: { offset: number }) {
+  useBasePassUv((coordinate) => coordinate.add(vec2(0, offset)), [offset]);
+
+  return null;
+}
+
 export default function ProbeScene() {
   const [threshold, setThreshold] = useState(() => queryNumber('threshold', 0.3));
   const [radius, setRadius] = useState(() => queryNumber('radius', 0.5));
@@ -89,6 +106,28 @@ export default function ProbeScene() {
       }}
     >
       <ShaderScene>
+        {source === 'ribbon' && (
+          <>
+            <Ribbon intro={false} />
+            <ShiftRibbon offset={queryNumber('offsetY', 0)} />
+          </>
+        )}
+        {source === 'line' ? (
+          <Ribbon
+            angle={1.5}
+            colors={['#7090ff', '#7090ff']}
+            depthContrast={0}
+            intro={false}
+            speed={0}
+            strandCount={1}
+            strandWidth={3}
+            stripeDrift={0}
+            swing={0}
+            twist={0}
+            twistRoll={0}
+            width={0}
+          />
+        ) : null}
         {source === 'swells' ? <Swells /> : null}
         {source === 'dots' ? <DotField /> : null}
         {source === null ? <PhotoSource photo={photo} /> : null}
