@@ -177,21 +177,28 @@ export function marchHeightMap(
     // maxHeight after drop / -direction.y units, and the march starts
     // there. max() keeps an origin already under maxHeight at 0, and min()
     // keeps a ray that skims the horizon from starting past maxDistance,
-    // where the caller's height function may have nothing to read. A ray
-    // heading level or up can meet ground only while it is under maxHeight,
-    // and it climbs the -drop units to it over -drop / direction.y units,
-    // so the march stops there. From an origin above maxHeight that
-    // distance is 0: the first step ends the loop, and the ray counts as a
-    // miss because it stopped far above the ground. The 1e-6 keeps a level
-    // ray from dividing by 0.
+    // where the caller's height function may have nothing to read.
+    //
+    // A ray heading level or up from above maxHeight never comes down to
+    // it. Its reach is 0: the first step ends the loop, and the ray counts
+    // as a miss because it stopped far above the ground. A ray heading up
+    // from at or under maxHeight can meet ground only until it climbs the
+    // -drop units to it, over -drop / direction.y units, so the march stops
+    // there. A level ray at or under maxHeight never climbs past it, so it
+    // keeps the full maxDistance. The 1e-6 is what counts as level, and it
+    // keeps the divide away from 0.
     if (options.maxHeight !== undefined) {
       const drop = origin.y.sub(float(options.maxHeight)).toVar();
 
       If(direction.y.lessThan(0), () => {
         travelled.assign(min(max(drop, 0).div(direction.y.negate()), maxDistance));
-      }).Else(() => {
-        reach.assign(min(reach, max(drop.negate(), 0).div(max(direction.y, 1e-6))));
-      });
+      })
+        .ElseIf(drop.greaterThan(0), () => {
+          reach.assign(0);
+        })
+        .ElseIf(direction.y.greaterThan(1e-6), () => {
+          reach.assign(min(reach, drop.negate().div(direction.y)));
+        });
     }
 
     // The furthest point along the ray the march has measured above the
