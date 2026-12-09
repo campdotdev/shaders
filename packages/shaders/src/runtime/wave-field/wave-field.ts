@@ -532,8 +532,8 @@ export function createWaveField(
   // Release both targets and forget the simulation state. Nothing recreates the
   // targets but resize, so from every other caller this is the field going
   // inert for good: `texture` reads null and each later call is a no-op.
-  // The consumer renders as identity from there; it owns the one
-  // development-only log, not this module.
+  // The consumer renders as identity from there; it owns the
+  // development-only note about going inert, not this module.
   const dropField = () => {
     read?.dispose();
     write?.dispose();
@@ -571,11 +571,15 @@ export function createWaveField(
   };
 
   // Run a frame's passes with the renderer's bound target restored after,
-  // in a finally block so a draw that throws (a lost device) cannot leave
-  // the scene rendering into the field's target. The throw itself is
-  // swallowed and the field dropped, so a scheduler client stepping it
-  // never breaks the scene's frame loop. `flatten` clears the field whatever
-  // the settle model says.
+  // in a finally block so a draw that throws cannot leave the scene
+  // rendering into the field's target. The throw stops here and the field
+  // is dropped, so a scheduler client stepping it never breaks the scene's
+  // frame loop. `flatten` clears the field whatever the settle model says.
+  //
+  // A lost device is expected, and the scene reports it. Any other throw is
+  // a bug, most often a material three could not build, and it leaves the
+  // water flat. So it is logged: without the log the only sign is a ripple
+  // that never shows.
   const runPasses = (stamp: boolean, substeps: number, flatten = false) => {
     const previousTarget = renderer.getRenderTarget();
 
@@ -595,7 +599,8 @@ export function createWaveField(
         settleActivity = 0;
         carry = 0;
       }
-    } catch {
+    } catch (error) {
+      if (!isDeviceLost(renderer)) console.error('[shaders] the wave field failed to draw:', error);
       becomeInert();
     } finally {
       renderer.setRenderTarget(previousTarget);
