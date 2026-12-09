@@ -1170,12 +1170,14 @@ export function SwellsShader({
       // either lies past the texture. A shadow ray runs from the surface to
       // the end of its reach. The camera's ray runs from the ground under
       // the camera to MAX_DISTANCE along the ray, or to where the ray comes
-      // down to height 0 if that is nearer: no swell dips below 0, so the
-      // ray meets the ground by then. The origin's height over the ray's
-      // fall per unit is that distance, and the 1e-4 keeps a level ray from
-      // dividing by 0. Without the nearer end, a ray aimed past straight
-      // down would count as leaving the texture MAX_DISTANCE behind the
-      // camera, though it meets the ground a few units away.
+      // down to the lowest the ground gets if that is nearer, because the
+      // ray meets the ground by then. The lowest ground is height 0, or
+      // below it by a negative `relief` or `ripples`, which sink the surface
+      // instead of raising it. The origin's height above that, over the
+      // ray's fall per unit, is the distance, and the 1e-4 keeps a level
+      // ray from dividing by 0. Without the nearer end, a ray aimed past
+      // straight down would count as leaving the texture MAX_DISTANCE behind
+      // the camera, though it meets the ground a few units away.
       //
       // The bounds sit a texel and a half in from each edge: half a texel
       // so the filter still has a texel on both sides, and one more for the
@@ -1221,8 +1223,11 @@ export function SwellsShader({
         return fields;
       };
       const rayDirection = vec3(ray.direction);
-      const groundLevelAt = vec3(ray.origin).y.div(max(rayDirection.y.negate(), 1e-4));
-      const marchEnd = min(groundLevelAt, MAX_DISTANCE);
+      const lowestGround = min(limitedRelief, 0).add(min(rippleAmplitude, 0));
+      const lowestGroundAt = vec3(ray.origin)
+        .y.sub(lowestGround)
+        .div(max(rayDirection.y.negate(), 1e-4));
+      const marchEnd = min(lowestGroundAt, MAX_DISTANCE);
       const marchInline = leavesField(
         cameraGround,
         cameraGround.add(vec2(rayDirection.x, rayDirection.z).mul(marchEnd)),
