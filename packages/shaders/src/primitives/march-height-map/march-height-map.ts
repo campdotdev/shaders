@@ -272,17 +272,22 @@ export function marchHeightMap(
       travelled.assign(above);
     });
 
-    return vec2(travelled, crossed);
+    return vec3(travelled, crossed, reach);
   })().toVar();
 
   const distance = march.x;
   const crossed = march.y;
+  const reach = march.z;
 
   // ---------------------------------------------
   // Read the hit
   // ---------------------------------------------
-  // A hit stopped short of maxDistance, and either crossed the ground or
-  // ended close to it. A ray that grazes far terrain closes in slowly and
+  // A hit stopped short of the march's reach, and either crossed the ground
+  // or ended close to it. The reach is maxDistance, or where a ray heading
+  // up climbs past maxHeight if that is nearer. A ray that left past either
+  // is a miss even when it ended within the tolerance of the ground: the
+  // tolerance grows with distance, so far out it is wider than the gap a
+  // shallow ray leaves under maxHeight. A ray that grazes far terrain closes in slowly and
   // can use up every step a little above the ground without crossing, so
   // the near-ground test is looser than the stop test. A ray that ran out
   // of steps well above the ground, as one aimed just over the horizon
@@ -295,7 +300,7 @@ export function marchHeightMap(
   const position = vec3(ray.origin).add(vec3(ray.direction).mul(distance)).toVar();
   const endClearance = position.y.sub(heightAt(vec2(position.x, position.z))).toVar();
   const nearGround = step(0, endClearance).mul(step(endClearance, distance.mul(HIT_TOLERANCE)));
-  const hit = step(distance, maxDistance).mul(max(crossed, nearGround));
+  const hit = step(distance, reach).mul(max(crossed, nearGround));
 
   // ---------------------------------------------
   // The normal from the slope
