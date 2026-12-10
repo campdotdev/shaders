@@ -8,6 +8,9 @@
 // band on Swells' horizon (SHA-344): its own cost is this page with the flag
 // less the page without it. `?bloom` mounts Bloom on top at its defaults
 // (SHA-91), and its cost is read the same way. Read after the intro lands, about 3 seconds in.
+// `?fullscreen` fills the window instead, the largest canvas a page can
+// give Swells. A number in the query string overrides that Swells prop, as
+// in `?shadows=0&tilt=4`, to read what a setting costs.
 import { useState } from 'react';
 
 import {
@@ -39,7 +42,13 @@ interface Settings {
   baseline: boolean;
   shimmer: boolean;
   bloom: boolean;
+  fullscreen: boolean;
+  overrides: Record<string, number>;
 }
+
+// The page's own query parameters, described above. Every other
+// `?name=number` pair is a Swells prop.
+const PAGE_PARAMS = new Set(['dpr', 'still', 'baseline', 'shimmer', 'bloom', 'fullscreen']);
 
 const readSettings = (): Settings => {
   const search = new URLSearchParams(window.location.search);
@@ -50,6 +59,14 @@ const readSettings = (): Settings => {
     baseline: search.has('baseline'),
     shimmer: search.has('shimmer'),
     bloom: search.has('bloom'),
+    fullscreen: search.has('fullscreen'),
+    overrides: Object.fromEntries(
+      [...search]
+        .filter(
+          ([name, raw]) => !PAGE_PARAMS.has(name) && raw !== '' && Number.isFinite(Number(raw)),
+        )
+        .map(([name, raw]): [string, number] => [name, Number(raw)]),
+    ),
   };
 };
 
@@ -68,7 +85,11 @@ function KeepDrawing() {
 const query = (dpr: number) => `?dpr=${dpr}`;
 
 export default function BenchmarkScene() {
-  const [{ pixelRatio, still, baseline, shimmer, bloom }] = useState(readSettings);
+  const [{ pixelRatio, still, baseline, shimmer, bloom, fullscreen, overrides }] =
+    useState(readSettings);
+  const frame = fullscreen
+    ? ({ position: 'fixed', inset: 0 } as const)
+    : ({ position: 'relative', width: WIDTH, height: HEIGHT } as const);
 
   return (
     <div style={{ padding: 24, background: '#000', color: '#fff', minHeight: '100vh' }}>
@@ -83,10 +104,10 @@ export default function BenchmarkScene() {
         <a href={`${query(pixelRatio)}&shimmer`}>shimmer</a> ·{' '}
         <a href={`${query(pixelRatio)}&bloom`}>bloom</a>
       </p>
-      <div style={{ position: 'relative', width: WIDTH, height: HEIGHT }}>
+      <div style={frame}>
         <ShaderScene maxDPR={pixelRatio}>
           <LinearGradient />
-          {baseline ? null : <Swells swellSpeed={still ? 0 : undefined} />}
+          {baseline ? null : <Swells swellSpeed={still ? 0 : undefined} {...overrides} />}
           {shimmer ? <HeatShimmer band bandPosition={SWELLS_HORIZON} /> : null}
           {bloom ? <Bloom /> : null}
           <KeepDrawing />
