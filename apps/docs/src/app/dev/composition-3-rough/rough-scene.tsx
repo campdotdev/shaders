@@ -2,9 +2,10 @@
 
 // Hand-written scene that tests composition 3's direction, dunes at dusk
 // (SHA-317): a camera glides over sand toward a low sun, from existing
-// Sources and Effects only. This is the Dusk preset, at the homepage hero's
-// 1636 by 696 CSS pixel proportions, the size the Gallery's GPU budget is
-// measured at. Each place the stack falls short is a sub-issue of SHA-317.
+// Sources and Effects only. It holds the Dusk preset, which is the default,
+// and White sands (SHA-368), at the homepage hero's 1636 by 696 CSS pixel
+// proportions, the size the Gallery's GPU budget is measured at. Each place
+// the stack falls short is a sub-issue of SHA-317.
 import { useState } from 'react';
 
 import {
@@ -22,15 +23,20 @@ import {
   type SwellsProps,
 } from '@camp-dev/shaders';
 
-// Shaped like a composition document's stack, keyed by entry id, in the
-// brief's order: the sky, the sun's glow, the surface, the bloom, then the
-// grain.
+// Shaped like a composition document's stack and presets, keyed by entry id,
+// in the brief's order: the sky, the sun's glow, the surface, the bloom, then
+// the grain.
 interface StackProps {
   sky: LinearGradientProps;
   glow: RadialGradientProps;
   swells: SwellsProps;
   bloom: BloomProps;
   grain: GrainProps;
+}
+
+interface Preset {
+  name: string;
+  props: { [Id in keyof StackProps]?: Partial<StackProps[Id]> };
 }
 
 // ---------------------------------------------
@@ -66,6 +72,7 @@ const HORIZON_COLOR = 'oklch(0.80 0.13 50)';
 // ---------------------------------------------
 // The stack's props
 // ---------------------------------------------
+// The Dusk preset. White sands below overrides some of these.
 const STACK_PROPS: StackProps = {
   // Peach at the horizon, through rose, to violet at the top. A sunset
   // spans more hue than the site's 60 degree guide for a gradient. An angle of
@@ -132,12 +139,108 @@ const STACK_PROPS: StackProps = {
   grain: { intensity: 0.06 },
 };
 
+// ---------------------------------------------
+// Presets
+// ---------------------------------------------
+const DEFAULT_PRESET: Preset = { name: 'Dusk', props: {} };
+
+// The color on screen at White sands' horizon: the glow's last stop, which
+// fills the sky outside the wash. Swells' far ground turns to it, as Dusk's
+// turns to HORIZON_COLOR.
+const WHITE_SANDS_HORIZON_COLOR = 'oklch(0.71 0.10 248)';
+
+const PRESETS: Preset[] = [
+  DEFAULT_PRESET,
+  {
+    // The same still dunes at midday: pale gypsum sand under a high light,
+    // with short blue shadows.
+    name: 'White sands',
+    props: {
+      // The sky a glow that fades to transparent would sit over (SHA-365):
+      // pale at the horizon, deepening to the top. The opaque glow hides it,
+      // and switching the glow off shows it.
+      sky: {
+        stops: [
+          { color: 'oklch(0.88 0.04 235)', position: 1 - HORIZON_Y },
+          { color: 'oklch(0.66 0.11 250)', position: 1 },
+        ],
+      },
+      // The sun is far above the canvas's top edge, so only the wash around
+      // it shows. The glow's center sits on the top edge, at the light's
+      // angle, and the ramp ends at radius 0.28, just short of the horizon
+      // below the center. Everything past it is the last stop, so the whole
+      // horizon is one color and hazeColor can match it. The stops sit
+      // closer in lightness than the site's 0.10 guide, to keep the wash
+      // faint.
+      glow: {
+        center: [SUN_X, 0],
+        radius: 0.28,
+        stops: [
+          { color: 'oklch(0.87 0.05 238)', position: 0 },
+          { color: 'oklch(0.78 0.085 244)', position: 0.45 },
+          { color: WHITE_SANDS_HORIZON_COLOR, position: 1 },
+        ],
+      },
+      // A light 45 degrees up reaches both faces of most dunes, so the
+      // shadows are short. The shaded faces are a light blue-gray, because
+      // bright sand bounces light into its own shade, and the warm sand
+      // color keeps the scene from reading as snow. glints rises, for
+      // gypsum's sparkle, and rimGlow drops, because no low sun backlights
+      // the crests.
+      swells: {
+        color: 'oklch(0.96 0.035 88)',
+        glintSize: 0.02,
+        glints: 0.8,
+        hazeColor: WHITE_SANDS_HORIZON_COLOR,
+        lightHeight: 45,
+        rimGlow: 0.2,
+        shadowColor: 'oklch(0.64 0.05 262)',
+        shadows: 0.7,
+        sheen: 0.1,
+        sheenColor: 'oklch(0.99 0.01 95)',
+        skylight: 0.6,
+        swellSpeed: 0,
+      },
+      // Bloom adds light, and this scene is already near white. At Dusk's
+      // threshold of 0.7, and still at 0.95, the lit sand blooms, clips to
+      // white, and turns the wash into a hot spot. Light fades in from half
+      // the threshold, so at 1.2 the lit sand still blooms a little, and
+      // nothing clips.
+      bloom: { threshold: 1.2 },
+    },
+  },
+];
+
+// Loading a preset starts from the stack's props and applies its override, the
+// rule composition presets follow, so every preset is complete.
+const resolve = ({ props }: Preset): StackProps => ({
+  sky: { ...STACK_PROPS.sky, ...props.sky },
+  glow: { ...STACK_PROPS.glow, ...props.glow },
+  swells: { ...STACK_PROPS.swells, ...props.swells },
+  bloom: { ...STACK_PROPS.bloom, ...props.bloom },
+  grain: { ...STACK_PROPS.grain, ...props.grain },
+});
+
+// ---------------------------------------------
+// The query string
+// ---------------------------------------------
 // The query string tunes the scene, to find what a setting costs. `?dpr=2`
 // caps the pixel ratio, as the benchmark routes do, and `?fps=60` caps the
-// frame rate. Every other `?name=number` pair is a prop override. The
-// horizon and the sun's position don't follow an override of `tilt`,
-// `fieldOfView`, or `lightAngle`.
-const PAGE_PARAMS = new Set(['dpr', 'fps']);
+// frame rate. `?preset=white-sands` starts on that preset. Every other
+// `?name=number` pair is a prop override, applied over whichever preset is
+// selected. The horizon and the sun's position don't follow an override of
+// `tilt`, `fieldOfView`, or `lightAngle`.
+const PAGE_PARAMS = new Set(['dpr', 'fps', 'preset']);
+
+/** A preset's name as the query string spells it: "White sands" is `white-sands`. */
+const presetSlug = ({ name }: Preset) => name.toLowerCase().replaceAll(' ', '-');
+
+/** The preset `?preset=` names, or Dusk when it is absent or names none. */
+function initialPreset(): Preset {
+  const slug = new URLSearchParams(window.location.search).get('preset');
+
+  return PRESETS.find((preset) => presetSlug(preset) === slug) ?? DEFAULT_PRESET;
+}
 
 /**
  * The props the query string overrides, keyed by entry id. A bare name is a
@@ -173,6 +276,9 @@ function pageNumber(name: string): number | undefined {
   return Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
+// ---------------------------------------------
+// The toolbar
+// ---------------------------------------------
 // Entry ids in stack order, for the checkboxes that switch an entry off to
 // show what it adds. Bloom is one of the brief's two optional Effects, and
 // the author kept it. The other, HeatShimmer, is out: at a strength low
@@ -192,13 +298,15 @@ const TOOLBAR_STYLE = {
 // Scene
 // ---------------------------------------------
 export default function RoughScene() {
+  const [preset, setPreset] = useState(initialPreset);
   const [hidden, setHidden] = useState<ReadonlySet<keyof StackProps>>(new Set());
   const [overrides] = useState(propOverrides);
   const [maxDPR] = useState(() => pageNumber('dpr'));
   const [maxFPS] = useState(() => pageNumber('fps'));
-  const { sky, glow, grain } = STACK_PROPS;
-  const swells = { ...STACK_PROPS.swells, ...overrides.swells };
-  const bloom = { ...STACK_PROPS.bloom, ...overrides.bloom };
+  const stack = resolve(preset);
+  const { sky, glow, grain } = stack;
+  const swells = { ...stack.swells, ...overrides.swells };
+  const bloom = { ...stack.bloom, ...overrides.bloom };
   const shows = (id: keyof StackProps) => !hidden.has(id);
   const toggle = (id: keyof StackProps) =>
     setHidden((current) => {
@@ -211,6 +319,26 @@ export default function RoughScene() {
 
   return (
     <div style={{ padding: 24, background: '#888', minHeight: '100vh' }}>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        {PRESETS.map((candidate) => (
+          <button
+            aria-pressed={candidate === preset}
+            key={candidate.name}
+            onClick={() => setPreset(candidate)}
+            style={{
+              padding: '6px 12px',
+              border: '1px solid #444',
+              borderRadius: 6,
+              background: candidate === preset ? '#fff' : '#111',
+              color: candidate === preset ? '#000' : '#fff',
+              font: '13px ui-monospace, monospace',
+            }}
+            type="button"
+          >
+            {candidate.name}
+          </button>
+        ))}
+      </div>
       <div style={TOOLBAR_STYLE}>
         {ENTRY_IDS.map((id) => (
           <label key={id} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
