@@ -163,13 +163,14 @@ function propOverrides(): Record<string, Record<string, number>> {
 }
 
 /**
- * A numeric page parameter, such as `?dpr=2`, or none when it is absent,
- * empty, or not a number.
+ * A page parameter that is a number above 0, such as `?dpr=2`, or none when it
+ * is absent or anything else. A pixel ratio of 0 or less would leave the
+ * renderer nothing to draw into.
  */
 function pageNumber(name: string): number | undefined {
-  const raw = new URLSearchParams(window.location.search).get(name);
+  const value = Number(new URLSearchParams(window.location.search).get(name));
 
-  return raw !== null && raw !== '' && Number.isFinite(Number(raw)) ? Number(raw) : undefined;
+  return Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
 // Entry ids in stack order, for the checkboxes that switch an entry off to
