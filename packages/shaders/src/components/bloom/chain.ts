@@ -124,21 +124,26 @@ export function levelSize(widthPx: number, heightPx: number, index: number): [nu
 const readAt = (map: Texture, texel: TexelUniform, offsetX: number, offsetY: number): TSLValue =>
   vec4(texture(map, uv().add(vec2(offsetX, offsetY).mul(texel))));
 
-/**
- * Shrink `map` to half its size: the average of four reads, one texel out
- * along each diagonal. The texel being drawn sits where four of `map`'s
- * texels meet. Each read lands where four more meet, and the linear filter
- * returns the average of those four. So the four reads cover a 4 by 4
- * block of `map`, twice as wide as the 2 by 2 block that falls under this
- * texel. The blocks of neighboring texels overlap, which keeps a small
- * bright spot from flickering as it moves between them.
- */
-const shrink = (map: Texture, texel: TexelUniform): TSLValue =>
-  readAt(map, texel, -1, -1)
-    .add(readAt(map, texel, 1, -1))
-    .add(readAt(map, texel, -1, 1))
-    .add(readAt(map, texel, 1, 1))
-    .mul(0.25);
+const shrink = (map: Texture, texel: TexelUniform): TSLValue => {
+  // At a 2:1 reduction the destination lies between source texels.
+  // The bilinear reads at -2, 0 and 2 each average an adjacent pair.
+  // Weighting the pairs 1:2:1 gives [1, 1, 2, 2, 1, 1] / 8 per axis.
+  // It suppresses both two-row and four-row patterns before halving.
+  const taps = [
+    [-2, 1],
+    [0, 2],
+    [2, 1],
+  ] as const;
+  let sum: TSLValue = vec4(0);
+
+  for (const [x, wx] of taps) {
+    for (const [y, wy] of taps) {
+      sum = sum.add(readAt(map, texel, x, y).mul(wx * wy));
+    }
+  }
+
+  return sum.mul(1 / 16);
+};
 
 /**
  * Read `map`, a smaller level, at this texel's place through a tent filter:
@@ -196,7 +201,7 @@ class ChainDrawNode extends Node {
 
 /** One level of a built chain. */
 interface Level {
-  /** The pass that shrinks the level above into this one. Level 0's draws the bright parts. */
+  /** The pass that shrinks the source into this level. Level 0 reads the bright pass. */
   down: TexturePass;
   /** What `down` draws into. */
   shrunk: Texture;
@@ -211,6 +216,8 @@ interface Level {
 
 /** The levels of a built chain, largest first, and the texture the glow is read from. */
 interface Levels {
+  /** Extract bright light on the scene grid before any level discards pixels. */
+  bright: TexturePass;
   levels: Level[];
   /** The finished glow: the largest level's summed image. */
   glow: Texture;
@@ -238,6 +245,7 @@ function buildLevels(
   source: TSLValue,
   radius: TSLValue,
   firstScale: TSLValue,
+  brightTexel: TexelUniform,
   widthPx: number,
   heightPx: number,
 ): Levels | null {
@@ -249,8 +257,7 @@ function buildLevels(
   // than white survives the chain. The linear filter is what lets one read
   // between texels return the average of the four around it, which both
   // filters above count on.
-  const createPass = (node: TSLValue, index: number): TexturePass => {
-    const [width, height] = levelSize(widthPx, heightPx, index);
+  const createPass = (node: TSLValue, [width, height]: [number, number]): TexturePass => {
     const pass = createTexturePass(renderer, node, {
       width,
       height,
@@ -269,11 +276,19 @@ function buildLevels(
     return null;
   };
 
-  // Down: level 0 draws the bright parts at half the canvas's size, and
-  // each level after shrinks the one before.
+  const bright = createPass(source, [widthPx, heightPx]);
+
+  if (!bright.texture) return fail();
+  fitTexel(brightTexel.value, bright);
+  const first = shrink(bright.texture, brightTexel);
+
+  // Each level filters the bright light before halving its dimensions.
   for (let index = 0; index < count; index += 1) {
     const above = levels.at(-1);
-    const down = createPass(above ? shrink(above.shrunk, uniform(above.texel)) : source, index);
+    const down = createPass(
+      above ? shrink(above.shrunk, uniform(above.texel)) : first,
+      levelSize(widthPx, heightPx, index),
+    );
     const shrunk = down.texture;
 
     if (shrunk === null) return fail();
@@ -350,10 +365,20 @@ function buildLevels(
       below = { image: level.shrunk, texel: level.texel, weight: weightAt(index) };
       continue;
     }
-    const own = vec4(texture(level.shrunk, uv())).mul(weightAt(index));
+    // The images have the same size here. Bilinear reads halfway
+    // between texels give the 1-2-1 tent in four reads. Smoothing each
+    // level's own light before enlarging it softens the ridges that
+    // otherwise move along a strand even with the threshold at zero.
+    const texel = uniform(level.texel);
+    const local = readAt(level.shrunk, texel, -0.5, -0.5)
+      .add(readAt(level.shrunk, texel, 0.5, -0.5))
+      .add(readAt(level.shrunk, texel, -0.5, 0.5))
+      .add(readAt(level.shrunk, texel, 0.5, 0.5))
+      .mul(0.25);
+    const own = local.mul(weightAt(index));
     const up = createPass(
       own.add(tent(below.image, uniform(below.texel)).mul(below.weight)),
-      index,
+      levelSize(widthPx, heightPx, index),
     );
     const summed = up.texture;
 
@@ -362,7 +387,7 @@ function buildLevels(
     below = { image: summed, texel: level.texel, weight: float(1) };
   }
 
-  return below ? { levels, glow: below.image } : fail();
+  return below ? { levels, bright, glow: below.image } : fail();
 }
 
 // ---------------------------------------------
@@ -372,18 +397,12 @@ function buildLevels(
 export interface BloomChain {
   /**
    * Set what the chain blurs: a node for the bright parts of the image,
-   * drawn across the first level by uv(). The output stage hands Bloom the
-   * image again each time it rebuilds, and this takes the new node without
-   * rebuilding the levels.
+   * drawn at native resolution before the first reduction. When the output
+   * stage rebuilds, this replaces the source and reuses the levels.
    */
   setSource: (source: TSLValue) => void;
-  /**
-   * The size of one texel of the first level, in 0..1 across the canvas, as
-   * a vec2 uniform. The first level is half the canvas's size, so one texel
-   * spans two of the canvas's pixels each way. The source uses it to aim
-   * its reads at single pixels.
-   */
-  firstTexel: TexelUniform;
+  /** Size of one bright-pass pixel in canvas coordinates, used to sample its corners. */
+  brightTexel: TexelUniform;
   /** The glow at a 0..1 canvas coordinate, as a node. Transparent black until the chain has drawn. */
   glowAt: (coordinate: TSLValue) => TSLValue;
   /**
@@ -413,6 +432,7 @@ export function createBloomChain(radius: TSLValue, isOn: () => boolean = () => t
     if (!built || !isOn()) return;
     // Down the chain from the largest level, then back up from the
     // second-smallest. Each pass reads the one drawn just before it.
+    built.bright.render();
     for (const level of built.levels) level.down.render();
     for (const level of [...built.levels].reverse()) level.up?.render();
   };
@@ -443,10 +463,8 @@ export function createBloomChain(radius: TSLValue, isOn: () => boolean = () => t
   // and a chain the renderer could not build both read as no glow.
   const ready = uniform(0);
 
-  // The first level's texel size, kept in one uniform for the chain's whole
-  // life, so the source can hold it across a rebuild of the levels.
-  const firstTexelSize = new Vector2(1, 1);
-  const firstTexel = uniform(firstTexelSize);
+  // The bright-pass sampler keeps this uniform across resizes and rebuilds.
+  const brightTexel = uniform(new Vector2(1, 1));
 
   // The first level's scale, which every level's weight is worked out
   // from. It follows the canvas's height, so a resize moves the weights
@@ -456,10 +474,10 @@ export function createBloomChain(radius: TSLValue, isOn: () => boolean = () => t
   return {
     setSource(nextSource) {
       source = nextSource;
-      built?.levels[0]?.down.setNode(nextSource);
+      built?.bright.setNode(nextSource);
     },
 
-    firstTexel,
+    brightTexel,
 
     glowAt: (coordinate) => glowTexture.uv(coordinate).mul(ready),
 
@@ -475,6 +493,7 @@ export function createBloomChain(radius: TSLValue, isOn: () => boolean = () => t
 
       const release = () => {
         if (!built) return;
+        built.bright.dispose();
         for (const level of built.levels) {
           level.down.dispose();
           level.up?.dispose();
@@ -495,12 +514,14 @@ export function createBloomChain(radius: TSLValue, isOn: () => boolean = () => t
       // is built again.
       const fit = ([width, height]: ResizeValue) => {
         const pixelRatio = renderer.getPixelRatio();
-        const widthPx = width * pixelRatio;
-        const heightPx = height * pixelRatio;
+        const widthPx = Math.max(1, Math.round(width * pixelRatio));
+        const heightPx = Math.max(1, Math.round(height * pixelRatio));
 
         firstScale.value = firstLevelScale(heightPx);
 
         if (built?.levels.length === levelCount(heightPx)) {
+          built.bright.resize(widthPx, heightPx);
+          fitTexel(brightTexel.value, built.bright);
           for (const [index, level] of built.levels.entries()) {
             const [levelWidth, levelHeight] = levelSize(widthPx, heightPx, index);
 
@@ -510,23 +531,19 @@ export function createBloomChain(radius: TSLValue, isOn: () => boolean = () => t
           }
         } else {
           release();
-          built = buildLevels(renderer, source, radius, float(firstScale), widthPx, heightPx);
+          built = buildLevels(
+            renderer,
+            source,
+            radius,
+            float(firstScale),
+            brightTexel,
+            widthPx,
+            heightPx,
+          );
           if (built) {
             glowTexture.value = built.glow;
             ready.value = 1;
           }
-        }
-
-        // The first level's texel, as allocated. Without a chain there is no
-        // glow to aim at, so the size it would have had stands in.
-        const first = built?.levels[0];
-
-        if (first) {
-          firstTexelSize.copy(first.texel);
-        } else {
-          const [firstWidth, firstHeight] = levelSize(widthPx, heightPx, 0);
-
-          firstTexelSize.set(1 / firstWidth, 1 / firstHeight);
         }
       };
 

@@ -165,13 +165,15 @@ describe('createBloomChain', () => {
     expect(drawNode.updateBeforeType).toBe(NodeUpdateType.FRAME);
   });
 
-  // 800 device pixels tall is 6 levels: 6 shrinking draws from the largest
+  // The bright pass draws at full size. At 800 device pixels tall
+  // the chain has 6 shrinking draws from the largest
   // level down, then 5 blending draws from the second-smallest back up.
   it('draws down the levels and back up, each into a half-float target', () => {
     const scene = makeScene();
     const { draw } = startChain(scene);
 
     expect(draw()).toEqual([
+      [1600, 800],
       [800, 400],
       [400, 200],
       [200, 100],
@@ -187,8 +189,6 @@ describe('createBloomChain', () => {
     expect(scene.drawnInto.every((target) => target.texture.type === HalfFloatType)).toBe(true);
   });
 
-  // The source aims its reads at single canvas pixels with this.
-  // It follows a resize when the chain next draws, with the levels.
   it('draws an up pass on a canvas too short to halve twice, so its glow is weighted', () => {
     const scene = makeScene();
     const { draw } = startChain(scene);
@@ -197,23 +197,24 @@ describe('createBloomChain', () => {
     scene.resizeCanvas([8, 5, 2]);
 
     expect(draw()).toEqual([
+      [16, 10],
       [8, 5],
       [4, 3],
       [8, 5],
     ]);
   });
 
-  it("reports the first level's texel size, and follows a resize", () => {
-    const scene = makeScene();
+  it("reports the bright pass's texel size, and follows a resize", () => {
+    const scene = makeScene({ maxSide: 4096 });
     const { chain, draw } = startChain(scene);
-    const texel = chain.firstTexel.value;
+    const texel = chain.brightTexel.value;
 
-    expect([texel.x, texel.y]).toEqual([1 / 800, 1 / 400]);
+    expect([texel.x, texel.y]).toEqual([1 / 1600, 1 / 800]);
     scene.resizeCanvas([1600, 800, 2]);
     draw();
 
-    expect(chain.firstTexel.value).toBe(texel);
-    expect([texel.x, texel.y]).toEqual([1 / 1600, 1 / 800]);
+    expect(chain.brightTexel.value).toBe(texel);
+    expect([texel.x, texel.y]).toEqual([1 / 3200, 1 / 1600]);
   });
 
   // createTexturePass clamps a side past the device's limit, so the
@@ -221,22 +222,28 @@ describe('createBloomChain', () => {
   it('sizes the texels to a level the device limit clamped', () => {
     const scene = makeScene({ maxSide: 512 });
     const { chain, draw } = startChain(scene);
-    const texel = chain.firstTexel.value;
+    const texel = chain.brightTexel.value;
 
-    expect(draw()[0]).toEqual([512, 400]);
-    expect([texel.x, texel.y]).toEqual([1 / 512, 1 / 400]);
+    expect(draw().slice(0, 2)).toEqual([
+      [512, 512],
+      [512, 400],
+    ]);
+    expect([texel.x, texel.y]).toEqual([1 / 512, 1 / 512]);
   });
 
   it('sizes the texels to the clamped level after a resize', () => {
     const scene = makeScene({ maxSide: 1024 });
     const { chain, draw } = startChain(scene);
-    const texel = chain.firstTexel.value;
+    const texel = chain.brightTexel.value;
 
-    expect([texel.x, texel.y]).toEqual([1 / 800, 1 / 400]);
+    expect([texel.x, texel.y]).toEqual([1 / 1024, 1 / 800]);
     scene.resizeCanvas([1200, 400, 2]);
 
-    expect(draw()[0]).toEqual([1024, 400]);
-    expect([texel.x, texel.y]).toEqual([1 / 1024, 1 / 400]);
+    expect(draw().slice(0, 2)).toEqual([
+      [1024, 800],
+      [1024, 400],
+    ]);
+    expect([texel.x, texel.y]).toEqual([1 / 1024, 1 / 800]);
   });
 
   // Bloom turns the chain off at a strength of 0, where no one would see
@@ -250,7 +257,7 @@ describe('createBloomChain', () => {
 
     on = true;
 
-    expect(draw()).toHaveLength(11);
+    expect(draw()).toHaveLength(12);
   });
 
   it('restores the bound target after it draws', () => {
@@ -262,7 +269,7 @@ describe('createBloomChain', () => {
     expect(scene.renderer.getRenderTarget()).toBeNull();
   });
 
-  it('draws a new source into the first level without rebuilding the levels', () => {
+  it('updates the full-size bright pass without rebuilding the levels', () => {
     const scene = makeScene();
     const { chain, draw } = startChain(scene);
 
@@ -274,7 +281,7 @@ describe('createBloomChain', () => {
     draw();
 
     expect(scene.drawnInto[0]).toBe(firstLevel);
-    const [quad] = vi.mocked(scene.renderer.render).mock.calls.at(-11) ?? [];
+    const [quad] = vi.mocked(scene.renderer.render).mock.calls.at(-12) ?? [];
 
     expect((quad as unknown as { material: { fragmentNode: unknown } }).material.fragmentNode).toBe(
       source,
@@ -306,7 +313,8 @@ describe('createBloomChain', () => {
 
       scene.resizeCanvas([900, 450, 2]);
 
-      expect(draw().slice(0, 2)).toEqual([
+      expect(draw().slice(0, 3)).toEqual([
+        [1800, 900],
         [900, 450],
         [450, 225],
       ]);
@@ -333,10 +341,10 @@ describe('createBloomChain', () => {
       const scene = makeScene();
       const { draw } = startChain(scene);
 
-      expect(draw()).toHaveLength(11);
+      expect(draw()).toHaveLength(12);
       scene.resizeCanvas([1600, 800, 2]);
 
-      expect(draw()).toHaveLength(13);
+      expect(draw()).toHaveLength(14);
     });
 
     it('asks for a frame, so a parked scene redraws at the new size', () => {

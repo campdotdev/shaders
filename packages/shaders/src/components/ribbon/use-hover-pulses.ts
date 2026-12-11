@@ -14,12 +14,27 @@ import {
   type SchedulerTick,
   type Vector2,
 } from '../../engine.js';
-import { CURL_LIFT } from '../../primitives/strand/ribbon-path.js';
+import { CURL_LIFT, SPACING_SHIFT, WOBBLE_SIZE } from '../../primitives/strand/ribbon-path.js';
 import type { ResizeSignal } from '../../react/hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { createHoverSweep, strokePoint } from './launch.js';
-import { HOVER_PULSE, PULSE_SLOT_COUNT, type PulseSlots } from './pulses.js';
-import type { RibbonTuningUniforms } from './tuning.js';
+import {
+  HOVER_PULSE,
+  PULSE_LIFE,
+  PULSE_REACH,
+  PULSE_SLOT_COUNT,
+  PULSE_STAGGER,
+  type PulseSlots,
+} from './pulses.js';
+
+// How long a pulse can still be drawing once the cursor lets it go: the
+// longest wait the stagger gives a strand, plus one life.
+const LONGEST_LIFE = PULSE_LIFE + PULSE_STAGGER;
+
+// The furthest a strand gets from the ribbon's center line before any curl,
+// in shares of half the width. Its place across the ribbon reaches 1 at the
+// outer strands, and the seed's shift and the wobble can push it past that.
+const STRAND_EDGE = 1 + SPACING_SHIFT + 2 * WOBBLE_SIZE;
 
 /** A uniform's current value, which is all this file reads of one. */
 interface Live {
@@ -43,8 +58,6 @@ export interface HoverPulseInputs {
   curl: Live;
   /** The ribbon's drift phase and twist phase right now, as the strand pass gives them to ribbonPath. */
   phasesNow: () => { driftPhase: number; twistPhase: number };
-  /** TEMPORARY: the feel constants, as uniforms (./tuning.ts). */
-  tuning: RibbonTuningUniforms;
 }
 
 // The mouse's move since the last tick, or null when it didn't move or
@@ -64,7 +77,6 @@ export function useHoverPulses({
   width,
   curl,
   phasesNow,
-  tuning,
 }: HoverPulseInputs): void {
   const shaderContext = useShaderContext();
 
@@ -149,18 +161,10 @@ export function useHoverPulses({
     const gather = () => {
       const now = pulses.clock.value;
 
-      // How long a pulse can still be drawing once the cursor lets it go:
-      // the longest wait the stagger gives a strand, plus one life. Read
-      // fresh each tick, because the tuning panel can change both while a
-      // pulse is alive, and the shader draws with the values it has now.
-      const longestLife = tuning.pulseLife.value + tuning.pulseStagger.value;
-
-      // Take the vote back once the last pulse is over. The scheduler draws
-      // one more frame after that, which shows the strands with no pulse.
-      // Emptying the slots keeps them dark: without it, raising the life in
-      // the tuning panel would bring a finished pulse back on a parked
-      // scene, frozen where it was.
-      if (releaseVote && now >= lastEndAt + longestLife) {
+      // Take the vote back once the last pulse is over, and empty the
+      // slots. The scheduler draws one more frame after that, which shows
+      // the strands with no pulse.
+      if (releaseVote && now >= lastEndAt + LONGEST_LIFE) {
         pulses.clear();
         releaseVote();
         releaseVote = null;
@@ -204,14 +208,15 @@ export function useHoverPulses({
         : null;
 
       // The furthest a strand gets from the center line, in shares of half
-      // the width. Its place across the ribbon reaches 1 at the outer
-      // strands, and the seed's shift and the wobble can push it past that.
-      // Curl lifts it at a right angle to that line, by its place squared,
-      // and the twist can turn the lift sideways on the canvas. Two lengths
-      // at a right angle reach no further than the long side of the
-      // triangle they make, which hypot() gives.
-      const edge = 1 + Math.abs(tuning.spacingShift.value) + 2 * Math.abs(tuning.wobbleSize.value);
-      const strandReach = Math.hypot(edge, edge * edge * Math.abs(curl.value) * CURL_LIFT);
+      // the width. Curl lifts a strand at a right angle to the line across
+      // the ribbon, by its place squared, and the twist can turn the lift
+      // sideways on the canvas. Two lengths at a right angle reach no
+      // further than the long side of the triangle they make, which
+      // hypot() gives.
+      const strandReach = Math.hypot(
+        STRAND_EDGE,
+        STRAND_EDGE * STRAND_EDGE * Math.abs(curl.value) * CURL_LIFT,
+      );
 
       const step = sweep.step(sweepStroke, now, {
         // The shortest time that never runs out of slots: by the time the
@@ -219,17 +224,17 @@ export function useHoverPulses({
         // whole life ago. Any shorter and a long sweep would use every
         // slot, then leave one pulse following the cursor until a slot
         // came free, its straight path swinging around behind the cursor.
-        follow: longestLife / (PULSE_SLOT_COUNT - 1),
+        follow: LONGEST_LIFE / (PULSE_SLOT_COUNT - 1),
         // A pulse the cursor let go keeps its slot for its whole life, so
         // no pulse is ever cut short.
-        keep: longestLife,
+        keep: LONGEST_LIFE,
         nextSlotAge: pulses.nextSlotAge(),
         // The furthest a strand gets from the axis, plus the reach, which
         // is in CSS pixels and a unit is the canvas height.
         farthest:
           Math.abs(swing.value) +
           (strandReach * Math.abs(width.value)) / 2 +
-          tuning.pulseReach.value / Math.max(canvasHeight, 1),
+          PULSE_REACH / Math.max(canvasHeight, 1),
       });
 
       if (!step) return;
@@ -282,5 +287,5 @@ export function useHoverPulses({
       releaseVote?.();
       scheduler.requestRender();
     };
-  }, [shaderContext, enabled, pulses, resize, angle, swing, width, curl, phasesNow, tuning]);
+  }, [shaderContext, enabled, pulses, resize, angle, swing, width, curl, phasesNow]);
 }

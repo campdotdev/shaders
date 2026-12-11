@@ -160,6 +160,21 @@ test('Swells — the sky above the horizon is transparent', async ({ page }) => 
   );
 });
 
+// A camera lower than the tallest crests sits inside the band of heights
+// the march covers, so a ray heading up starts its march at the camera and
+// stops where it climbs past the tallest crest, and one heading down starts
+// at the camera too. The sky must still read the white canvas, and the
+// ground must still draw: a ray that stopped at the wrong place would paint
+// ground into the sky or leave the ground out.
+test('Swells — a camera below the tallest crests still sees sky and ground', async ({ page }) => {
+  const rows = await probeRows(page, '&altitude=0.7&relief=0.9&background=white');
+
+  expect(Math.min(...bandBrightness(rows, SKY_TOP, 0.22)), 'darkest sky sample').toBeGreaterThan(
+    252,
+  );
+  expect(mean(bandBrightness(rows, 0.65, 0.98)), 'mean ground brightness').toBeLessThan(230);
+});
+
 // Haze turns the far surface to its color, here black, and then fades it
 // out, while the ground at the camera's feet stays clear. With the light
 // behind the camera every face in view is lit, so the far band, just below

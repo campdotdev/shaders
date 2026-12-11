@@ -38,17 +38,6 @@ describe('ribbonPath', () => {
     expect(nodes.nearSide).toBeDefined();
   });
 
-  // TEMPORARY: the tuning rig hands the feel constants in as uniforms.
-  // Removed with the rig at the defaults gate.
-  it('accepts tuning overrides as numbers and nodes', () => {
-    const ribbon = ribbonPath(0.5, 0.5, 0.5, 0, {
-      ...shape,
-      tuning: { swayShare2: 0.2, wobbleRate: uniform(4) },
-    });
-
-    expect(ribbon.position).toBeDefined();
-  });
-
   // extrudeStrand reads a path at three points along the strand. Wrapping
   // ribbonPath in a StrandPath is how the Ribbon and a Mode 2 user draw it.
   it('fits extrudeStrand as a path', () => {

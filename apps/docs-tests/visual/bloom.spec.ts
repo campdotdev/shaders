@@ -154,3 +154,69 @@ test('Bloom — the glow adds the same light at 1x and at 2x', async ({ page, br
   expect(atTwo / atOne).toBeGreaterThan(0.95);
   expect(atTwo / atOne).toBeLessThan(1.05);
 });
+
+test.describe('Bloom on a shallow strand', () => {
+  test.use({ viewport: { width: 1024, height: 480 }, deviceScaleFactor: 2 });
+
+  test('keeps the light steady as the strand crosses pixel rows', async ({ page }) => {
+    const image = await probePixels(page, '&source=line&threshold=0.22');
+    const columns: number[] = [];
+
+    // The line is straight and uniformly lit. Integrate its blue light
+    // through each column, away from the ends and the page chrome.
+    for (let x = 256; x < image.width - 256; x++) {
+      let light = 0;
+
+      for (let y = image.height / 2 - 120; y < image.height / 2 + 120; y++) {
+        const blue = image.rgb(x, y)[2] / 255;
+
+        light += blue <= 0.04045 ? blue / 12.92 : ((blue + 0.055) / 1.055) ** 2.4;
+      }
+      columns.push(light);
+    }
+
+    columns.sort((a, b) => a - b);
+    const percentile = (fraction: number) => columns[Math.floor(fraction * columns.length)]!;
+    const median = percentile(0.5);
+
+    expect(median).toBeGreaterThan(2); // The strand alone measured 1.56.
+    expect((percentile(0.95) - percentile(0.05)) / median).toBeLessThan(0.03);
+  });
+});
+
+test.describe('Bloom on the moving Ribbon', () => {
+  test.use({ viewport: { width: 896, height: 597 }, deviceScaleFactor: 2 });
+
+  test('translates the glow with the strands across pixel rows', async ({ page }) => {
+    const query = '&source=ribbon&phaseTime=4.5';
+    const before = await probePixels(page, query);
+    const after = await probePixels(page, `${query}&offsetY=${1 / before.height}`);
+
+    // Translate the second frame back by one device pixel. Coherent arcs
+    // survive averaging over an 8 x 8 patch. Output dither averages away.
+    let worstPatch = 0;
+    let brightestPatch = 0;
+
+    // Skip page chrome at the top and the dev-server badge at the bottom.
+    for (let y = 160; y + 8 <= before.height - 160; y += 8) {
+      for (let x = 48; x < before.width - 48; x += 8) {
+        let difference = 0;
+        let light = 0;
+
+        for (let dy = 0; dy < 8; dy++) {
+          for (let dx = 0; dx < 8; dx++) {
+            const blue = before.rgb(x + dx, y + dy)[2];
+
+            light += blue;
+            difference += blue - after.rgb(x + dx, y + dy - 1)[2];
+          }
+        }
+        brightestPatch = Math.max(brightestPatch, light / 64);
+        worstPatch = Math.max(worstPatch, Math.abs(difference) / 64);
+      }
+    }
+
+    expect(brightestPatch).toBeGreaterThan(128);
+    expect(worstPatch).toBeLessThan(3);
+  });
+});

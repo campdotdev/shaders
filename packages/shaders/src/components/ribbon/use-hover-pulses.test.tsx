@@ -8,7 +8,6 @@ import { type PushStroke, setReducedMotionPolicy } from '../../engine.js';
 import { ShaderContext, type ShaderContextValue } from '../../react/context/shader-context.js';
 import type { ResizeValue } from '../../react/hooks/use-resize/use-resize.js';
 import { createPulseSlots } from './pulses.js';
-import type { RibbonTuningUniforms } from './tuning.js';
 import { type HoverPulseInputs, useHoverPulses } from './use-hover-pulses.js';
 
 afterEach(() => {
@@ -102,8 +101,9 @@ function makeScene() {
   };
 }
 
-// A canvas 800 by 400 CSS pixels, a level ribbon, and a pulse that lasts
-// 1 second with no stagger.
+// A canvas 800 by 400 CSS pixels and a level ribbon. A pulse can still be
+// drawing for 2.65 seconds after the cursor lets it go: PULSE_LIFE plus
+// PULSE_STAGGER in ./pulses.ts.
 function makeInputs(enabled: boolean): HoverPulseInputs {
   const size: ResizeValue = [800, 400, 2];
 
@@ -116,13 +116,6 @@ function makeInputs(enabled: boolean): HoverPulseInputs {
     width: { value: 0.25 },
     curl: { value: 0 },
     phasesNow: () => ({ driftPhase: 3, twistPhase: 5 }),
-    tuning: {
-      pulseLife: { value: 1 },
-      pulseStagger: { value: 0 },
-      pulseReach: { value: 24 },
-      spacingShift: { value: 0 },
-      wobbleSize: { value: 0 },
-    } as unknown as RibbonTuningUniforms,
   };
 }
 
@@ -175,7 +168,7 @@ describe('useHoverPulses', () => {
 
     renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
     scene.tick([0.55, 0.5]);
-    // 0.02 seconds on: under the 1 second life divided by 31 slots.
+    // 0.02 seconds on: under the 2.65 seconds divided by 31 slots.
     inputs.pulses.clock.value = 0.02;
     scene.tick([0.75, 0.5], [0.55, 0.5]);
 
@@ -204,30 +197,13 @@ describe('useHoverPulses', () => {
 
     // At a curl of 1 the outer strands reach past half the width once the
     // twist turns the lift sideways. 0.34 units from the axis is beyond
-    // the swing, half the width, and the reach (0.335), but inside the
-    // curled bound (about 0.35).
+    // the swing, half the width, and the reach (0.338), but inside the
+    // curled bound (about 0.354).
     inputs.curl.value = 1;
     renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
     scene.tick([0.6, 0.16], [0.5, 0.16]);
 
     expect(scene.scheduler.setIdle).toHaveBeenCalledExactlyOnceWith(false);
-  });
-
-  it('keeps voting animated when the life grows while a pulse is alive', () => {
-    const scene = makeScene();
-    const inputs = makeInputs(true);
-
-    renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
-    scene.tick([0.5, 0.5]);
-    inputs.tuning.pulseLife.value = 2;
-
-    inputs.pulses.clock.value = 1.5;
-    scene.tick(null);
-    expect(scene.releaseVote).not.toHaveBeenCalled();
-
-    inputs.pulses.clock.value = 2;
-    scene.tick(null);
-    expect(scene.releaseVote).toHaveBeenCalledOnce();
   });
 
   it('empties the slots when it takes the vote back', () => {
@@ -236,10 +212,9 @@ describe('useHoverPulses', () => {
 
     renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
     scene.tick([0.5, 0.5]);
-    inputs.pulses.clock.value = 1;
+    inputs.pulses.clock.value = 3;
     scene.tick(null);
 
-    // A longer life now finds no pulse to bring back.
     expect(scene.releaseVote).toHaveBeenCalledOnce();
     expect(firstSlot(inputs)?.[2]).toBeLessThan(0);
   });
@@ -253,11 +228,11 @@ describe('useHoverPulses', () => {
 
     expect(scene.scheduler.setIdle).toHaveBeenCalledExactlyOnceWith(false);
 
-    inputs.pulses.clock.value = 0.9;
+    inputs.pulses.clock.value = 2.6;
     scene.tick(null);
     expect(scene.releaseVote).not.toHaveBeenCalled();
 
-    inputs.pulses.clock.value = 1;
+    inputs.pulses.clock.value = 2.7;
     scene.tick(null);
     expect(scene.releaseVote).toHaveBeenCalledOnce();
   });
@@ -289,9 +264,9 @@ describe('useHoverPulses', () => {
 
   // The pulse from before the event is still within its hold of 0.1 seconds
   // when the next stroke comes. At 0.02 seconds a pulse that went on
-  // following would stretch to that stroke. At 0.05 its successor would
+  // following would stretch to that stroke. At 0.09 its successor would
   // start from its old end.
-  describe.each([0.02, 0.05])('with a pulse launched %s seconds ago', (age) => {
+  describe.each([0.02, 0.09])('with a pulse launched %s seconds ago', (age) => {
     function expectNewPulseWhereTheNextStrokeStarts(inputs: HoverPulseInputs) {
       // The old pulse keeps its slot, its path, and its times, so it plays out.
       const first = slotPath(inputs, 0);
