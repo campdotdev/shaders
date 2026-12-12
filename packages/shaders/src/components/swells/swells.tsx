@@ -78,6 +78,23 @@ export interface SwellsProps {
    */
   ripples?: AnimatableProp<number>;
   /**
+   * How far the surface pattern stretches along each crest. At 1 the pattern
+   * keeps its original length. At 2 it extends twice as far. Defaults to 1.
+   * Accepts a static value or an animation signal.
+   */
+  stretch?: AnimatableProp<number>;
+  /**
+   * How far each crest wanders from a straight line, from 0 (straight) to 1
+   * (full bend). Defaults to 1. Accepts a static value or an animation signal.
+   */
+  bend?: AnimatableProp<number>;
+  /**
+   * How tightly nearby crests bunch together, from 0 (even spacing) to 1 (tight
+   * groups with wide gaps). Defaults to 0. Accepts a static value or an
+   * animation signal.
+   */
+  gather?: AnimatableProp<number>;
+  /**
    * Where the light sits around the scene, in compass degrees clockwise from
    * the way the camera faces at rest: 0 straight ahead, so the camera looks
    * into the light and sees mostly shaded faces; 90 to the right; 180 behind
@@ -114,6 +131,18 @@ export interface SwellsProps {
    * value or an animation signal.
    */
   sheen?: AnimatableProp<number>;
+  /**
+   * How quickly the reflection fades away from its brightest point. Higher
+   * values narrow the highlight. The minimum is 1. Defaults to 12. Accepts a
+   * static value or an animation signal.
+   */
+  sheenFocus?: AnimatableProp<number>;
+  /**
+   * How far the highlight spreads along each crest relative to its width across
+   * the crest. At 1 it spreads equally in both directions. Defaults to 1.
+   * Accepts a static value or an animation signal.
+   */
+  sheenStretch?: AnimatableProp<number>;
   /**
    * The highlight's color: hex, `oklch()`, or `oklab()`. At full `sheen`,
    * the brightest point of the highlight is exactly this color. Defaults to
@@ -159,11 +188,23 @@ export interface SwellsProps {
    * units per second, the unit `glideSpeed` uses. The tall and short
    * patches travel the same way at half that speed, so each crest grows
    * as it enters a tall patch and settles as it leaves, as swells do in
-   * sets on open water. 0 holds every swell in place, as dunes are. The
+   * sets on open water. 0 stops downwind travel. The surface can still billow. The
    * motion slows under reduced motion. Defaults to 0.3. Accepts a static
    * value or an animation signal.
    */
   swellSpeed?: AnimatableProp<number>;
+  /**
+   * How much the surface lifts and sways in place, from 0 (off) to 1 (full
+   * motion). Set `swellSpeed` and `glideSpeed` to 0 to see the lift alone.
+   * Defaults to 0. Accepts a static value or an animation signal.
+   */
+  billow?: AnimatableProp<number>;
+  /**
+   * How often a gust passes, in cycles per second. At 0 the surface holds its
+   * current lift. This has no effect when `billow` is 0. Defaults to 0.12.
+   * Accepts a static value or an animation signal.
+   */
+  billowSpeed?: AnimatableProp<number>;
   /**
    * How far the camera sways sideways toward `parallaxCenter`, in terrain
    * units, at the most. It keeps its height and turns a little to keep
@@ -249,11 +290,16 @@ export function Swells({
   sharpness = 0.25,
   angle = 130,
   ripples = 0.6,
+  stretch = 1,
+  bend = 1,
+  gather = 0,
   lightAngle = 265,
   lightHeight = 15,
   color = 'oklch(0.720 0.250 320)',
   shadowColor = 'oklch(0.303 0.152 265.847)',
   sheen = 0.5,
+  sheenFocus = 12,
+  sheenStretch = 1,
   sheenColor = 'oklch(0.932 0.047 343.895)',
   haze = 0.05,
   hazeColor = 'oklch(0.460 0.248 293.328)',
@@ -261,6 +307,8 @@ export function Swells({
   hueInterpolation = 'shorter',
   glideSpeed = 0.3,
   swellSpeed = 0.3,
+  billow = 0,
+  billowSpeed = 0.12,
   parallax = 0,
   parallaxCenter = [0.5, 0.5],
   intro = true,
@@ -274,9 +322,13 @@ export function Swells({
     <SwellsShader
       altitude={altitude}
       angle={angle}
+      bend={bend}
+      billow={billow}
+      billowSpeed={billowSpeed}
       color={color}
       colorSpace={colorSpace}
       fieldOfView={fieldOfView}
+      gather={gather}
       glideSpeed={glideSpeed}
       glintSize={glintSize}
       glints={glints}
@@ -297,7 +349,10 @@ export function Swells({
       sharpness={sharpness}
       sheen={sheen}
       sheenColor={sheenColor}
+      sheenFocus={sheenFocus}
+      sheenStretch={sheenStretch}
       skylight={skylight}
+      stretch={stretch}
       swellSpeed={swellSpeed}
       tilt={tilt}
     />

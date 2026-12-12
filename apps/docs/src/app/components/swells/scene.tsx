@@ -18,9 +18,13 @@ export default function SwellsScene({
       <Swells
         altitude={params.altitude}
         angle={params.angle}
+        bend={params.bend}
+        billow={params.billow}
+        billowSpeed={params.billowSpeed}
         color={params.color}
         colorSpace={params.colorSpace}
         fieldOfView={params.fieldOfView}
+        gather={params.gather}
         glideSpeed={params.glideSpeed}
         glintSize={params.glintSize}
         glints={params.glints}
@@ -41,7 +45,10 @@ export default function SwellsScene({
         sharpness={params.sharpness}
         sheen={params.sheen}
         sheenColor={params.sheenColor}
+        sheenFocus={params.sheenFocus}
+        sheenStretch={params.sheenStretch}
         skylight={params.skylight}
+        stretch={params.stretch}
         swellSpeed={params.swellSpeed}
         tilt={params.tilt}
       />
