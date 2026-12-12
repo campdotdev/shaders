@@ -32,6 +32,8 @@ If your change needs work from an unmerged branch:
 
 To pick up new commits from `main`, run `git fetch origin` and then `git rebase origin/main`. If the branch is already pushed, push the result with `git push --force-with-lease`.
 
+A `flight-deck/<issue>` branch is the exception: merge `origin/main` into it, and never rebase or force-push it. Flight Deck, which `flight-deck.toml` configures, opens these branches, and each of its verdicts on a PR names one exact commit. A merge keeps that commit in the branch. `main` still gets one commit per PR, because PRs land as squash merges.
+
 ## Run a second dev server on another port
 
 `pnpm dev:docs` serves the docs site on port 3000, and fails if another server already holds that port. To run a dev server in a second worktree, set `PORT`, as in `PORT=3001 pnpm dev:docs`.
