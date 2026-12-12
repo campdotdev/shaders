@@ -17,6 +17,8 @@ import {
   Break,
   clamp,
   cos,
+  cross,
+  Discard,
   dot,
   float,
   floor,
@@ -28,6 +30,7 @@ import {
   max,
   min,
   mix,
+  select,
   type ShaderNodeObject,
   sin,
   smoothstep,
@@ -61,6 +64,7 @@ import {
   mixColor,
   stableHash,
 } from '../../engine.js';
+import { linearToOklab, oklabToLinear } from '../../primitives/color-space/oklab.js';
 import type { ShaderContextValue } from '../../react/context/shader-context.js';
 import {
   type AnimatableProp,
@@ -122,6 +126,29 @@ const CREST_ROUNDING = 0.8;
 // How far the crests wander from straight lines, in swell lengths. 0 lines
 // them up like a ploughed field; higher bends and breaks them more.
 const MEANDER = 1.5;
+
+// Swell lengths in a group. Larger groups leave wider gaps between folds.
+const GROUP_LENGTH = 3;
+
+// Radians per swell length along and across a crest. Larger values put
+// the peaks of each wave closer together. The slower wave (drift) travels
+// obliquely to the gust and shifts its timing from one pass to the next.
+const GUST_ALONG = 1.6;
+const GUST_ACROSS = 0.85;
+const DRIFT_ALONG = 0.58;
+const DRIFT_ACROSS = 1.6;
+// Drift cycles per gust cycle. At 1 the pattern repeats on every gust.
+const DRIFT_RATE = 0.61;
+
+// Peak lift as a share of the height field. Keep the sum at 0.5 or less
+// so a gust centered on 0.5 stays inside the bounds of the ray march.
+const GUST_LIFT = 0.32;
+const DRIFT_LIFT = 0.18;
+// Sideways travel in swell lengths. Larger values pull folds farther apart.
+const GUST_PULL = 0.18;
+const DRIFT_PULL = 0.09;
+// At 1 the gust replaces all variation in crest strength at full billow.
+const GUST_STRENGTH_SHARE = 0.65;
 
 // The distance from one ripple's crest to the next, in terrain units. It
 // stays put when `scale` changes, as real wind ripples do. Lower packs them
@@ -197,13 +224,6 @@ const RIPPLE_ROLL_BEND = 6;
 // pixels sampling it). Fading them out before then leaves a smooth far field.
 const RIPPLE_FADE_START = 15;
 const RIPPLE_FADE_END = 60;
-
-// How tightly the sheen gathers around the light's reflection: the exponent
-// the highlight's falloff is raised to (the Shade it by the light section
-// says how). Low spreads a broad, soft glow over every face near the
-// reflection, which reads as satin; high pinches it into a small, bright
-// glint, which reads as wet or polished.
-const SHEEN_FOCUS = 12;
 
 // The share of the camera's reach, at its far end, over which the surface
 // fades out whatever the haze, 0 to 1. At 0.4 and the 40-unit reach, the
@@ -475,7 +495,7 @@ const windFrom = (angle: FloatUniform): TSLValue => {
  * below). The field slides downwind at GROUP_SPEED times the crests' speed,
  * so the tall patches travel as sets and every crest passes through them.
  * A crest that only slid along at a fixed height would look like a conveyor
- * belt. At swellSpeed 0 the clock stays at 0 and the swells hold still.
+ * belt. At swellSpeed 0 the clock stops and the crests stop traveling.
  *
  * swellClock counts the terrain units the crests have travelled, as the
  * glide's `travel` does, and dividing by the swell length turns that into
@@ -489,24 +509,57 @@ const windFrom = (angle: FloatUniform): TSLValue => {
 const strengthDrift = (swellClock: FloatUniform, swellLength: TSLValue, wind: TSLValue): TSLValue =>
   wind.mul(swellClock.div(swellLength).mul(GROUP_SPEED * STRENGTH_FREQUENCY)).toVar();
 
+interface FoldUniforms {
+  stretch: FloatUniform;
+  bend: FloatUniform;
+  gather: FloatUniform;
+  billow: FloatUniform;
+  billowClock: FloatUniform;
+}
+
+// Pin these values in each pass before the first height read. In the
+// inline fallback, the same ray can sample dozens of points in a loop.
+function prepareFolds(folds: FoldUniforms, wind: TSLValue) {
+  const time = folds.billowClock.mul(2 * Math.PI).toVar();
+
+  return {
+    wind,
+    crest: vec2(wind.y, wind.x.negate()).toVar(),
+    stretch: max(folds.stretch, 1).toVar(),
+    bend: clamp(folds.bend, 0, 1).toVar(),
+    gather: clamp(folds.gather, 0, 1).toVar(),
+    billow: clamp(folds.billow, 0, 1).toVar(),
+    needsShift: max(folds.gather, folds.billow).greaterThan(0).toVar(),
+    time,
+    driftTime: time.mul(DRIFT_RATE).toVar(),
+  };
+}
+
 /**
- * The two noise fields under the surface at a point on the ground, in world
- * terrain units, as vec2(roll, strength).
+ * The two noise fields and the crest shift at a ground point in terrain
+ * units. Storing the shift in the spare blue channel keeps each march
+ * step at one texture read.
  *
  * The roll: broad noise, 0..1, that lifts and lowers the ground and bends
  * the crests. Each swell's strength is a second noise, slid by an arbitrary
  * offset so it doesn't track the roll, and sliding downwind as the swells
- * travel (strengthDrift above). The roll never moves: it is the ground the
- * swells pass over.
+ * travel (strengthDrift above). The roll stays fixed unless a gust lifts it.
  */
 const surfaceFields = (
   worldPoint: TSLValue,
   swellLength: TSLValue,
   groupOffset: TSLValue,
+  folds: ReturnType<typeof prepareFolds>,
 ): TSLValue => {
-  // The point in swell lengths, so one unit is one swell, crest to crest.
-  const swellPoint = worldPoint.div(swellLength);
-  const roll = layeredNoise(swellPoint.mul(ROLL_FREQUENCY));
+  const point = worldPoint.div(swellLength);
+  // Project onto the crest, a quarter turn from the wind. At stretch 3
+  // the noise advances a third as fast along that axis. At 1 the offset
+  // is exactly zero, leaving the original sampling coordinates intact.
+  const { crest } = folds;
+  const along = dot(point, crest).toVar();
+  const compressed = along.div(folds.stretch);
+  const swellPoint = point.add(crest.mul(compressed.sub(along)));
+  const roll = layeredNoise(swellPoint.mul(ROLL_FREQUENCY)).toVar();
   // Reading the noise `groupOffset` cells upwind of the point moves the
   // pattern that far downwind.
   const strength = valueNoise(
@@ -514,9 +567,57 @@ const surfaceFields = (
       .mul(STRENGTH_FREQUENCY)
       .add(vec2(...STRENGTH_OFFSET))
       .sub(groupOffset),
-  );
+  ).toVar();
 
-  return vec2(roll, strength);
+  const fields = vec3(roll, strength, 0).toVar();
+
+  // This choice is uniform across the whole draw. With only bend or
+  // stretch, the march can recover the shift from the filtered roll.
+  If(folds.needsShift, () => {
+    // Bend shifts each crest by a fraction of a swell length. Gather then
+    // squeezes part of each group of three folds and opens up the rest.
+    // A sine divided by its frequency has a slope between -1 and 1, so
+    // adding it to the crest count can slow the count to a stop but never
+    // reverse it. Store the smooth shift before fract() wraps the count.
+    const shift = roll.sub(0.5).mul(MEANDER).mul(folds.bend).toVar();
+    const count = dot(point, folds.wind).add(shift).toVar();
+    const frequency = (2 * Math.PI) / GROUP_LENGTH;
+    // Bow the tight part of the group along the crest. One bow spans two
+    // groups, so adjacent folds can draw together at one end and fan out
+    // at the other. Bend 0 keeps the whole group straight.
+    const bow = sin(along.mul(frequency / 2)).mul(folds.bend);
+    const gathered = sin(count.add(bow).mul(frequency)).mul(folds.gather).div(frequency);
+
+    // A gust travels along the sheet. Stagger it across the folds so one
+    // can lift while its neighbor settles. A slower, oblique wave changes
+    // which sections catch the breeze. prepareFolds converts cycles to radians.
+    const drift = sin(
+      along.mul(DRIFT_ALONG).sub(count.mul(DRIFT_ACROSS)).sub(folds.driftTime),
+    ).toVar();
+    // Let the slower wave advance or delay the gust by up to one radian.
+    const phase = along
+      .mul(GUST_ALONG)
+      .add(count.mul(GUST_ACROSS))
+      .sub(folds.time)
+      .add(drift)
+      .toVar();
+    const lift = sin(phase).mul(GUST_LIFT).add(drift.mul(DRIFT_LIFT)).add(0.5).toVar();
+    // Lift the trough and the crest together. Mixing two values in 0..1
+    // keeps both fields inside the height bounds used by the ray march.
+    // The sideways pull and lift peak a quarter cycle apart. The pull changes
+    // direction, so the folds open and relax without drifting away.
+    const pull = cos(phase).mul(GUST_PULL).add(drift.mul(DRIFT_PULL)).mul(folds.billow);
+
+    fields.assign(
+      vec3(
+        mix(roll, lift, folds.billow),
+        mix(strength, lift, folds.billow.mul(GUST_STRENGTH_SHARE)),
+        shift.add(gathered).add(pull),
+      ),
+    );
+  });
+
+  return fields;
 };
 
 /** How long a swell is, crest to crest, in terrain units, from `scale`. */
@@ -551,6 +652,7 @@ const fieldCornerFor = (cameraWorld: TSLValue): TSLValue =>
     .sub(vec2(FIELD_SPAN[0] / 2, FIELD_BEHIND));
 
 interface FieldPassInputs {
+  folds: FoldUniforms;
   shaderContext: ShaderContextValue;
   scale: FloatUniform;
   swellClock: FloatUniform;
@@ -562,7 +664,7 @@ interface FieldPassInputs {
 
 /** The field pass's texture and its teardown. */
 interface FieldPass {
-  /** vec2(roll, strength) over the ground ahead of the camera, in r and g. */
+  /** Roll and strength in red and green, with an optional fold shift in blue. */
   texture: Texture;
   /** Stop drawing the fields, and release the texture. */
   dispose: () => void;
@@ -588,6 +690,7 @@ interface FieldPass {
  */
 function createFieldPass({
   shaderContext,
+  folds,
   scale,
   swellClock,
   angle,
@@ -604,15 +707,15 @@ function createFieldPass({
 
     const swellLength = swellLengthFrom(scale);
 
-    return vec4(
-      surfaceFields(
-        worldPoint,
-        swellLength,
-        strengthDrift(swellClock, swellLength, windFrom(angle)),
-      ),
-      0,
-      1,
+    const wind = windFrom(angle);
+    const fields = surfaceFields(
+      worldPoint,
+      swellLength,
+      strengthDrift(swellClock, swellLength, wind),
+      prepareFolds(folds, wind),
     );
+
+    return vec4(fields, 1);
   })();
 
   // A half float holds the fields to about three significant digits, and
@@ -694,9 +797,8 @@ function useMotionUniforms({
 }
 
 /**
- * Swells' render-on-demand vote: true when nothing it draws changes between
- * frames, so the scene may stop drawing. Two dials move the picture on
- * their own: the glide and the swells' travel. A signal is live
+ * Check the glide and the swells' travel. The render-on-demand vote
+ * also checks the intro and the billow clock. A signal is live
  * whatever it reads now, because it can change between renders.
  *
  * The sway doesn't count, even toward the cursor. A cursor moves only when
@@ -757,6 +859,22 @@ export interface SwellsShaderProps {
    */
   ripples: AnimatableProp<number>;
   /**
+   * How far the surface pattern stretches along each crest. At 1 the pattern
+   * keeps its original length. At 2 it extends twice as far. Accepts a static
+   * value or an animation signal.
+   */
+  stretch: AnimatableProp<number>;
+  /**
+   * How far each crest wanders from a straight line, from 0 (straight) to 1
+   * (full bend). Accepts a static value or an animation signal.
+   */
+  bend: AnimatableProp<number>;
+  /**
+   * How tightly nearby crests bunch together, from 0 (even spacing) to 1 (tight
+   * groups with wide gaps). Accepts a static value or an animation signal.
+   */
+  gather: AnimatableProp<number>;
+  /**
    * Where the light sits around the scene, in compass degrees clockwise from
    * the way the camera faces at rest. The light stays put while a parallax
    * sway turns the camera. Accepts a static value or an animation signal.
@@ -776,6 +894,20 @@ export interface SwellsShaderProps {
    * 0 (a matte surface) to 1. Accepts a static value or an animation signal.
    */
   sheen: AnimatableProp<number>;
+  /**
+   * How quickly the reflection fades away from its brightest point. Higher
+   * values narrow the highlight. The minimum is 1. Accepts a static value or an
+   * animation signal.
+   */
+  sheenFocus: AnimatableProp<number>;
+  /**
+   * How far the highlight stretches across the wind. At 1 it spreads equally
+   * in all directions. Above 1 it stretches parallel to the unbent crests.
+   * The stretch tilts with the surface but stays perpendicular to the wind
+   * even where the crests curve.
+   * Accepts a static value or an animation signal.
+   */
+  sheenStretch: AnimatableProp<number>;
   /** The highlight's color: hex, `oklch()`, or `oklab()`. */
   sheenColor: string;
   /**
@@ -799,10 +931,23 @@ export interface SwellsShaderProps {
    */
   glideSpeed: AnimatableProp<number>;
   /**
-   * How fast the swells travel downwind, in terrain units per second, where
-   * 0 holds them still. Accepts a static value or an animation signal.
+   * How fast the swells travel downwind, in terrain units per second.
+   * 0 stops downwind travel. The surface can still billow.
+   * Accepts a static value or an animation signal.
    */
   swellSpeed: AnimatableProp<number>;
+  /**
+   * How much the surface lifts and sways in place, from 0 (off) to 1 (full
+   * motion). Set `swellSpeed` and `glideSpeed` to 0 to see the lift alone.
+   * Accepts a static value or an animation signal.
+   */
+  billow: AnimatableProp<number>;
+  /**
+   * How often a gust passes, in cycles per second. At 0 the surface holds its
+   * current lift. This has no effect when `billow` is 0. Accepts a static value
+   * or an animation signal.
+   */
+  billowSpeed: AnimatableProp<number>;
   /**
    * How far the camera sways sideways toward `parallaxCenter`, in terrain
    * units, at the most. Held at 0 under reduced motion. Accepts a static
@@ -863,11 +1008,16 @@ export function SwellsShader({
   sharpness,
   angle,
   ripples,
+  stretch,
+  bend,
+  gather,
   lightAngle,
   lightHeight,
   color,
   shadowColor,
   sheen,
+  sheenFocus,
+  sheenStretch,
   sheenColor,
   haze,
   hazeColor,
@@ -875,6 +1025,8 @@ export function SwellsShader({
   hueInterpolation,
   glideSpeed,
   swellSpeed,
+  billow,
+  billowSpeed,
   parallax,
   parallaxCenter,
   intro,
@@ -929,8 +1081,20 @@ export function SwellsShader({
   const rimGlowUniform = useAnimatableUniform<number>(rimGlow);
   const glintsUniform = useAnimatableUniform<number>(glints);
   const glintSizeUniform = useAnimatableUniform<number>(glintSize);
+  const stretchUniform = useAnimatableUniform<number>(stretch);
+  const bendUniform = useAnimatableUniform<number>(bend);
+  const gatherUniform = useAnimatableUniform<number>(gather);
+  const billowUniform = useAnimatableUniform<number>(billow);
+  // A live amount can rise from zero between React renders. Only a
+  // static zero lets us stop the clock regardless of the gust rate.
+  const gustRate = isSignal(billow) || billow > 0 ? billowSpeed : 0;
+  const billowClock = useAnimatableSpeed(gustRate);
+  const sheenFocusUniform = useAnimatableUniform<number>(sheenFocus);
+  const sheenStretchUniform = useAnimatableUniform<number>(sheenStretch);
 
-  useStaticSceneHint(!isIntroPlaying && isSwellsStill({ glideSpeed, swellSpeed }));
+  useStaticSceneHint(
+    !isIntroPlaying && gustRate === 0 && isSwellsStill({ glideSpeed, swellSpeed }),
+  );
 
   // Canvas width over height, so the view widens on a wide canvas instead
   // of stretching the terrain.
@@ -991,7 +1155,15 @@ export function SwellsShader({
     // every height read with the same TSL. It is created and disposed in
     // this effect, so a Strict Mode remount builds a fresh one (the Strict
     // Mode gotcha in docs/agents/tsl.md).
+    const folds = {
+      stretch: stretchUniform,
+      bend: bendUniform,
+      gather: gatherUniform,
+      billow: billowUniform,
+      billowClock,
+    };
     const fieldPass = createFieldPass({
+      folds,
       shaderContext,
       scale: scaleUniform,
       swellClock,
@@ -1110,6 +1282,13 @@ export function SwellsShader({
         .toVar();
       const crestRestore = float(1).div(crestRounding.mul(-0.25).add(1)).toVar();
       const rippleAmplitude = ripplesUniform.mul(RIPPLE_HEIGHT).toVar();
+      // Decide once per ray. A zero amplitude used to run both sines
+      // at every nearby height read and multiply the result by zero.
+      const rippleReach = select(
+        abs(rippleAmplitude).greaterThan(0),
+        float(RIPPLE_FADE_END * RIPPLE_SIZE),
+        float(0),
+      ).toVar();
 
       // The relief the swells are built with, `relief` held down where the
       // swells are too short to carry it (MAX_SLOPE above). A face climbs
@@ -1189,9 +1368,20 @@ export function SwellsShader({
       // the whole walk, so a pixel inside the texture never runs the
       // inline noise.
       const groupOffset = strengthDrift(swellClock, swellLength, wind);
+      // Compute the simple bend after filtering when no folds gather or
+      // billow. Reading a half-float shift instead would round it twice
+      // and change the silhouette of existing presets.
+      // The field stores the whole shift when the folds gather or
+      // billow. In that case zero the extra bend once before the march.
+      const inlineFolds = prepareFolds(folds, wind);
+      const meander = select(
+        inlineFolds.needsShift,
+        float(0),
+        inlineFolds.bend.mul(MEANDER),
+      ).toVar();
       const crestPhase = fract(swellClock.div(swellLength)).toVar();
       const inlineFieldsAt = (worldPoint: TSLValue) =>
-        surfaceFields(worldPoint, swellLength, groupOffset);
+        surfaceFields(worldPoint, swellLength, groupOffset, inlineFolds);
       // The ground point under the camera, in world units: the sway to
       // the side and the glide ahead. Pinned, because every height read adds
       // it to its point.
@@ -1212,12 +1402,14 @@ export function SwellsShader({
       const fieldsAt = (worldPoint: TSLValue, inline: TSLValue) => {
         if (fieldPass === null) return inlineFieldsAt(worldPoint);
 
-        const fields = vec2(0).toVar();
+        const fields = vec3(0).toVar();
 
         If(inline.greaterThan(0.5), () => {
           fields.assign(inlineFieldsAt(worldPoint));
         }).Else(() => {
-          fields.assign(texture(fieldPass.texture, fieldUvAt(worldPoint), float(0)).xy);
+          const sample = texture(fieldPass.texture, fieldUvAt(worldPoint), float(0));
+
+          fields.assign(sample.xyz);
         });
 
         return fields;
@@ -1309,9 +1501,8 @@ export function SwellsShader({
         // Subtracting crestPhase, how far the crests have travelled in swell
         // lengths, slides every crest that far downwind. The count repeats
         // once per swell length, so crestPhase keeps the fraction alone.
-        const withinSwell = fract(
-          alongWind(swellPoint).sub(crestPhase).add(roll.sub(0.5).mul(MEANDER)),
-        );
+        const shift = fields.z.add(roll.sub(0.5).mul(meander));
+        const withinSwell = fract(alongWind(swellPoint).sub(crestPhase).add(shift));
 
         // The swell's profile starts as a triangle that climbs from 0 at the
         // trough to 1 at the crest, then drops back to 0. Each face is a
@@ -1384,7 +1575,7 @@ export function SwellsShader({
         // docs/agents/tsl.md).
         const surface = swells.toVar();
 
-        If(distance.lessThan(RIPPLE_FADE_END * RIPPLE_SIZE), () => {
+        If(distance.lessThan(rippleReach), () => {
           // The ripples: a sine wave whose crests run square to the wind,
           // one per ripple length, its phase wobbled across the wind and bent
           // by the roll so the crests curve. sin() of the phase times 2 pi
@@ -1431,12 +1622,23 @@ export function SwellsShader({
       // that skims the far crests from a camera above them. max() holds
       // each at 0 for a negative `relief` or `ripples`, which lowers the
       // surface and leaves its tallest point at 0.
+      const maxHeight = max(limitedRelief, 0).add(max(rippleAmplitude, 0)).toVar();
+
+      // A straight ray is lowest at one of its ends. If even that end is
+      // above the tallest crest, this pixel can only show sky. Discard
+      // leaves the Source beneath it untouched and skips the march, the
+      // normal reads and the lighting. A low camera can see crests above
+      // the horizon, so the direction alone cannot rule out a hit.
+      const lowestRayHeight = vec3(ray.origin).y.add(min(rayDirection.y, 0).mul(MAX_DISTANCE));
+
+      Discard(lowestRayHeight.greaterThan(maxHeight));
+
       const march = marchHeightMap(ray, heightAt, {
         steps: STEP_COUNT,
         maxDistance: MAX_DISTANCE,
         stepScale: STEP_SCALE,
         normalOffset: NORMAL_OFFSET,
-        maxHeight: max(limitedRelief, 0).add(max(rippleAmplitude, 0)),
+        maxHeight,
       });
 
       // ---------------------------------------------
@@ -1584,13 +1786,18 @@ export function SwellsShader({
         .mul(clamp(skylightUniform, 0, 1))
         .mul(SKYLIGHT_SHARE);
       const facing = sunFacing.add(skyFacing.mul(sunFacing.oneMinus()));
-      const diffuse = mixColor(
-        shadowColorUniform,
-        colorUniform,
-        facing,
-        colorSpace,
-        hueInterpolation,
-      );
+
+      // Keep the four blends in OKLab. Converting each intermediate
+      // color back to linear RGB and immediately to OKLab again costs
+      // three cube roots each time. The hue-based spaces still go through
+      // mixColor so each blend starts with its usual hue and chroma.
+      const lab = colorSpace === 'oklab';
+      const swatch = (tint: ReturnType<typeof useColorUniform>) =>
+        lab ? linearToOklab(vec3(tint)) : vec3(tint);
+      const blend = (from: TSLValue, to: TSLValue, amount: TSLValue) =>
+        lab ? mix(from, to, amount) : mixColor(from, to, amount, colorSpace, hueInterpolation);
+      const sheenTint = swatch(sheenColorUniform).toVar();
+      const diffuse = blend(swatch(shadowColorUniform), swatch(colorUniform), facing);
 
       // ---------------------------------------------
       // Add the sheen where the surface mirrors the light
@@ -1612,7 +1819,7 @@ export function SwellsShader({
       //
       // pow() of that cosine shapes the highlight. A dot product just under
       // 1, 0.95, stays 0.54 at the power 12 and drops to 0.01 at the power
-      // 100, so a low power (SHEEN_FOCUS above) spreads the glow over every
+      // 100, so a low `sheenFocus` spreads the glow over every
       // face near the reflection, and a high one keeps only the faces that
       // mirror the light almost exactly. max() keeps pow() off negative
       // numbers, which have no real power.
@@ -1623,9 +1830,9 @@ export function SwellsShader({
       // in as the face turns toward the light, over its first 0.15 of
       // lightFacing, about 9 degrees, so the cut isn't a hard line.
       const toCamera = vec3(ray.direction).negate();
-      const halfway = lightDirection.add(toCamera).normalize();
+      const halfway = lightDirection.add(toCamera).normalize().toVar();
       const mirror = max(dot(march.normal, halfway), 0);
-      const lit = smoothstep(0, 0.15, lightFacing);
+      const lit = smoothstep(0, 0.15, lightFacing).toVar();
 
       // ---------------------------------------------
       // Glints off grains of sand
@@ -1669,36 +1876,77 @@ export function SwellsShader({
       // away, where a cell shrinks under a pixel, and they show only in
       // direct sun: `lit` cuts faces turned from the light, and sunShare
       // cuts cast shadows.
-      const grainSize = clamp(glintSizeUniform, GLINT_SIZE_MIN, GLINT_SIZE_MAX).toVar();
-      const grainPoint = vec2(march.position.x, march.position.z).add(cameraGround).div(grainSize);
-      const grainCell = floor(grainPoint);
-      const grainSeed = wrapInto(grainCell.x, GLINT_STRIDE)
-        .add(wrapInto(grainCell.y, GLINT_STRIDE).mul(GLINT_STRIDE))
-        .toVar();
-      const grainTurn = stableHash(grainSeed).mul(Math.PI * 2);
-      const grainUp = stableHash(grainSeed.add(GLINT_STRIDE * GLINT_STRIDE));
-      const grainLevel = sqrt(grainUp.mul(grainUp).oneMinus());
-      const grainNormal = vec3(
-        cos(grainTurn).mul(grainLevel),
-        grainUp,
-        sin(grainTurn).mul(grainLevel),
-      );
-      const grainDisc = smoothstep(0.15, 0.5, length(fract(grainPoint).sub(0.5))).oneMinus();
-      const grainFade = smoothstep(
-        GLINT_FADE_START,
-        GLINT_FADE_END,
-        march.distance.div(grainSize),
-      ).oneMinus();
-      const glint = max(dot(grainNormal, halfway), 0)
-        .pow(GLINT_FOCUS)
-        .mul(grainDisc)
-        .mul(grainFade)
-        .mul(lit)
-        .mul(sunShare)
-        .mul(clamp(glintsUniform, 0, 1));
+      //
+      // Skip the hashes and trigonometry when the surface has no glints.
+      const glint = float(0).toVar();
 
-      const sheenHighlight = mirror
-        .pow(SHEEN_FOCUS)
+      If(glintsUniform.greaterThan(0), () => {
+        const grainSize = clamp(glintSizeUniform, GLINT_SIZE_MIN, GLINT_SIZE_MAX).toVar();
+        const grainPoint = vec2(march.position.x, march.position.z)
+          .add(cameraGround)
+          .div(grainSize)
+          .toVar();
+        const grainCell = floor(grainPoint).toVar();
+        const grainSeed = wrapInto(grainCell.x, GLINT_STRIDE)
+          .add(wrapInto(grainCell.y, GLINT_STRIDE).mul(GLINT_STRIDE))
+          .toVar();
+        const grainTurn = stableHash(grainSeed)
+          .mul(Math.PI * 2)
+          .toVar();
+        const grainUp = stableHash(grainSeed.add(GLINT_STRIDE * GLINT_STRIDE)).toVar();
+        const grainLevel = sqrt(grainUp.mul(grainUp).oneMinus()).toVar();
+        const grainNormal = vec3(
+          cos(grainTurn).mul(grainLevel),
+          grainUp,
+          sin(grainTurn).mul(grainLevel),
+        );
+        const grainDisc = smoothstep(0.15, 0.5, length(fract(grainPoint).sub(0.5))).oneMinus();
+        const grainFade = smoothstep(
+          GLINT_FADE_START,
+          GLINT_FADE_END,
+          march.distance.div(grainSize),
+        ).oneMinus();
+
+        glint.assign(
+          max(dot(grainNormal, halfway), 0)
+            .pow(GLINT_FOCUS)
+            .mul(grainDisc)
+            .mul(grainFade)
+            .mul(lit)
+            .mul(sunShare)
+            .mul(clamp(glintsUniform, 0, 1)),
+        );
+      });
+
+      // Model the fibers as parallel to the undeformed crests.
+      // A cross product gives a direction
+      // perpendicular to both the surface normal and the wind. It lies on
+      // the sloping sheet, so the fiber tilts with each fold. The height
+      // map normal always points at least slightly up, away from the
+      // horizontal wind, so this direction has nonzero length.
+      const focus = max(sheenFocusUniform, 1).toVar();
+      const reflection = float(0).toVar();
+
+      If(sheenStretchUniform.greaterThan(1), () => {
+        const fiber = cross(march.normal, vec3(windX, 0, windZ)).normalize();
+        const along = dot(halfway, fiber);
+
+        // The squared components of the unit halfway vector sum to 1.
+        // mirror² loses light for misses along and across a fiber. Add
+        // back part of the along-fiber loss so a stretch of 2 leaves a
+        // quarter of it. Across the fiber the full loss still applies.
+        // Half the exponent compensates for squaring the cosine, so at
+        // stretch 1 and focus 12 the original sheen comes back.
+        const width = sheenStretchUniform;
+        const restored = float(1).div(width.mul(width)).oneMinus();
+        const alignment = mirror.mul(mirror).add(along.mul(along).mul(restored));
+
+        reflection.assign(min(alignment, 1).pow(focus.mul(0.5)));
+      }).Else(() => {
+        reflection.assign(mirror.pow(focus));
+      });
+
+      const sheenHighlight = reflection
         .mul(lit)
         // No light reaches a shadowed point, so it
         // mirrors none.
@@ -1712,7 +1960,7 @@ export function SwellsShader({
       // Blend toward sheenColor by the highlight's strength, in the same
       // space the slopes blend in, so the brightest point of a full sheen
       // is exactly sheenColor and no channel ever clips past it.
-      const sheened = mixColor(diffuse, sheenColorUniform, highlight, colorSpace, hueInterpolation);
+      const sheened = blend(diffuse, sheenTint, highlight);
 
       // ---------------------------------------------
       // A glow on surfaces seen edge-on
@@ -1736,7 +1984,7 @@ export function SwellsShader({
         .oneMinus()
         .pow(RIM_FOCUS)
         .mul(clamp(rimGlowUniform, 0, 1));
-      const surface = mixColor(sheened, sheenColorUniform, edgeOn, colorSpace, hueInterpolation);
+      const surface = blend(sheened, sheenTint, edgeOn);
 
       // ---------------------------------------------
       // Leave the sky transparent
@@ -1808,7 +2056,8 @@ export function SwellsShader({
       const hazeNow = mix(max(settledHaze, INTRO_HAZE), settledHaze, clearedShare);
       const hazeDepth = hazeNow.mul(march.distance).toVar();
       const hazeBlend = hazeDepth.mul(hazeDepth).negate().exp().oneMinus();
-      const hazed = mixColor(surface, hazeColorUniform, hazeBlend, colorSpace, hueInterpolation);
+      const tinted = blend(surface, swatch(hazeColorUniform), hazeBlend);
+      const hazed = lab ? oklabToLinear(tinted) : tinted;
       const fadeDepth = hazeDepth.div(HAZE_FADE_LAG);
       const clearAir = fadeDepth.mul(fadeDepth).negate().exp();
 
@@ -1881,6 +2130,13 @@ export function SwellsShader({
     rimGlowUniform,
     glintsUniform,
     glintSizeUniform,
+    stretchUniform,
+    bendUniform,
+    gatherUniform,
+    billowUniform,
+    billowClock,
+    sheenFocusUniform,
+    sheenStretchUniform,
   ]);
 
   return null;

@@ -518,3 +518,40 @@ test('Swells — the rim glow brightens ground seen edge-on', async ({ page }) =
     'near ground, with glow minus without',
   ).toBeLessThan(15);
 });
+
+// A close view with no camera glide or downwind travel. The probe's
+// phaseTime rewinds the gust clock to a fixed point before each capture.
+const FOLD_VIEW =
+  '&glideSpeed=0&swellSpeed=0&tilt=48&altitude=3.2&angle=42&scale=6&sharpness=0.25&ripples=0' +
+  '&lightAngle=10&lightHeight=32';
+const FOLDS = FOLD_VIEW + '&stretch=2.4&bend=0.7&gather=0.65';
+
+test('Swells — stretch, bend, and gather each reshape matte folds', async ({ page }) => {
+  const original = await probeRows(page, FOLD_VIEW);
+
+  for (const setting of ['stretch=2.4', 'bend=0', 'gather=0.65']) {
+    const changed = await probeRows(page, FOLD_VIEW + '&' + setting);
+
+    expect(canvasChange(original, changed), setting).toBeGreaterThan(5);
+  }
+});
+
+test('Swells — a gust lifts stationary folds and stops at zero speed', async ({ page }) => {
+  const folds = FOLDS + '&billow=0.8';
+  const start = await probeRows(page, folds + '&phaseTime=0');
+  const lifted = await probeRows(page, folds + '&phaseTime=2');
+  const still = await probeRows(page, folds + '&phaseTime=2&billowSpeed=0');
+
+  expect(canvasChange(start, lifted), 'lift after two seconds').toBeGreaterThan(5);
+  expect(canvasChange(start, still), 'lift with the gust clock stopped').toBeLessThan(1);
+});
+
+test('Swells — stretching the sheen increases the mean brightness of the folds', async ({
+  page,
+}) => {
+  const folds = FOLDS + '&sheen=1&sheenFocus=18';
+  const round = await probeRows(page, folds + '&sheenStretch=1');
+  const stretched = await probeRows(page, folds + '&sheenStretch=2.5');
+
+  expect(bandShift(round, stretched, SKY_TOP, 0.98)).toBeGreaterThan(1);
+});

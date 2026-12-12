@@ -90,8 +90,12 @@ export default function ProbeScene() {
         <Swells
           altitude={queryNumber('altitude')}
           angle={queryNumber('angle') ?? PROBE_DEFAULTS.angle}
+          bend={queryNumber('bend')}
+          billow={queryNumber('billow')}
+          billowSpeed={queryNumber('billowSpeed')}
           color="oklch(0.95 0 0)"
           fieldOfView={queryNumber('fieldOfView') ?? PROBE_DEFAULTS.fieldOfView}
+          gather={queryNumber('gather')}
           glideSpeed={queryNumber('glideSpeed')}
           glintSize={queryNumber('glintSize')}
           glints={queryNumber('glints') ?? 0}
@@ -111,7 +115,10 @@ export default function ProbeScene() {
           sharpness={queryNumber('sharpness') ?? PROBE_DEFAULTS.sharpness}
           sheen={queryNumber('sheen') ?? 0}
           sheenColor="oklch(1 0 0)"
+          sheenFocus={queryNumber('sheenFocus')}
+          sheenStretch={queryNumber('sheenStretch')}
           skylight={queryNumber('skylight') ?? 0}
+          stretch={queryNumber('stretch')}
           swellSpeed={queryNumber('swellSpeed') ?? PROBE_DEFAULTS.swellSpeed}
           tilt={queryNumber('tilt')}
         />
