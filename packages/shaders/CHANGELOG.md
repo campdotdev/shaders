@@ -1,5 +1,79 @@
 # @camp-dev/shaders
 
+## 0.24.0
+
+### Minor Changes
+
+- 5617728: Add `Bloom`, an Effect that spills light from the bright parts of the image beneath it. Mount it after the Sources it should act on inside a `ShaderScene`. Whatever is brighter than a threshold glows: the glow is hot against the light and falls to a quarter each time the distance doubles. Its props:
+
+  - `strength` sets how much of the glow is added over the image. `strength={0}` leaves the image unchanged and skips the glow's GPU work, and values above 1 add more, so bright parts can clip to white.
+  - `radius` sets how far the glow reaches, from 0 to 1. At 1 it reaches about a third of the canvas's height. The glow stays as bright against the light at every radius, so a wider glow holds more light. The glow scales with the canvas and holds the same light at any pixel density.
+  - `threshold` sets how bright a part of the image has to be before it blooms, as a luminance. `threshold={0}` blooms everything. Light fades in from half the threshold up to it. A Source that adds light can pass 1, so values above 1 work.
+
+  Every prop takes a static value or an animation signal, and no prop change rebuilds the shader. `Bloom` reads the image through the same sampler every other Effect does, so a UV warp mounted before it shapes the glow. Where the glow lands on a transparent part of the scene, it shows over the page behind the canvas. A scene of still Sources under `Bloom` stops drawing. It works in Mode 1 only.
+
+- 0b53ebf: Add color and a second drawing mode to `<Ribbon>`.
+
+  - `colors` takes the ribbon's two colors. Stripes of the first color, the second color, and a deep shade of the first run down the strands. The Ribbon blends them in OKLab. A color change recompiles nothing.
+  - `stripeCount` sets how many times the three stripes repeat across the ribbon's width. `stripeCount={0}` draws every strand in the first color.
+  - `stripeDrift` sets how fast the stripes drift sideways across the strands. A negative value reverses the drift. The scene stops redrawing only when `speed`, `twistRoll`, and `stripeDrift` are all 0.
+  - `mode` picks how the ribbon draws over what is beneath it. `'glow'`, the default, adds its colors as light, for a dark Source or page. `'ink'` lays its colors over what is beneath, so the ribbon shows on a light Source, where added light would vanish. The Ribbon can't see what is beneath it, so it never picks the mode itself.
+
+- b2e89b3: Add `hoverPulse` to `<Ribbon>`. With it on, sweeping the pointer across the ribbon lights the strands under the pointer's path. The light runs both ways along those strands and fades, and a longer sweep lights a longer run. A touch that scrolls the page and a `strokeAt` point on the scene launch pulses the same way.
+
+  - `hoverPulse` defaults to `false`. While it is off, the Ribbon attaches no pointer listener.
+  - A still Ribbon redraws only while a pulse is alive.
+  - Under the `paused` reduced-motion policy the Ribbon launches no pulse.
+
+  Add `travelingPulse`, a Tier 2 primitive. `travelingPulse(behind, age, { tail, life })` returns the brightness of a pulse of light at a point `behind` its front: brightest at the front, fading over `tail` behind it, and fading out as `age` nears `life`.
+
+- ac4ef00: Add `intro` to `<Ribbon>`. When the Ribbon first appears, each strand draws in along its length behind a bright head, over about 1.5 seconds. The strands start a little apart in time, so their tips form a ragged edge.
+
+  - `intro` defaults to `true`. `intro={false}` starts on the finished ribbon.
+  - The intro plays once per mount. A prop change doesn't replay it.
+  - Under reduced motion the intro skips to the finished ribbon.
+  - A still Ribbon draws its intro and then stops drawing.
+  - A hover pulse launched during the intro lights only the part of a strand that has drawn in.
+
+- f992750: Add `<Ribbon>`, a Source that draws a band of fine strands of light. The band waves along its length and turns over on itself, and where it turns edge-on its strands crowd into a bright knot. The Ribbon draws only its strands, so stack it above a Source or put it on a page that suits its `mode`.
+
+  - `strandCount` and `strandWidth` set how many strands the ribbon has and how thick each one is, in CSS pixels.
+  - `width`, `swing`, `wavelength`, and `angle` set the ribbon's shape and where it runs. One unit is the canvas height.
+  - `twist` is how many times the ribbon turns over per unit of its length, and `curl` bends it across its width.
+  - `depthContrast` sets how much wider and brighter the near side draws than the far side.
+  - `speed` drifts the ribbon's waves, and `twistRoll` rolls the knots along it. With both at 0 the scene stops redrawing.
+
+  Add `ribbonPath`, the fifth strand primitive, for Mode 2. It is the path `<Ribbon>` draws: `ribbonPath(along, across, seed, time, options)` returns a 3D `position` to hand to `extrudeStrand`, and `nearSide`, which says how far the strand is turned toward the viewer.
+
+- 216fa6c: Add the strand primitives, which draw fine curves of light as a mesh in a Mode 2 scene. Your camera draws the strands, so they move with your scene and pass behind your meshes.
+
+  - `createStrandGeometry({ strands, samples })` builds a mesh of strips, one per strand.
+  - `strandAttributes()` returns each vertex's place on its strand as TSL nodes: `across`, `seed`, `along`, and `side`.
+  - `extrudeStrand(path, { strandWidth })` widens a path into a strip `strandWidth` CSS pixels thick at any distance from the camera. The path maps `along`, `across`, and `seed` to a 3D point. It returns a clip-space `position` and the signed `distance` in CSS pixels from the strand's center line.
+  - `strandProfile(distance, strandWidth)` is the Gaussian falloff across a strand. A strand thinner than 3 CSS pixels keeps that width and dims. `MIN_STRAND_HALF_WIDTH` exports that floor as a half-width.
+
+  `useShaderMaterial` takes the two nodes a strand needs. Its build callback returns a color node, as before, or `{ color, vertex }`, and the `vertex` node becomes the material's `vertexNode`. A new second argument, `{ blending: 'additive' }`, makes overlapping meshes sum into light. An additive material is transparent and writes no depth. Existing calls work unchanged.
+
+  `createRenderer` takes a `depth` option. `depth: true` gives the canvas a depth buffer on WebGPU, for a scene of your own where a nearer mesh hides a farther one. It defaults to `false`.
+
+- 383b763: `Swells` draws about 30% faster. Its ray march now skips the air above the tallest crest, works out the ripples only near the camera where they show, and decides once per ray whether it stays inside its field texture. Far rays reach ground they used to stop short of, so the far swells sit a little lower and the band at the horizon is thinner.
+
+  `marchHeightMap` takes a new `maxHeight` option: a height the ground never rises above. With it, a ray heading down starts where it drops to that height, and a ray heading level or up stops where it climbs past it. Ground that does rise above `maxHeight` is cut off there.
+
+### Patch Changes
+
+- 2f0f4a9: Fix rounded bands in the glow around moving Ribbon strands. Bloom now extracts bright light at full resolution before it blurs the image.
+- e647877: A position prop set to `"cursor"` now follows the pointer only while it is over the canvas. When the pointer leaves, the point eases back to its rest point over about a quarter second, and moving the pointer off the canvas no longer moves it. The rest point is the `cursorInitial` option of `useAnimatablePoint`, which defaults to the canvas center. Before, `parallaxCenter="cursor"` on Swells and `center="cursor"` on Vignette kept tracking the pointer anywhere on the page.
+- 2196198: A position prop set to `"cursor"` outside a `<ShaderScene>` now holds its start and listens to nothing. Before, `useAnimatablePoint` attached a window `pointermove` listener and ran a `requestAnimationFrame` loop there, though a component outside a scene has nowhere to draw.
+- 7a68464: `parseColorString` and `parseOklchString` now read an `oklch()` hue written in `turn`, `grad`, or `rad`, as CSS does, and return it in degrees. Before, only a bare number or a `deg` suffix parsed, and any other unit threw.
+- 2b9e77d: `parseColorString` and `parseOklchString` now read `none` as an `oklch()` hue, as CSS does, and treat it as 0. Before, `oklch(0.6 0 none)` threw.
+- 29828cc: The renderer now takes up a new display pixel ratio, capped at `maxDPR`, when the page zooms or the window moves to a display with another scale. Before, it kept the ratio it was created with, so a canvas moved from a 1x to a 2x display drew at 1x and looked soft. `<ShaderScene>` resizes the renderer and redraws on a density change even when the canvas's CSS size stays the same.
+- 2f0f4a9: Remove the temporary `tuning` prop and the `RibbonTuning` type from `<Ribbon>`. The values the prop exposed are now constants, and the prop defaults stay as they were.
+
+  To spread the light of a glow-mode Ribbon's knots, stack `<Bloom />` above it. Bloom's default `threshold` of 0.3 is set for that stack.
+
+- 9e8f007: `useShaderMaterial` now survives a Strict Mode remount. Before, the effect that disposed the material ran its cleanup while React kept the memoized material, so the hook returned a material it had already disposed. An `<Activity>` re-show took the same path. The hook now rebuilds the material when a remount finds it disposed, and still returns a usable material on the first render.
+
 ## 0.23.0
 
 ### Minor Changes
