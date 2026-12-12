@@ -546,7 +546,9 @@ test('Swells — a gust lifts stationary folds and stops at zero speed', async (
   expect(canvasChange(start, still), 'lift with the gust clock stopped').toBeLessThan(1);
 });
 
-test('Swells — stretching the sheen spreads light along the folds', async ({ page }) => {
+test('Swells — stretching the sheen increases the mean brightness of the folds', async ({
+  page,
+}) => {
   const folds = FOLDS + '&sheen=1&sheenFocus=18';
   const round = await probeRows(page, folds + '&sheenStretch=1');
   const stretched = await probeRows(page, folds + '&sheenStretch=2.5');

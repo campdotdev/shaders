@@ -901,9 +901,11 @@ export interface SwellsShaderProps {
    */
   sheenFocus: AnimatableProp<number>;
   /**
-   * How far the highlight spreads along each crest relative to its width across
-   * the crest. At 1 it spreads equally in both directions. Accepts a static
-   * value or an animation signal.
+   * How far the highlight stretches across the wind. At 1 it spreads equally
+   * in all directions. Above 1 it stretches parallel to the unbent crests.
+   * The stretch tilts with the surface but stays perpendicular to the wind
+   * even where the crests curve.
+   * Accepts a static value or an animation signal.
    */
   sheenStretch: AnimatableProp<number>;
   /** The highlight's color: hex, `oklch()`, or `oklab()`. */
