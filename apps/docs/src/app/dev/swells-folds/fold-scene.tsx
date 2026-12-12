@@ -28,7 +28,9 @@ const GLOW = [
 ];
 
 export default function FoldScene() {
-  const [query] = useState(() => new URLSearchParams(window.location.search));
+  const [query] = useState(
+    () => new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search),
+  );
   const still = query.has('still');
   const roll = query.has('roll');
   const bloom = Number(query.get('bloom'));
