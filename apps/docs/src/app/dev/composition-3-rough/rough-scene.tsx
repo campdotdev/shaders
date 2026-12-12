@@ -266,8 +266,8 @@ const PRESETS: Preset[] = [
         swellSpeed: 0,
         tilt: 48,
       },
-      // The sheen supplies the highlight. Try &bloom.strength=0.08 to
-      // compare the same folds with light spilling into the shadows.
+      // The sheen supplies the highlight. To compare Silk with Bloom,
+      // open `/dev/composition-3-rough?preset=silk&bloom.strength=0.08`.
       bloom: { strength: 0 },
       grain: { intensity: 0.014 },
     },
