@@ -142,6 +142,7 @@ mkdir -p "${OUT_DIR}/gallery"
 for entry in \
   "reeded-glass:ReededGlass" \
   "bit-comet:BitComet" \
+  "drift:Drift" \
   "slipstream:Slipstream"; do
   IFS=':' read -r slug export_name background <<< "$entry"
   echo "==> gallery/${slug} (jpg, ${WIDTH}x${HEIGHT})"

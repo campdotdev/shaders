@@ -341,13 +341,14 @@ const INTRO_HAZE_SHARE = 0.5;
 
 const DEGREES_TO_RADIANS = Math.PI / 180;
 
-// How many times the shadow ray reads the surface
-// on its way from a lit point toward the light. More steps catch thinner
-// crests and cost GPU time on every lit pixel: about 1.9 ms a frame at 24,
-// 1.0 ms at 12, and 0.6 ms at 8, at 2x on an M1 Max. The author saw no
-// difference between 24 and 12 in motion. 8 looked the same too, but it
-// leaves half the margin against a thin crest for 0.4 ms.
-const SHADOW_STEPS = 12;
+// A short shadow ray still needs a few reads near the foot of a crest.
+// Longer walks get more reads to catch intervening crests, up to the
+// original twelve. Raising either limit costs time on sunlit ground.
+const MIN_SHADOW_STEPS = 4;
+const MAX_SHADOW_STEPS = 12;
+// Reads per square root of the number of swell lengths crossed. Between
+// the limits, quadrupling the span doubles the number of reads.
+const SHADOW_DENSITY = 4;
 
 // The furthest the shadow ray looks for a crest
 // in its way, in terrain units. A light near the horizon would otherwise
@@ -1699,10 +1700,11 @@ export function SwellsShader({
       // stop the walk short for a light under about 1.15 degrees, before
       // it climbs clear of the crests SHADOW_REACH still covers.
       //
-      // The steps bunch up near the start: each sits at reach * share^2,
-      // where share runs 1/12, 2/12, ... 1. The first lands 1/144 of the way
-      // along and the last gap covers 16% of the reach. Near crests give a
-      // shadow its crisp edge where it starts, so they get the fine steps.
+      // A high sun can lift the ray clear in less than one swell length.
+      // Project the walk onto the ground with cos(height) and count how
+      // many swell lengths it spans. One length gets four reads, four
+      // lengths get eight, and nine or more get twelve. Squaring each
+      // step's share bunches the reads near the start for a crisp edge.
       //
       // At each step, clearance is how far the ray sits above the surface.
       // Below 0, the surface blocks the ray: full shadow. Just above 0, the
@@ -1739,8 +1741,17 @@ export function SwellsShader({
             shadowStart.add(vec2(toLight.x, toLight.z).mul(reach)),
           ).toVar();
 
-          Loop(SHADOW_STEPS, ({ i }: { i: TSLValue }) => {
-            const share = float(i).add(1).div(SHADOW_STEPS);
+          const span = reach.mul(abs(level)).div(swellLength);
+          const steps = clamp(
+            sqrt(span).mul(SHADOW_DENSITY),
+            MIN_SHADOW_STEPS,
+            MAX_SHADOW_STEPS,
+          ).toVar();
+
+          // Keep the count fractional so the samples slide continuously
+          // as the light moves. Only the last sample snaps to the end.
+          Loop(MAX_SHADOW_STEPS, ({ i }: { i: TSLValue }) => {
+            const share = min(float(i).add(1).div(steps), 1).toVar();
             const along = reach.mul(share).mul(share).toVar();
             const point = start.add(toLight.mul(along)).toVar();
             const clearance = point.y.sub(heightAt(vec2(point.x, point.z), false, shadowInline));
@@ -1748,6 +1759,9 @@ export function SwellsShader({
             sunlit.assign(min(sunlit, clearance.div(max(along, 1e-4).mul(SHADOW_EDGE))));
 
             If(sunlit.lessThan(0), () => {
+              Break();
+            });
+            If(share.greaterThanEqual(1), () => {
               Break();
             });
           });
