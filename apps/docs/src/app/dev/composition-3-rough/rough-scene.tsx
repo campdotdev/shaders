@@ -2,8 +2,8 @@
 
 // Hand-written scene that tests composition 3's direction, dunes at dusk
 // (SHA-317): a camera glides over sand toward a low sun, from existing
-// Sources and Effects only. Dusk (the default), White sands, and Silk share
-// the homepage hero's 1636 by 696 CSS pixel proportions.
+// Sources and Effects only. Dusk (the default), White sands, Silk, and
+// Ember share the homepage hero's 1636 by 696 CSS pixel proportions.
 import { useState } from 'react';
 
 import {
@@ -70,7 +70,7 @@ const HORIZON_COLOR = 'oklch(0.80 0.13 50)';
 // ---------------------------------------------
 // The stack's props
 // ---------------------------------------------
-// White sands and Silk override parts of the Dusk preset below.
+// Every other preset overrides parts of Dusk, the default.
 const STACK_PROPS: StackProps = {
   // Peach at the horizon, through rose, to violet at the top. A sunset
   // spans more hue than the site's 60 degree guide for a gradient. An angle of
@@ -150,6 +150,14 @@ const WHITE_SANDS_HORIZON_COLOR = 'oklch(0.71 0.10 248)';
 // Silk's violet backdrop shows through as the haze clears during the intro.
 const SILK_HORIZON_COLOR = 'oklch(0.30 0.13 310)';
 const SILK_SKY_COLOR = 'oklch(0.14 0.05 285)';
+
+// The same dark red fills both gradients at their first stop and tints
+// the surface while the intro clears.
+const EMBER_HAZE = 'oklch(0.245 0.096 26)';
+const EMBER_STOPS = [
+  { color: EMBER_HAZE, position: 0 },
+  { color: 'oklch(0.085 0.018 330)', position: 1 },
+];
 
 const PRESETS: Preset[] = [
   DEFAULT_PRESET,
@@ -272,6 +280,47 @@ const PRESETS: Preset[] = [
       grain: { intensity: 0.014 },
     },
   },
+  {
+    name: 'Ember',
+    props: {
+      sky: { stops: EMBER_STOPS },
+      glow: { stops: EMBER_STOPS },
+      // The horizon stays above the frame. A low light picks out the crests in
+      // orange, and very little skylight reaches the dark faces below.
+      swells: {
+        altitude: 3.35,
+        angle: 48,
+        billow: 0.9,
+        billowSpeed: 0.09,
+        color: 'oklch(0.64 0.249 29)',
+        gather: 0.93,
+        glideSpeed: 0.06,
+        glintSize: 0.02,
+        glints: 0,
+        haze: 0.017,
+        hazeColor: EMBER_HAZE,
+        lightHeight: 1,
+        parallax: 0.18,
+        relief: 0.27,
+        rimGlow: 0.55,
+        ripples: 0,
+        scale: 10,
+        shadowColor: 'oklch(0.07 0.012 300)',
+        shadows: 0,
+        sharpness: 0.55,
+        sheen: 0.9,
+        sheenColor: 'oklch(0.763 0.205 48)',
+        sheenFocus: 64,
+        sheenStretch: 3,
+        skylight: 0.08,
+        swellSpeed: 0.19,
+        tilt: 52,
+      },
+      // The low threshold lets the red slopes glow as well as the hot tips.
+      bloom: { strength: 1, threshold: 0.08 },
+      grain: { intensity: 0.003 },
+    },
+  },
 ];
 
 // Loading a preset starts from the stack's props and applies its override, the
@@ -382,7 +431,7 @@ export default function RoughScene() {
 
   return (
     <div style={{ padding: 24, background: '#888', minHeight: '100vh' }}>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
         {PRESETS.map((candidate) => (
           <button
             aria-pressed={candidate === preset}
