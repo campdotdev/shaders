@@ -191,11 +191,16 @@ describe('Swells', () => {
       sharpness?: AnimatableProp<number>;
       angle?: AnimatableProp<number>;
       ripples?: AnimatableProp<number>;
+      stretch?: AnimatableProp<number>;
+      bend?: AnimatableProp<number>;
+      gather?: AnimatableProp<number>;
       lightAngle?: AnimatableProp<number>;
       lightHeight?: AnimatableProp<number>;
       color?: string;
       shadowColor?: string;
       sheen?: AnimatableProp<number>;
+      sheenFocus?: AnimatableProp<number>;
+      sheenStretch?: AnimatableProp<number>;
       sheenColor?: string;
       haze?: AnimatableProp<number>;
       hazeColor?: string;
@@ -203,6 +208,8 @@ describe('Swells', () => {
       hueInterpolation?: HueInterpolation;
       glideSpeed?: AnimatableProp<number>;
       swellSpeed?: AnimatableProp<number>;
+      billow?: AnimatableProp<number>;
+      billowSpeed?: AnimatableProp<number>;
       parallax?: AnimatableProp<number>;
       parallaxCenter?: PositionProp;
       intro?: boolean;
@@ -252,6 +259,44 @@ describe('Swells', () => {
 
     expect(scene.onlyMesh().material).toBe(material);
     expect(scene.scheduler.requestRender).toHaveBeenCalled();
+  });
+
+  it('retunes folds on a still surface without replacing the material or field pass', () => {
+    const scene = makeScene({ halfFloatTargets: true });
+    const still = { glideSpeed: 0, intro: false, swellSpeed: 0 };
+    const { rerender } = render(<Swells {...still} />, {
+      wrapper: scene.Wrapper,
+    });
+    const { material } = scene.onlyMesh();
+    const [pass] = scene.livePrePasses();
+
+    scene.scheduler.requestRender.mockClear();
+    rerender(<Swells {...still} bend={0.6} gather={0.7} stretch={3} />);
+
+    expect(scene.scheduler.requestRender).toHaveBeenCalled();
+    expect(scene.onlyMesh().material).toBe(material);
+    expect(scene.livePrePasses()).toEqual([pass]);
+  });
+
+  it('retunes the directional sheen on paused folds without rebuilding the material', () => {
+    const scene = makeScene({ halfFloatTargets: true });
+    const folds = { stretch: 2.4, bend: 0.7, gather: 0.65 };
+    const still = { glideSpeed: 0, intro: false, swellSpeed: 0 };
+    const { rerender } = render(<Swells {...still} {...folds} />, { wrapper: scene.Wrapper });
+    const { material } = scene.onlyMesh();
+    const [pass] = scene.livePrePasses();
+
+    for (const settings of [
+      { sheenFocus: 48, sheenStretch: 1 },
+      { sheenFocus: 48, sheenStretch: 3 },
+    ]) {
+      scene.scheduler.requestRender.mockClear();
+      rerender(<Swells {...still} {...folds} {...settings} />);
+
+      expect(scene.scheduler.requestRender).toHaveBeenCalled();
+      expect(scene.onlyMesh().material).toBe(material);
+      expect(scene.livePrePasses()).toEqual([pass]);
+    }
   });
 
   it('changes its shape and light dials without rebuilding the material', () => {
@@ -482,6 +527,60 @@ describe('Swells', () => {
   /** The last vote Swells cast: true for static, false for animated. */
   const lastVote = (scene: ReturnType<typeof makeScene>) =>
     scene.scheduler.setIdle.mock.lastCall?.[0];
+
+  it('billows without travelling and parks when the wind drops or pauses', () => {
+    const scene = makeScene({ halfFloatTargets: true });
+    const folds = { stretch: 2.4, bend: 0.7, gather: 0.65 };
+    const sheet = (billow: number, billowSpeed: number) => (
+      <Swells {...still} {...folds} billow={billow} billowSpeed={billowSpeed} />
+    );
+    const { rerender } = render(sheet(0, 0.12), { wrapper: scene.Wrapper });
+    const { material } = scene.onlyMesh();
+    const [pass] = scene.livePrePasses();
+
+    expect(lastVote(scene)).toBe(true);
+    rerender(sheet(0.8, 0.12));
+    expect(lastVote(scene)).toBe(false);
+    rerender(sheet(0.8, 0));
+    expect(lastVote(scene)).toBe(true);
+    scene.scheduler.requestRender.mockClear();
+    rerender(sheet(0.4, 0));
+    expect(scene.scheduler.requestRender).toHaveBeenCalled();
+    rerender(sheet(0.4, 0.08));
+    expect(lastVote(scene)).toBe(false);
+    rerender(sheet(0, 0.08));
+    expect(lastVote(scene)).toBe(true);
+    expect(scene.onlyMesh().material).toBe(material);
+    expect(scene.livePrePasses()).toEqual([pass]);
+  });
+
+  it('billows at the default rate when only the lift is set', () => {
+    const scene = makeScene();
+
+    render(<Swells {...still} billow={0.8} />, { wrapper: scene.Wrapper });
+
+    expect(lastVote(scene)).toBe(false);
+  });
+
+  it('keeps a live billow signal moving and parks with no lift or no speed', () => {
+    const scene = makeScene();
+    const amount = makeSignal(0);
+    const rate = makeSignal(0);
+    const { rerender } = render(<Swells {...still} billow={amount.signal} />, {
+      wrapper: scene.Wrapper,
+    });
+
+    expect(lastVote(scene)).toBe(false);
+    rerender(<Swells {...still} billow={amount.signal} billowSpeed={0} />);
+    expect(lastVote(scene)).toBe(true);
+    scene.scheduler.requestRender.mockClear();
+    amount.set(1);
+    expect(scene.scheduler.requestRender).toHaveBeenCalled();
+    rerender(<Swells {...still} billow={1} billowSpeed={rate.signal} />);
+    expect(lastVote(scene)).toBe(false);
+    rerender(<Swells {...still} billow={0} billowSpeed={rate.signal} />);
+    expect(lastVote(scene)).toBe(true);
+  });
 
   it('votes static when the glide and the swells are both still', () => {
     const scene = makeScene();

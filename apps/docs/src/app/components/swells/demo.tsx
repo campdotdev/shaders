@@ -61,6 +61,9 @@ function SwellsFields() {
         <SliderInput label="Sharpness" max={1} min={0} path="sharpness" step={0.01} />
         <SliderInput label="Angle" max={360} min={0} path="angle" step={1} />
         <SliderInput label="Ripples" max={1} min={0} path="ripples" step={0.01} />
+        <SliderInput label="Stretch" max={6} min={1} path="stretch" step={0.1} />
+        <SliderInput label="Bend" max={1} min={0} path="bend" step={0.01} />
+        <SliderInput label="Gather" max={1} min={0} path="gather" step={0.01} />
       </Section>
       <Section title="Light">
         <SliderInput label="Light angle" max={360} min={0} path="lightAngle" step={1} />
@@ -74,6 +77,8 @@ function SwellsFields() {
       </Section>
       <Section title="Air">
         <SliderInput label="Sheen" max={1} min={0} path="sheen" step={0.01} />
+        <SliderInput label="Sheen focus" max={128} min={1} path="sheenFocus" step={1} />
+        <SliderInput label="Sheen stretch" max={8} min={1} path="sheenStretch" step={0.1} />
         <ColorInput label="Sheen color" path="sheenColor" />
         <SliderInput label="Rim glow" max={1} min={0} path="rimGlow" step={0.01} />
         <SliderInput label="Glints" max={1} min={0} path="glints" step={0.01} />
@@ -84,6 +89,8 @@ function SwellsFields() {
       <Section title="Motion">
         <SliderInput label="Glide speed" max={2} min={-2} path="glideSpeed" step={0.01} />
         <SliderInput label="Swell speed" max={1} min={0} path="swellSpeed" step={0.01} />
+        <SliderInput label="Billow" max={1} min={0} path="billow" step={0.01} />
+        <SliderInput label="Billow speed" max={0.35} min={0} path="billowSpeed" step={0.01} />
         <SliderInput label="Parallax" max={2} min={0} path="parallax" step={0.01} />
         <SelectInput
           label="Intro"
