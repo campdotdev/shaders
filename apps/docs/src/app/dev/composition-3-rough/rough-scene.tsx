@@ -2,10 +2,8 @@
 
 // Hand-written scene that tests composition 3's direction, dunes at dusk
 // (SHA-317): a camera glides over sand toward a low sun, from existing
-// Sources and Effects only. It holds the Dusk preset, which is the default,
-// and White sands (SHA-368), at the homepage hero's 1636 by 696 CSS pixel
-// proportions, the size the Gallery's GPU budget is measured at. Each place
-// the stack falls short is a sub-issue of SHA-317.
+// Sources and Effects only. Dusk (the default), White sands, and Silk share
+// the homepage hero's 1636 by 696 CSS pixel proportions.
 import { useState } from 'react';
 
 import {
@@ -72,7 +70,7 @@ const HORIZON_COLOR = 'oklch(0.80 0.13 50)';
 // ---------------------------------------------
 // The stack's props
 // ---------------------------------------------
-// The Dusk preset. White sands below overrides some of these.
+// White sands and Silk override parts of the Dusk preset below.
 const STACK_PROPS: StackProps = {
   // Peach at the horizon, through rose, to violet at the top. A sunset
   // spans more hue than the site's 60 degree guide for a gradient. An angle of
@@ -149,6 +147,10 @@ const DEFAULT_PRESET: Preset = { name: 'Dusk', props: {} };
 // turns to HORIZON_COLOR.
 const WHITE_SANDS_HORIZON_COLOR = 'oklch(0.71 0.10 248)';
 
+// Silk's violet backdrop shows through as the haze clears during the intro.
+const SILK_HORIZON_COLOR = 'oklch(0.30 0.13 310)';
+const SILK_SKY_COLOR = 'oklch(0.14 0.05 285)';
+
 const PRESETS: Preset[] = [
   DEFAULT_PRESET,
   {
@@ -207,6 +209,67 @@ const PRESETS: Preset[] = [
       // the threshold, so at 1.2 the lit sand still blooms a little, and
       // nothing clips.
       bloom: { threshold: 1.2 },
+    },
+  },
+  {
+    name: 'Silk',
+    props: {
+      // A dark violet sky, a little lighter at the horizon. The opaque glow
+      // hides it (SHA-365), and its outer stops repeat these colors.
+      sky: {
+        stops: [
+          { color: SILK_HORIZON_COLOR, position: 1 - HORIZON_Y },
+          { color: SILK_SKY_COLOR, position: 1 },
+        ],
+      },
+      // Keep the glow dim where the backdrop shows through.
+      glow: {
+        stops: [
+          { color: 'oklch(0.70 0.17 345)', position: 0 },
+          { color: 'oklch(0.48 0.19 325)', position: 0.2 },
+          { color: SILK_HORIZON_COLOR, position: 0.55 },
+          { color: SILK_SKY_COLOR, position: 1 },
+        ],
+      },
+      // The 48-degree tilt keeps the horizon above the 32-degree view.
+      // With both kinds of travel stopped, a gust lifts the folds in place.
+      // A slight sideways sway still follows the pointer.
+      swells: {
+        altitude: 3.2,
+        angle: 42,
+        bend: 0.7,
+        billow: 0.8,
+        billowSpeed: 0.12,
+        color: 'oklch(0.68 0.155 350)',
+        gather: 0.65,
+        glideSpeed: 0,
+        glintSize: 0.02,
+        glints: 0,
+        haze: 0,
+        hazeColor: SILK_HORIZON_COLOR,
+        lightAngle: 10,
+        lightHeight: 32,
+        parallax: 0.08,
+        relief: 0.52,
+        rimGlow: 0.04,
+        ripples: 0,
+        scale: 6,
+        shadowColor: 'oklch(0.30 0.10 334)',
+        shadows: 0,
+        sharpness: 0.25,
+        sheen: 0.36,
+        sheenColor: 'oklch(0.91 0.065 5)',
+        sheenFocus: 18,
+        sheenStretch: 2.5,
+        skylight: 0.3,
+        stretch: 2.4,
+        swellSpeed: 0,
+        tilt: 48,
+      },
+      // The sheen supplies the highlight. To compare Silk with Bloom,
+      // open `/dev/composition-3-rough?preset=silk&bloom.strength=0.08`.
+      bloom: { strength: 0 },
+      grain: { intensity: 0.014 },
     },
   },
 ];
