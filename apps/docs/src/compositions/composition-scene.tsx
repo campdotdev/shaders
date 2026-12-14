@@ -28,8 +28,8 @@ export interface CompositionSceneProps {
   paused?: boolean;
   /** Caps the canvas's pixels per CSS pixel, passed to ShaderScene. The benchmark sets it. */
   maxDPR?: number;
-  /** Removes the frame cap for the dev route that measures GPU time. */
-  uncapped?: boolean;
+  /** The dev route times uncapped draws and stress tests at the full docs cap. */
+  benchmark?: 'time' | 'stress';
   /** Mounted after the stack, such as VisualTestPause or a benchmark's hint. */
   children?: ReactNode;
 }
@@ -39,17 +39,17 @@ export function CompositionScene({
   props,
   paused,
   maxDPR,
-  uncapped = false,
+  benchmark,
   children,
 }: CompositionSceneProps) {
   const { scene } = composition;
-  const limit = scene?.maxFPS;
+  const limit = benchmark === 'stress' ? PREVIEW_FPS : scene?.maxFPS;
   const previewFPS = limit !== undefined && limit > 0 ? Math.min(limit, PREVIEW_FPS) : PREVIEW_FPS;
 
   return (
     <ShaderScene
       maxDPR={maxDPR}
-      maxFPS={uncapped ? undefined : previewFPS}
+      maxFPS={benchmark === 'time' ? undefined : previewFPS}
       paused={paused}
       scrollPush={scene?.scrollPush}
     >
