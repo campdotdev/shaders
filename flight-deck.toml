@@ -1,4 +1,4 @@
-# Flight Deck's repo record. /flight-deck:build and /flight-deck:check read it.
+# Flight Deck reads this file when it builds, checks, or watches a pull request.
 # The Flight Deck README explains each field.
 
 [labels]
@@ -12,3 +12,6 @@ finish = []
 
 [check]
 review = ["code-review", "ponytail-review"]
+
+[watch]
+bots = ["resolve-pr-feedback"]
