@@ -67,7 +67,6 @@ export async function createRenderer(
     forceWebGL = false,
     clearColor = 0x000000,
     clearAlpha = 0,
-    maxDPR = 2,
     gamut = 'srgb',
   } = opts;
 
@@ -85,9 +84,9 @@ export async function createRenderer(
 
   three.outputColorSpace = gamutToColorSpace(gamut);
 
-  // The display's pixel ratio, capped at maxDPR. It changes on a page zoom or
-  // a move to a display with another scale, so resize() reads it again.
-  const cappedPixelRatio = () => Math.min(window.devicePixelRatio, maxDPR);
+  // Read both on resize. The display density can change on zoom, and
+  // ShaderScene supplies the current cap through a getter.
+  const cappedPixelRatio = () => Math.min(window.devicePixelRatio, opts.maxDPR ?? 2);
 
   three.setPixelRatio(cappedPixelRatio());
   const resolvedClearColor = clearColor instanceof Color ? clearColor : new Color(clearColor);

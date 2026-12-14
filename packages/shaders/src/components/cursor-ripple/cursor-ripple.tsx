@@ -17,7 +17,7 @@ import {
   isSignal,
 } from '../../react/hooks/animatable-signal/animatable-signal.js';
 import { useCursor } from '../../react/hooks/use-cursor/use-cursor.js';
-import { useResize } from '../../react/hooks/use-resize/use-resize.js';
+import { onBoxResize, useResize } from '../../react/hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { useStaticSceneHint } from '../../react/hooks/use-static-hint/use-static-hint.js';
 import { dampingForDecay } from './decay.js';
@@ -247,7 +247,7 @@ export function CursorRipple({
   useEffect(() => {
     if (!field) return;
 
-    return resize.on('change', ([width, height]) => {
+    return onBoxResize(resize, (width, height) => {
       if (width > 0 && height > 0) field.resize(width, height);
     });
   }, [field, resize]);

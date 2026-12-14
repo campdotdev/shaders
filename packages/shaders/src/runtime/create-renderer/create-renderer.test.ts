@@ -44,6 +44,22 @@ describe('createRenderer', () => {
     expect(three.depth).toBe(true);
   });
 
+  it('reads the current cap when the drawing buffer resizes', async () => {
+    vi.stubGlobal('devicePixelRatio', 3);
+    const canvas = canvasOfSize(800, 400);
+    const options = { maxDPR: 1 };
+    const { resize } = await createRenderer(canvas, options);
+
+    expect(canvas.width).toBe(800);
+    options.maxDPR = 1.5;
+    resize();
+
+    expect([canvas.width, canvas.height]).toEqual([1200, 600]);
+    vi.stubGlobal('devicePixelRatio', 1);
+    resize();
+    expect(canvas.width).toBe(800);
+  });
+
   // A window dragged to a display with another scale, or a page zoom,
   // changes devicePixelRatio after the renderer exists. A renderer that kept
   // its first ratio would draw a 2x display at 1x, and the canvas would look

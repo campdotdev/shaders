@@ -18,6 +18,7 @@ import {
 import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/use-animatable-uniform.js';
 import { useAspectUniform } from '../../react/hooks/use-aspect-uniform/use-aspect-uniform.js';
 import { useResample } from '../../react/hooks/use-resample/use-resample.js';
+import { onBoxResize } from '../../react/hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { useStaticSceneHint } from '../../react/hooks/use-static-hint/use-static-hint.js';
 import type { CursorTrailProps } from './cursor-trail.js';
@@ -237,7 +238,7 @@ export function CursorTrailShader({
       if (current) fieldTexture.value = current;
     });
     // A resize redraws the path at the new size on the next frame.
-    const stopResize = context.canvasSize.on('change', ([width, height]) => {
+    const stopResize = onBoxResize(context.canvasSize, (width, height) => {
       field.resize(width, height);
       scheduler.requestRender();
     });
