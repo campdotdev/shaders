@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { LinearGradient, ShaderScene, Vignette } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { INITIAL, type VignetteParams } from './params';
 
 export default function VignetteScene({
@@ -14,7 +16,7 @@ export default function VignetteScene({
   children?: ReactNode;
 } = {}) {
   return (
-    <ShaderScene>
+    <ShaderScene maxFPS={PREVIEW_FPS}>
       <LinearGradient />
       <Vignette
         center={params.center}

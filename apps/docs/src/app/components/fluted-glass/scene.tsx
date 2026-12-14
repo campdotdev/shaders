@@ -6,6 +6,7 @@ import { FlutedGlass, ShaderScene } from '@camp-dev/shaders';
 
 import anthurium from '@/components/photo/anthurium.webp';
 import { PhotoSource, usePhoto } from '@/components/photo/photo-source';
+import { PREVIEW_FPS } from '@/lib/preview-fps';
 
 import { type FlutedGlassParams, INITIAL } from './params';
 import { POSTER_SIZE } from './poster-size';
@@ -24,7 +25,7 @@ export default function FlutedGlassScene({
   if (!photo) return null;
 
   return (
-    <ShaderScene>
+    <ShaderScene maxFPS={PREVIEW_FPS}>
       <PhotoSource frame={POSTER_SIZE} photo={photo} />
       <FlutedGlass
         angle={params.angle}

@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { MeshGradient, type Palette, ShaderScene } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { INITIAL, type Params } from './params';
 
 const FALLBACK_COLOR = 'oklch(0.6 0.15 250)';
@@ -43,7 +45,7 @@ export default function MeshGradientScene({
   const [paletteA, paletteB] = params.palettes;
 
   return (
-    <ShaderScene paused={paused}>
+    <ShaderScene maxFPS={PREVIEW_FPS} paused={paused}>
       <MeshGradient
         amplitude={params.amplitude}
         colorSpace={params.colorSpace}

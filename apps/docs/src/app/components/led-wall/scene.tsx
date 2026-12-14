@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { LedWall, MeshGradient, ShaderScene } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { INITIAL, type LedWallParams } from './params';
 
 /**
@@ -27,7 +29,7 @@ export default function LedWallScene({
   paused?: boolean;
 } = {}) {
   return (
-    <ShaderScene paused={paused}>
+    <ShaderScene maxFPS={PREVIEW_FPS} paused={paused}>
       <MeshGradient />
       <LedWall
         bleed={params.bleed}

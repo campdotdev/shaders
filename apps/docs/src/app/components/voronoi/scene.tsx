@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { type ColorStop, ShaderScene, Voronoi } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { INITIAL, type Params } from './params';
 
 export default function VoronoiScene({
@@ -23,7 +25,7 @@ export default function VoronoiScene({
   const stops: ColorStop[] = params.stops;
 
   return (
-    <ShaderScene paused={paused}>
+    <ShaderScene maxFPS={PREVIEW_FPS} paused={paused}>
       <Voronoi
         borderColor={params.borderColor}
         borderSoftness={params.borderSoftness}

@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { Dissolve, MeshGradient, ShaderScene } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { type DissolveParams, INITIAL } from './params';
 
 export default function DissolveScene({
@@ -14,7 +16,7 @@ export default function DissolveScene({
   children?: ReactNode;
 } = {}) {
   return (
-    <ShaderScene>
+    <ShaderScene maxFPS={PREVIEW_FPS}>
       <MeshGradient />
       <Dissolve pixelSize={params.pixelSize} progress={params.progress} />
       {children}

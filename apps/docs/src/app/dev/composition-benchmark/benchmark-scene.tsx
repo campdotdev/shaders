@@ -96,6 +96,7 @@ export default function BenchmarkScene() {
             composition={composition}
             maxDPR={settings.pixelRatio}
             props={presetProps(composition, {}, presetName)}
+            uncapped
           >
             <KeepDrawing />
             <ShaderMonitor anchor="top-left" />

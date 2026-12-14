@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { Blobs, type ColorStop, LinearGradient, ShaderScene } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { INITIAL, type Params } from './params';
 
 // The demo stacks Blobs over a quiet static gradient: the space between
@@ -20,7 +22,7 @@ export default function BlobsScene({
   const stops: ColorStop[] = params.stops;
 
   return (
-    <ShaderScene>
+    <ShaderScene maxFPS={PREVIEW_FPS}>
       <LinearGradient angle={90} speed={0} stops={BACKGROUND_STOPS} />
       <Blobs
         center={params.center}

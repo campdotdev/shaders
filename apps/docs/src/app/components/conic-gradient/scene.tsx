@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { ConicGradient, ShaderScene } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { INITIAL, type Params } from './params';
 
 export default function ConicGradientScene({
@@ -20,7 +22,7 @@ export default function ConicGradientScene({
     .join(',')}`;
 
   return (
-    <ShaderScene>
+    <ShaderScene maxFPS={PREVIEW_FPS}>
       <ConicGradient
         angle={params.angle}
         center={params.center}

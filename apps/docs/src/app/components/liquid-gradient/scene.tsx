@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { LiquidGradient, ShaderScene } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { INITIAL, type Params } from './params';
 
 export default function LiquidGradientScene({
@@ -14,7 +16,7 @@ export default function LiquidGradientScene({
   children?: ReactNode;
 } = {}) {
   return (
-    <ShaderScene>
+    <ShaderScene maxFPS={PREVIEW_FPS}>
       <LiquidGradient
         angle={params.angle}
         colorSpace={params.colorSpace}

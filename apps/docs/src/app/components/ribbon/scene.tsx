@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { Bloom, LinearGradient, Ribbon, ShaderScene } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { INITIAL, type RibbonParams } from './params';
 
 // The paper under the ribbon in ink mode: an off-white that darkens a
@@ -20,7 +22,7 @@ export default function RibbonScene({
   children?: ReactNode;
 } = {}) {
   return (
-    <ShaderScene>
+    <ShaderScene maxFPS={PREVIEW_FPS}>
       {params.mode === 'ink' ? <LinearGradient angle={270} stops={PAPER} /> : null}
       <Ribbon
         angle={params.angle}

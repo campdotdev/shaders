@@ -11,6 +11,8 @@ import type { ComponentType, ReactNode } from 'react';
 
 import { ShaderScene } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { COMPONENT_MAP } from './component-map';
 import type { Composition, EntryProps } from './define';
 import type { CompositionState } from './store';
@@ -26,6 +28,8 @@ export interface CompositionSceneProps {
   paused?: boolean;
   /** Caps the canvas's pixels per CSS pixel, passed to ShaderScene. The benchmark sets it. */
   maxDPR?: number;
+  /** Removes the frame cap for the dev route that measures GPU time. */
+  uncapped?: boolean;
   /** Mounted after the stack, such as VisualTestPause or a benchmark's hint. */
   children?: ReactNode;
 }
@@ -35,14 +39,17 @@ export function CompositionScene({
   props,
   paused,
   maxDPR,
+  uncapped = false,
   children,
 }: CompositionSceneProps) {
   const { scene } = composition;
+  const limit = scene?.maxFPS;
+  const previewFPS = limit !== undefined && limit > 0 ? Math.min(limit, PREVIEW_FPS) : PREVIEW_FPS;
 
   return (
     <ShaderScene
       maxDPR={maxDPR}
-      maxFPS={scene?.maxFPS}
+      maxFPS={uncapped ? undefined : previewFPS}
       paused={paused}
       scrollPush={scene?.scrollPush}
     >

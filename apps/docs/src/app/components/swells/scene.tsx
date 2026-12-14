@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { ShaderScene, Swells } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { INITIAL, type SwellsParams } from './params';
 
 export default function SwellsScene({
@@ -14,7 +16,7 @@ export default function SwellsScene({
   children?: ReactNode;
 } = {}) {
   return (
-    <ShaderScene>
+    <ShaderScene maxFPS={PREVIEW_FPS}>
       <Swells
         altitude={params.altitude}
         angle={params.angle}
