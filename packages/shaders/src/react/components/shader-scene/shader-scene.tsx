@@ -44,16 +44,27 @@ import {
   type GamutPreference,
   useDisplayGamut,
 } from '../../hooks/use-display-gamut/use-display-gamut.js';
+import { onBoxResize } from '../../hooks/use-resize/use-resize.js';
 import { PosterContext } from '../shader-poster/poster-context.js';
+
+// Each cap counts drawing pixels along one side of a CSS pixel.
+const qualityCaps = { high: 2, balanced: 1.5, eco: 1 };
 
 export interface ShaderSceneProps {
   children?: ReactNode;
   className?: string;
   style?: CSSProperties;
   /**
-   * The most canvas pixels the scene draws along each side of a CSS pixel.
-   * A display with a higher pixel ratio gets this one, and the browser
-   * scales the canvas up. A change rebuilds the renderer. Defaults to 2.
+   * Caps the pixel ratio for the whole scene at 2 for high, 1.5 for balanced,
+   * or 1 for eco. Changing quality keeps the animation in place.
+   * Defaults to 'high'.
+   */
+  quality?: 'high' | 'balanced' | 'eco';
+  /**
+   * Overrides the pixel ratio cap from `quality`. The browser scales the
+   * canvas up when the display ratio exceeds the cap. A paused scene
+   * redraws the same frame at the new resolution.
+   * Defaults to the cap from `quality`.
    */
   maxDPR?: number;
   /**
@@ -112,7 +123,8 @@ export function ShaderScene({
   children,
   className,
   style,
-  maxDPR,
+  quality = 'high',
+  maxDPR = qualityCaps[quality],
   maxFPS,
   gamut = 'auto',
   onFirstPaint,
@@ -127,10 +139,11 @@ export function ShaderScene({
   const onFirstPaintRef = useRef(onFirstPaint);
   const onErrorRef = useRef(onError);
   // onError's "fires once" contract holds per scene instance: the setup effect
-  // re-runs on dep changes (gamut, maxDPR), and a persistently failing init
+  // re-runs on gamut changes, and a persistently failing init
   // would otherwise re-notify on every re-run.
   const errorFiredRef = useRef(false);
   const pausedProp = useLiveProp(paused, applyPaused);
+  const maxDPRProp = useLiveProp(maxDPR, applyMaxDPR);
   const maxFPSProp = useLiveProp(maxFPS, applyMaxFPS);
   const scrollPushProp = useLiveProp(scrollPush, applyScrollPush);
   const strokeAtProp = useLiveProp(strokeAt, applyStrokeAt);
@@ -172,7 +185,12 @@ export function ShaderScene({
 
     const setup = async () => {
       try {
-        const renderer = await createRenderer(canvas, { maxDPR, gamut: resolvedGamut });
+        const renderer = await createRenderer(canvas, {
+          gamut: resolvedGamut,
+          get maxDPR() {
+            return maxDPRProp.get();
+          },
+        });
 
         if (cancelled) {
           renderer.dispose();
@@ -208,6 +226,7 @@ export function ShaderScene({
         );
 
         const detachPausedProp = pausedProp.attach(canvasWatch);
+        const detachMaxDPRProp = maxDPRProp.attach(canvasWatch);
         const cursorInput = createLazyCursorInput(canvas, scheduler, canvasWatch.canvasSize);
         const detachScrollPushProp = scrollPushProp.attach(cursorInput);
         const detachStrokeAtProp = strokeAtProp.attach(cursorInput);
@@ -215,6 +234,7 @@ export function ShaderScene({
         cleanup = () => {
           detachMaxFPSProp();
           detachPausedProp();
+          detachMaxDPRProp();
           detachScrollPushProp();
           detachStrokeAtProp();
           pausedClock.stop();
@@ -260,7 +280,15 @@ export function ShaderScene({
       // so re-arm the enclosing poster until it does.
       posterControls?.setShaderPainted(false);
     };
-  }, [maxDPR, resolvedGamut, posterControls, pausedProp, maxFPSProp, scrollPushProp, strokeAtProp]);
+  }, [
+    maxDPRProp,
+    resolvedGamut,
+    posterControls,
+    pausedProp,
+    maxFPSProp,
+    scrollPushProp,
+    strokeAtProp,
+  ]);
 
   // Mount the children as soon as the context exists so the shader can build
   // and paint. The children render no visible DOM of their own (they drive
@@ -284,11 +312,12 @@ export function ShaderScene({
 }
 
 // ----------------------------------------------------------------------------
-// Props the running scene takes without a rebuild: `paused`, `maxFPS`,
+// Props the running scene takes without a rebuild: `paused`, `maxDPR`, `maxFPS`,
 // `scrollPush`, and `strokeAt`
 // ----------------------------------------------------------------------------
 
-interface LiveProp<Target> {
+interface LiveProp<Target, Value> {
+  get: () => Value;
   attach: (target: Target) => () => void;
 }
 
@@ -303,7 +332,7 @@ interface LiveProp<Target> {
 function useLiveProp<Target, Value>(
   value: Value,
   apply: (target: Target, value: Value) => void,
-): LiveProp<Target> {
+): LiveProp<Target, Value> {
   const valueRef = useRef(value);
   const targetRef = useRef<Target | null>(null);
 
@@ -314,6 +343,7 @@ function useLiveProp<Target, Value>(
 
   return useMemo(
     () => ({
+      get: () => valueRef.current,
       attach(target) {
         apply(target, valueRef.current);
         targetRef.current = target;
@@ -328,6 +358,8 @@ function useLiveProp<Target, Value>(
 }
 
 const applyPaused = (canvasWatch: CanvasWatch, paused: boolean) => canvasWatch.setPaused(paused);
+
+const applyMaxDPR = (canvasWatch: CanvasWatch) => canvasWatch.refreshPixelRatio();
 
 const applyMaxFPS = (scheduler: FrameScheduler, maxFPS: number | undefined) =>
   scheduler.setMaxFPS(maxFPS);
@@ -474,6 +506,8 @@ interface CanvasWatch {
   canvasSize: ResizeSignal;
   /** Pause the loop for the `paused` prop, or hand it back to visibility. */
   setPaused: (paused: boolean) => void;
+  /** Apply a new cap even when the display and CSS size stay the same. */
+  refreshPixelRatio: () => void;
   /** Stop watching visibility and size, and drop the size's listeners. */
   stop: () => void;
 }
@@ -526,9 +560,14 @@ function watchCanvas(
   // scene's loop has parked and would otherwise never draw again. A scene
   // paused by its prop has no loop to draw it, so it redraws even out of
   // view.
-  const onCanvasChange = () => {
+  const onCanvasChange = (capChanged = false) => {
+    const previousRatio = renderer.three.getPixelRatio();
+
     renderer.resize();
-    canvasSize.update();
+    const ratioChanged = previousRatio !== renderer.three.getPixelRatio();
+
+    if (capChanged && !ratioChanged) return;
+    canvasSize.update(ratioChanged);
     if (loopPaused && !pausedByProp) {
       scheduler.requestRender();
 
@@ -536,12 +575,13 @@ function watchCanvas(
     }
     redraw();
   };
-  const resizeObserver = new ResizeObserver(onCanvasChange);
+  const resizeObserver = new ResizeObserver(() => onCanvasChange());
 
   resizeObserver.observe(canvas);
 
   return {
     canvasSize: canvasSize.signal,
+    refreshPixelRatio: () => onCanvasChange(true),
     setPaused(paused) {
       pausedByProp = paused;
       pauseWatcher.setPaused(paused);
@@ -630,7 +670,7 @@ function createLazyCursorInput(
 
   // A resize clears what a stroke drew, such as CursorSmudge's field, so the
   // scripted stroke starts afresh rather than finish a segment from before.
-  const stopWatchingSize = canvasSize.on('change', restartScriptedStroke);
+  const stopWatchingSize = onBoxResize(canvasSize, restartScriptedStroke);
 
   return {
     get: () => {

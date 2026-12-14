@@ -18,7 +18,7 @@ import { ShaderScene } from '@camp-dev/shaders'
 
 <ShaderScene
   style={{ height: '100vh' }}
-  maxDPR={2}
+  quality="balanced"
   maxFPS={60}
 >
   <Aurora />
@@ -29,7 +29,8 @@ import { ShaderScene } from '@camp-dev/shaders'
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `maxDPR` | `number` | `2` | The most canvas pixels the scene draws along each side of a CSS pixel. A change rebuilds the renderer. See [the performance guide](/guides/perf#draw-fewer-pixels-with-maxdpr). |
+| `quality` | `'high'` \| `'balanced'` \| `'eco'` | `'high'` | Caps the pixel ratio at 2, 1.5, or 1 for the whole scene. Changing quality keeps the animation at its current point. See [the performance guide](/guides/perf#choose-a-scene-quality). |
+| `maxDPR` | `number` | From `quality` | Overrides the pixel ratio cap from `quality`. Removing `maxDPR` restores the current quality setting. |
 | `maxFPS` | `number` | — | Sets the frame cap, the most frames per second the scene draws. With no frame cap, the scene draws at the display's refresh rate. Zero, a negative number, or a non-finite number sets no frame cap. A change applies from the next frame. See [the performance guide](/guides/perf#draw-fewer-frames-with-maxfps). |
 | `gamut` | `'auto' \| 'srgb' \| 'p3'` | `'auto'` | Output color gamut. `'auto'` detects via `(color-gamut: p3)` and re-resolves when the window moves to another display. See [the color guide](/guides/color#gamut--what-the-output-can-hold). |
 | `paused` | `boolean` | `false` | Freezes the scene on its current frame. Time stops while it is paused, so it resumes on the frame it stopped on. |
@@ -71,7 +72,7 @@ All three return signal-shaped objects compatible with [animation props](/guides
 
 - **`useCursor()`** → `CursorSignal` with `value` in `[0, 1]` normalized to the canvas bounding rect, plus a `presence` signal from 0 to 1 that eases in after the pointer enters the canvas and out after it leaves. Calls in one scene share one pointer input. In a scene with `scrollPush` on, `getPush()` returns the frame's push stroke: a segment in canvas units that ends at the finger, or `null` when no touch pushed. In a scene with a `strokeAt` point, `getScriptedStroke()` returns the frame's scripted stroke, and `isScripting()` says whether a point is attached. Options: `smoothing`, `initial`, `enabled`, `element`, `target`, `onMove`.
 - **`useScroll()`** → `ScrollSignal` with normalized scroll progress for the page.
-- **`useResize()`** → `ResizeSignal` with current canvas dimensions in pixels.
+- **`useResize()`** → `ResizeSignal` with the canvas width and height in CSS pixels and the display's pixel ratio. It also fires when `quality` or `maxDPR` changes the drawing resolution, even if all three values stay the same.
 
 All three are Strict-Mode-safe (no leaked listeners on dev double-mount) and must be called inside a `<ShaderScene>` subtree so they can plumb to the canvas.
 

@@ -20,7 +20,7 @@ import { useResize } from '../../hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../hooks/use-shader-context/use-shader-context.js';
 import { useStaticSceneHint } from '../../hooks/use-static-hint/use-static-hint.js';
 import { PosterContext } from '../shader-poster/poster-context.js';
-import { ShaderScene } from './shader-scene.js';
+import { ShaderScene, type ShaderSceneProps } from './shader-scene.js';
 
 vi.mock('../../../engine.js', async (importOriginal) => {
   const actual = await importOriginal<typeof ShadersModule>();
@@ -196,12 +196,12 @@ describe('ShaderScene', () => {
     vi.mocked(createRenderer).mockRejectedValueOnce(cause).mockRejectedValueOnce(cause);
     const onError = vi.fn();
 
-    const { rerender } = render(<ShaderScene maxDPR={1} onError={onError} />);
+    const { rerender } = render(<ShaderScene gamut="srgb" onError={onError} />);
 
     await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
 
-    // A maxDPR change re-runs the setup effect; init fails again.
-    rerender(<ShaderScene maxDPR={2} onError={onError} />);
+    // A gamut change re-runs the setup effect; init fails again.
+    rerender(<ShaderScene gamut="p3" onError={onError} />);
 
     // The dev log fires per attempt, so it marks the second failure settling.
     await waitFor(() => expect(console.error).toHaveBeenCalledTimes(2));
@@ -349,7 +349,16 @@ describe('ShaderScene', () => {
       resize: vi.fn(),
     } as unknown as GpuRenderer;
 
-    vi.mocked(createRenderer).mockResolvedValueOnce(gpuRenderer);
+    vi.mocked(createRenderer).mockImplementationOnce(async (_canvas, options) => {
+      let ratio = Math.min(window.devicePixelRatio, options?.maxDPR ?? 2);
+
+      gpuRenderer.three.getPixelRatio = () => ratio;
+      vi.mocked(gpuRenderer.resize).mockImplementation(() => {
+        ratio = Math.min(window.devicePixelRatio, options?.maxDPR ?? 2);
+      });
+
+      return gpuRenderer;
+    });
 
     return { gpuRenderer, nodeFrame, timeAtRender };
   }
@@ -603,6 +612,125 @@ describe('ShaderScene', () => {
   // ---------------------------------------------
   // resize
   // ---------------------------------------------
+
+  it('switches quality on the same renderer and defaults to high', async () => {
+    vi.stubGlobal('devicePixelRatio', 3);
+    vi.mocked(createRenderer).mockClear();
+    const { gpuRenderer } = rendererWithClock();
+    const scene = (quality?: ShaderSceneProps['quality']) => (
+      <ShaderScene quality={quality}>
+        <MeshChild />
+      </ShaderScene>
+    );
+    const { getByTestId, rerender } = render(scene('balanced'));
+
+    await waitFor(() => expect(getByTestId('child')).toBeInTheDocument());
+    expect(gpuRenderer.three.getPixelRatio()).toBe(1.5);
+    rerender(scene('high'));
+    expect(gpuRenderer.three.getPixelRatio()).toBe(2);
+    rerender(scene('eco'));
+    expect(gpuRenderer.three.getPixelRatio()).toBe(1);
+    rerender(scene());
+    expect(gpuRenderer.three.getPixelRatio()).toBe(2);
+    expect(createRenderer).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses an explicit maxDPR until it is removed, then applies the latest quality', async () => {
+    vi.stubGlobal('devicePixelRatio', 3);
+    const frames = captureFrames();
+    const { gpuRenderer } = rendererWithClock();
+    const scene = (quality: ShaderSceneProps['quality'], maxDPR?: number) => (
+      <ShaderScene maxDPR={maxDPR} quality={quality}>
+        <MeshChild />
+      </ShaderScene>
+    );
+    const { getByTestId, rerender } = render(scene('eco', 1.75));
+
+    await waitFor(() => expect(getByTestId('child')).toBeInTheDocument());
+    runFrames(frames, 16);
+    vi.mocked(gpuRenderer.three.render).mockClear();
+    expect(gpuRenderer.three.getPixelRatio()).toBe(1.75);
+    rerender(scene('balanced', 1.75));
+    expect(gpuRenderer.three.render).not.toHaveBeenCalled();
+    rerender(scene('balanced'));
+    expect(gpuRenderer.three.getPixelRatio()).toBe(1.5);
+    expect(gpuRenderer.three.render).toHaveBeenCalledTimes(1);
+  });
+
+  describe('maxDPR', () => {
+    it('updates pixel-dependent effects before redrawing the same paused frame', async () => {
+      vi.stubGlobal('devicePixelRatio', 3);
+      vi.mocked(createRenderer).mockClear();
+      const frames = captureFrames();
+      const { gpuRenderer, nodeFrame, timeAtRender } = rendererWithClock();
+      const ratios: number[][] = [];
+
+      function PixelChild() {
+        const resize = useResize();
+
+        useEffect(
+          () =>
+            resize.on('change', ([, , display]) => {
+              ratios.push([display, gpuRenderer.three.getPixelRatio(), timeAtRender.length]);
+            }),
+          [resize],
+        );
+
+        return <MeshChild />;
+      }
+
+      const scene = (paused: boolean, maxDPR?: number) => (
+        <ShaderScene maxDPR={maxDPR} paused={paused}>
+          <PixelChild />
+        </ShaderScene>
+      );
+      const { getByTestId, rerender } = render(scene(false, 1));
+
+      await waitFor(() => expect(getByTestId('child')).toBeInTheDocument());
+      expect(gpuRenderer.three.getPixelRatio()).toBe(1);
+      runFrames(frames, 16);
+      nodeFrame.time = 7;
+      runFrames(frames, 32);
+      rerender(scene(true, 1));
+      timeAtRender.length = 0;
+      nodeFrame.time = 50;
+      rerender(scene(true, 1.5));
+      rerender(scene(true));
+
+      expect(createRenderer).toHaveBeenCalledTimes(1);
+      expect(ratios).toEqual([
+        [3, 1.5, 0],
+        [3, 2, 1],
+      ]);
+      expect(timeAtRender).toEqual([7, 7]);
+    });
+
+    it('remembers a lower cap on a 1x display without redrawing until the density rises', async () => {
+      vi.stubGlobal('devicePixelRatio', 1);
+      vi.mocked(createRenderer).mockClear();
+      const fireDensityChange = stubDensityQuery();
+      const frames = captureFrames();
+      const { gpuRenderer } = rendererWithClock();
+      const scene = (maxDPR: number) => (
+        <ShaderScene maxDPR={maxDPR}>
+          <MeshChild />
+        </ShaderScene>
+      );
+      const { getByTestId, rerender } = render(scene(2));
+
+      await waitFor(() => expect(getByTestId('child')).toBeInTheDocument());
+      runFrames(frames, 16);
+      vi.mocked(gpuRenderer.three.render).mockClear();
+      rerender(scene(1.5));
+
+      expect(createRenderer).toHaveBeenCalledTimes(1);
+      expect(gpuRenderer.three.render).not.toHaveBeenCalled();
+      vi.stubGlobal('devicePixelRatio', 2);
+      fireDensityChange();
+      expect(gpuRenderer.three.getPixelRatio()).toBe(1.5);
+      expect(gpuRenderer.three.render).toHaveBeenCalledTimes(1);
+    });
+  });
 
   describe('resize', () => {
     // A resize clears the canvas, so a paused scene draws its frozen frame
@@ -1309,6 +1437,28 @@ describe('ShaderScene', () => {
       expect(scene.frames.length).toBeGreaterThan(0);
 
       scene.runFrame();
+      expect(scene.input().getScriptedStroke()).toEqual({
+        from: [0.2, 0.8],
+        to: [0.3, 0.7],
+        presence: 1,
+      });
+    });
+
+    it('keeps the scripted stroke when only the drawing ratio changes', async () => {
+      vi.stubGlobal('devicePixelRatio', 2);
+      rendererWithClock();
+      const point = createPoint([0.2, 0.8]);
+      const scene = await renderScene(point);
+
+      scene.runFrame();
+      point.set([0.3, 0.7]);
+      scene.rerender(
+        <ShaderScene maxDPR={1} strokeAt={point}>
+          <scene.Reader />
+        </ShaderScene>,
+      );
+      scene.runFrame();
+
       expect(scene.input().getScriptedStroke()).toEqual({
         from: [0.2, 0.8],
         to: [0.3, 0.7],

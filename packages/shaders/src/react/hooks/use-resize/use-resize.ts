@@ -1,8 +1,8 @@
 'use client';
 
 // Canvas size as an animatable signal: [width, height, devicePixelRatio],
-// updating on element resize AND on pixel-density changes (browser zoom, or
-// the window dragged to a monitor with different scaling). Components use it
+// updating when the box, display density or drawing ratio changes. The last
+// entry stays at the display density even with a cap. Components use it
 // to keep pixel-valued props and aspect corrections honest. The enclosing
 // <ShaderScene> owns the one signal per canvas, and updates it before it
 // redraws a resized canvas, so a listener's uniform write lands in that
@@ -19,4 +19,20 @@ const STUB_SIGNAL: ResizeSignal = {
 
 export function useResize(): ResizeSignal {
   return useShaderContext()?.canvasSize ?? STUB_SIGNAL;
+}
+
+// Cursor fields use CSS pixels. Rebuilding them when only the drawing
+// buffer changes would erase the stroke under the pointer.
+export function onBoxResize(
+  signal: ResizeSignal,
+  listener: (width: number, height: number) => void,
+) {
+  let [width, height] = signal.get();
+
+  return signal.on('change', ([nextWidth, nextHeight]) => {
+    if (width === nextWidth && height === nextHeight) return;
+    width = nextWidth;
+    height = nextHeight;
+    listener(width, height);
+  });
 }

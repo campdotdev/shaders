@@ -21,8 +21,8 @@ export interface ResizeSignal {
 export interface CanvasSize {
   /** The read side, for the shader context. */
   signal: ResizeSignal;
-  /** Re-measure the canvas, and notify listeners if anything changed. */
-  update: () => void;
+  /** Notify listeners when the box, display density or drawing ratio changes. */
+  update: (ratioChanged?: boolean) => void;
   /** Stop watching pixel density and drop every listener. */
   dispose: () => void;
 }
@@ -48,10 +48,13 @@ export function createCanvasSize(
   ];
   let value = measure();
 
-  const update = () => {
+  // A new cap can resize the drawing buffer alone. Effects read the new
+  // ratio from the renderer, while the tuple still reports display density.
+  const update = (ratioChanged = false) => {
     const next = measure();
 
-    if (next[0] === value[0] && next[1] === value[1] && next[2] === value[2]) return;
+    if (!ratioChanged && next[0] === value[0] && next[1] === value[1] && next[2] === value[2])
+      return;
     value = next;
     for (const listener of listeners) listener(next);
   };

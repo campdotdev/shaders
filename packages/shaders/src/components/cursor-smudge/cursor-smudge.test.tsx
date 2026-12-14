@@ -451,6 +451,20 @@ it.each(['blur', 'pointerleave', 'pointercancel'])(
   },
 );
 
+it('keeps a smudge when the drawing ratio changes at the same CSS size', () => {
+  const point = createPoint([0.1, 0.5]);
+  const scene = makeScene({ strokeAt: point });
+
+  render(<CursorSmudge />, { wrapper: scene.Wrapper });
+  scene.advance(3);
+  point.set([0.3, 0.5]);
+  scene.advance();
+  scene.resize(1000, 1000);
+  scene.advance();
+
+  expect(scene.parked).toBe(false);
+});
+
 it('leaves the field clear when a resize lands after a scripted segment is gathered', () => {
   const point = createPoint([0.1, 0.5]);
   const scene = makeScene({ strokeAt: point });

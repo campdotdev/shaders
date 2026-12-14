@@ -17,6 +17,7 @@ import {
 import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/use-animatable-uniform.js';
 import { useAspectUniform } from '../../react/hooks/use-aspect-uniform/use-aspect-uniform.js';
 import { useBasePassUv } from '../../react/hooks/use-base-pass-uv/use-base-pass-uv.js';
+import { onBoxResize } from '../../react/hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { useStaticSceneHint } from '../../react/hooks/use-static-hint/use-static-hint.js';
 import type { CursorSmudgeProps } from './cursor-smudge.js';
@@ -159,7 +160,7 @@ export function CursorSmudgeShader({
     // A resize clears the field, and the scene redraws it before the next
     // gather. Drop the stroke gathered for the old field, so the redraw
     // leaves the new field clear and the next stroke starts afresh.
-    const stopResize = context.canvasSize.on('change', ([width, height]) => {
+    const stopResize = onBoxResize(context.canvasSize, (width, height) => {
       pendingStroke = null;
       stroking = false;
       pendingDelta = 0;

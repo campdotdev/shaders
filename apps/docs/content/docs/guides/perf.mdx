@@ -1,6 +1,6 @@
 ---
 title: Performance
-description: How a scene saves GPU work on its own, and how to cut its cost further with maxDPR, maxFPS, idle votes, and reduced motion.
+description: How a scene saves GPU work on its own, and how to cut its cost further with quality, maxDPR, maxFPS, idle votes, and reduced motion.
 section: guides
 order: 20
 ---
@@ -47,19 +47,31 @@ export function Hero() {
 
 The hook votes for the scene it renders in, so call it from a component inside `<ShaderScene>`. Outside a scene it does nothing. A scene parks while at least one component votes idle and none votes animated. A component that casts no vote cannot keep the scene drawing, so vote idle only while nothing in the scene moves. Aurora at a nonzero `speed` freezes when its scene parks.
 
-## Draw fewer pixels with `maxDPR`
+## Choose a scene quality
 
-A display's pixel ratio is the number of device pixels along one side of a CSS pixel. A scene's pixel count grows with the square of the ratio, so a canvas at a ratio of 2 draws four times the pixels of the same canvas at 1. A full-width canvas of 1636 by 696 CSS pixels draws 3272 by 1392 pixels at a ratio of 2.
-
-`maxDPR` caps the ratio the scene draws at. The scene draws at the display's ratio or at `maxDPR`, whichever is lower. When `maxDPR` is lower, the browser scales the canvas up to fill its box. `maxDPR` defaults to 2, so a display with a ratio of 3 draws at 2.
+If a scene costs too much GPU time, try `quality="balanced"` first.
 
 ```tsx
-<ShaderScene maxDPR={1}>
+<ShaderScene quality="balanced">
   <Aurora />
 </ShaderScene>
 ```
 
-A lower ratio softens thin, sharp detail, such as Aurora's curtain filaments, more than it softens a smooth gradient. Changing `maxDPR` on a mounted scene rebuilds its renderer, so set it once rather than animating it.
+The pixel ratio tells you how many pixels the scene draws along each side of a CSS pixel. The scene uses the lower of the display's ratio and the cap you choose. The browser scales the image to fill the same box.
+
+| `quality` | Pixel ratio cap | Drawing size for a 960 × 540 CSS pixel scene on a 2× display |
+| --- | --- | --- |
+| `"high"` (default) | 2 | 1920 × 1080 |
+| `"balanced"` | 1.5 | 1440 × 810 |
+| `"eco"` | 1 | 960 × 540 |
+
+On a 2× display, Balanced draws about 44% fewer pixels than High. Eco draws 75% fewer. GPU time can fall by less because some work takes the same time at every resolution. On a 1× display all three settings draw at 1×.
+
+Try switching while the scene runs. The animation keeps its place and speed. Pause it to compare the same frame at each resolution. Look at thin details such as Aurora's curtain filaments, which soften sooner than a smooth gradient.
+
+## Draw fewer pixels with `maxDPR`
+
+For a custom cap, set `maxDPR` on `<ShaderScene>`. It overrides `quality`. For example, `maxDPR={0.75}` lets a scene draw fewer pixels even on a 1× display. Remove `maxDPR` to use the current quality setting again.
 
 ## Draw fewer frames with `maxFPS`
 
