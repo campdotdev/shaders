@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { Dither, MeshGradient, ShaderScene } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { type DitherParams, INITIAL } from './params';
 
 export default function DitherScene({
@@ -21,7 +23,7 @@ export default function DitherScene({
   paused?: boolean;
 } = {}) {
   return (
-    <ShaderScene paused={paused}>
+    <ShaderScene maxFPS={PREVIEW_FPS} paused={paused}>
       <MeshGradient />
       <Dither
         levels={params.levels}

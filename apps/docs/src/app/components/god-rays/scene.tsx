@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { GodRays, ShaderScene } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { type GodRaysParams, INITIAL } from './params';
 
 export default function GodRaysScene({
@@ -21,7 +23,7 @@ export default function GodRaysScene({
   paused?: boolean;
 } = {}) {
   return (
-    <ShaderScene paused={paused}>
+    <ShaderScene maxFPS={PREVIEW_FPS} paused={paused}>
       <GodRays
         angle={params.angle}
         center={params.center}

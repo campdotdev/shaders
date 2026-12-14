@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { MeshGradient, RadialWipe, ShaderScene } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { INITIAL, type RadialWipeParams } from './params';
 
 export default function RadialWipeScene({
@@ -14,7 +16,7 @@ export default function RadialWipeScene({
   children?: ReactNode;
 } = {}) {
   return (
-    <ShaderScene>
+    <ShaderScene maxFPS={PREVIEW_FPS}>
       <MeshGradient />
       <RadialWipe center={params.center} feather={params.feather} progress={params.progress} />
       {children}

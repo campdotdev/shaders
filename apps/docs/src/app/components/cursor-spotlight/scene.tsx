@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { CursorSpotlight, RadialGradient, ShaderScene } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { type CursorSpotlightParams, INITIAL } from './params';
 
 // RadialGradient sits beneath because it votes static at its default speed
@@ -17,7 +19,7 @@ export default function CursorSpotlightScene({
   children?: ReactNode;
 } = {}) {
   return (
-    <ShaderScene>
+    <ShaderScene maxFPS={PREVIEW_FPS}>
       <RadialGradient />
       <CursorSpotlight intensity={params.intensity} radius={params.radius} />
       {children}

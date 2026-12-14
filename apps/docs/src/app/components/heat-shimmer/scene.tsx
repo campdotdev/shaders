@@ -6,6 +6,7 @@ import { HeatShimmer, ShaderScene } from '@camp-dev/shaders';
 
 import anthurium from '@/components/photo/anthurium.webp';
 import { PhotoSource, usePhoto } from '@/components/photo/photo-source';
+import { PREVIEW_FPS } from '@/lib/preview-fps';
 
 import { type HeatShimmerParams, INITIAL } from './params';
 
@@ -25,7 +26,7 @@ export default function HeatShimmerScene({
   // The shimmer's lumps are sized in canvas heights, not CSS pixels, so the
   // photo covers the canvas at its own size and needs no frame.
   return (
-    <ShaderScene>
+    <ShaderScene maxFPS={PREVIEW_FPS}>
       <PhotoSource photo={photo} />
       <HeatShimmer
         band={params.band}

@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { LinearGradient, ShaderScene } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { INITIAL, type Params } from './params';
 
 export default function LinearGradientScene({
@@ -18,7 +20,7 @@ export default function LinearGradientScene({
     .join(',')}`;
 
   return (
-    <ShaderScene>
+    <ShaderScene maxFPS={PREVIEW_FPS}>
       <LinearGradient
         angle={params.angle}
         center={params.center}

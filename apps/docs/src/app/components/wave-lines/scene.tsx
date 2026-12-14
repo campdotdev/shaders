@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { ShaderScene, type WaveLine, WaveLines } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { INITIAL, type Params } from './params';
 
 export default function WaveLinesScene({
@@ -31,7 +33,7 @@ export default function WaveLinesScene({
   });
 
   return (
-    <ShaderScene paused={paused}>
+    <ShaderScene maxFPS={PREVIEW_FPS} paused={paused}>
       <WaveLines
         amplitude={params.amplitude}
         baseline={params.baseline}

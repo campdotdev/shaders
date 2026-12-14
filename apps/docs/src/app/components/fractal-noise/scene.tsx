@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { type ColorStop, FractalNoise, ShaderScene } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { INITIAL, type Params } from './params';
 
 export default function FractalNoiseScene({
@@ -16,7 +18,7 @@ export default function FractalNoiseScene({
   const stops: ColorStop[] = params.stops;
 
   return (
-    <ShaderScene>
+    <ShaderScene maxFPS={PREVIEW_FPS}>
       <FractalNoise
         angle={params.angle}
         balance={params.balance}

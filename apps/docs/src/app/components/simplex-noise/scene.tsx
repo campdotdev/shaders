@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { type ColorStop, ShaderScene, SimplexNoise } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { INITIAL, type Params } from './params';
 
 export default function SimplexNoiseScene({
@@ -23,7 +25,7 @@ export default function SimplexNoiseScene({
   const stops: ColorStop[] = params.stops;
 
   return (
-    <ShaderScene paused={paused}>
+    <ShaderScene maxFPS={PREVIEW_FPS} paused={paused}>
       <SimplexNoise
         balance={params.balance}
         colorSpace={params.colorSpace}

@@ -1,13 +1,9 @@
 'use client';
 
-// Benchmark for any composition and preset with ShaderMonitor's GPU readout,
-// at the homepage hero's 1636 by 696 CSS pixels, where every composition must
-// hold to the Gallery's GPU budget: 4 ms per frame at most and 2 ms as the
-// goal, at 2x on the M1 Max. Read every preset, and keep the most expensive
-// under the limit. `?composition=<slug>&preset=<preset>` picks what to draw,
-// with the preset as its golden file's name, such as `default`, and `?dpr=2`
-// caps the canvas at two pixels per CSS pixel, anything else at one.
-import { useState } from 'react';
+// Measure one composition at a time. A manual visit shows ShaderMonitor
+// and preset links. The GPU runner hides the links and uses the full
+// viewport for the requested canvas size. See docs/development/gpu.md.
+import { useEffect, useState } from 'react';
 
 import { ShaderMonitor, useStaticSceneHint } from '@camp-dev/shaders';
 
@@ -24,6 +20,7 @@ interface Settings {
   /** A preset's name in kebab case. Unset loads the default preset. */
   preset: string | undefined;
   pixelRatio: number;
+  run: string | null;
 }
 
 const readSettings = (): Settings => {
@@ -32,7 +29,8 @@ const readSettings = (): Settings => {
   return {
     slug: search.get('composition') ?? COMPOSITIONS[0]?.slug ?? '',
     preset: search.get('preset') ?? undefined,
-    pixelRatio: search.get('dpr') === '2' ? 2 : 1,
+    pixelRatio: [1.5, 2].find((ratio) => String(ratio) === search.get('dpr')) ?? 1,
+    run: search.get('run'),
   };
 };
 
@@ -49,12 +47,31 @@ function KeepDrawing() {
 const href = ({ slug, preset, pixelRatio }: Settings) =>
   `?composition=${slug}${preset === undefined ? '' : `&preset=${preset}`}&dpr=${pixelRatio}`;
 
+function benchmarkMode(run: string | null) {
+  if (run === null || run === 'time') return 'time';
+  if (run === 'stress') return 'stress';
+
+  return undefined;
+}
+
 // Time each reading with no other scene drawing, since a second scene
 // inflates it (the skewed-readout gotcha in docs/agents/tsl.md). The links
 // are full page loads, so each measurement starts from a fresh renderer.
 export default function BenchmarkScene() {
   const [settings] = useState(readSettings);
   const composition = COMPOSITIONS.find(({ slug }) => slug === settings.slug);
+  const [paused, setPaused] = useState(false);
+  const benchmark = benchmarkMode(settings.run);
+
+  // Let the runner measure the same page at rest after the intro.
+  useEffect(() => {
+    const pause = () => setPaused(true);
+
+    window.addEventListener('pause-benchmark', pause);
+
+    return () => window.removeEventListener('pause-benchmark', pause);
+  }, []);
+
   // presetNames lists the default first, so an unset preset finds it.
   const presetName =
     composition === undefined
@@ -62,6 +79,34 @@ export default function BenchmarkScene() {
       : presetNames(composition).find(
           (name) => settings.preset === undefined || kebabCase(name) === settings.preset,
         );
+
+  const dimensions =
+    settings.run === null ? { width: WIDTH, height: HEIGHT } : { width: '100vw', height: '100vh' };
+  const preview =
+    composition !== undefined && presetName !== undefined ? (
+      <div
+        data-preset={kebabCase(presetName)}
+        style={{
+          position: 'relative',
+          ...dimensions,
+        }}
+      >
+        <CompositionScene
+          benchmark={benchmark}
+          composition={composition}
+          maxDPR={settings.pixelRatio}
+          paused={paused}
+          props={presetProps(composition, {}, presetName)}
+        >
+          {benchmark !== undefined && <KeepDrawing />}
+          {benchmark === 'time' && <ShaderMonitor anchor="top-left" />}
+        </CompositionScene>
+      </div>
+    ) : (
+      <p>No composition or preset by that name.</p>
+    );
+
+  if (settings.run !== null) return preview;
 
   return (
     <div style={{ padding: 24, background: '#000', color: '#fff', minHeight: '100vh' }}>
@@ -85,23 +130,7 @@ export default function BenchmarkScene() {
           <a href={href({ ...settings, pixelRatio: 2 })}>2x</a>
         </p>
       </div>
-      {composition === undefined || presetName === undefined ? (
-        <p>No composition or preset by that name.</p>
-      ) : (
-        <div style={{ position: 'relative', width: WIDTH, height: HEIGHT }}>
-          {/* No library defaults here: the document's props and the
-              preset's override are what the copied file sets, and the
-              components fill in the rest themselves. */}
-          <CompositionScene
-            composition={composition}
-            maxDPR={settings.pixelRatio}
-            props={presetProps(composition, {}, presetName)}
-          >
-            <KeepDrawing />
-            <ShaderMonitor anchor="top-left" />
-          </CompositionScene>
-        </div>
-      )}
+      {preview}
     </div>
   );
 }

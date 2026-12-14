@@ -10,6 +10,8 @@
  */
 import { type ColorStop, LedWall, RadialGradient, ShaderScene } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { BANNER_HEIGHT, BANNER_WIDTH } from './banner-geometry';
 
 // ----------------------------------------------------------------------------
@@ -110,7 +112,7 @@ const BANNER_SPEED = 1.8;
  */
 export default function BannerScene() {
   return (
-    <ShaderScene>
+    <ShaderScene maxFPS={PREVIEW_FPS}>
       <RadialGradient
         center={ORIGIN}
         radius={GLOW_RADIUS}

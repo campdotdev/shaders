@@ -6,6 +6,8 @@ import type { ReactNode } from 'react';
 
 import { CursorTrail, LinearGradient, ShaderScene } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { type CursorTrailParams, INITIAL } from './params';
 
 const DARK_STOPS = [{ color: 'oklch(0.18 0.03 260)' }, { color: 'oklch(0.28 0.05 250)' }];
@@ -18,7 +20,7 @@ export default function CursorTrailScene({
   children?: ReactNode;
 } = {}) {
   return (
-    <ShaderScene>
+    <ShaderScene maxFPS={PREVIEW_FPS}>
       <LinearGradient stops={DARK_STOPS} />
       <CursorTrail
         decay={params.decay}

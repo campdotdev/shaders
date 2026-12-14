@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { CursorRipple, MeshGradient, ShaderScene } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { type CursorRippleParams, INITIAL } from './params';
 
 export default function CursorRippleScene({
@@ -14,7 +16,7 @@ export default function CursorRippleScene({
   children?: ReactNode;
 } = {}) {
   return (
-    <ShaderScene>
+    <ShaderScene maxFPS={PREVIEW_FPS}>
       <MeshGradient />
       <CursorRipple
         decay={params.decay}

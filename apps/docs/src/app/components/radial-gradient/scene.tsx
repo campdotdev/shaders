@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { RadialGradient, ShaderScene } from '@camp-dev/shaders';
 
+import { PREVIEW_FPS } from '@/lib/preview-fps';
+
 import { INITIAL, type Params } from './params';
 
 export default function RadialGradientScene({
@@ -20,7 +22,7 @@ export default function RadialGradientScene({
     .join(',')}`;
 
   return (
-    <ShaderScene>
+    <ShaderScene maxFPS={PREVIEW_FPS}>
       <RadialGradient
         angle={params.angle}
         center={params.center}
