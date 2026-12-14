@@ -168,11 +168,11 @@ Read GPU time with WebGPU, such as on `/dev/aurora-benchmark`, which renders Aur
 
 ### The skewed-readout gotcha: a frame cap and a second scene inflate GPU time per frame
 
-On the M1 Max, the readout overstates a scene's cost in two cases.
+For changes to a composition or its stack, follow [the GPU benchmark procedure](../development/gpu.md). Use `pnpm bench:gpu time <composition> <preset>` for 192 consecutive frames. Keep 4 ms as a reference at the 2× hero size. Overlapping frames make the interval between completions a poor measure of one frame's GPU time.
 
-Under a frame cap, the GPU clocks down in the idle time between frames, so each frame takes longer. Aurora at the hero's size at 2x read 5.0ms a frame uncapped and 7.3ms at `maxFPS={60}`. Over the same runs, the GPU's busy share fell from about 60% to about 44%. To compare readouts across frame caps, multiply each readout by its frame rate.
+Under a frame cap, the GPU clocks down in the idle time between frames, so each frame takes longer. Aurora at the hero's size at 2x read 5.0ms a frame uncapped and 7.3ms at `maxFPS={60}`. Over the same runs, the GPU's busy share fell from about 60% to about 44%. Measure GPU activity, frequency and power directly under the frame cap. Multiplying elapsed GPU time by frame rate can double-count overlapping work.
 
-Every scene has its own GPU device. A pass can wait on another scene's work, and the wait counts toward the pass's own span. A Simplex Noise favorite read 0.2ms alone and 3.5ms beside the homepage hero (SHA-209). To time scenes that share a page, time each scene with the others out of view or paused. Then add the readouts.
+Every scene has its own GPU device. A pass can wait on another scene's work, and the wait counts toward the pass's own span. A Simplex Noise favorite read 0.2ms alone and 3.5ms beside the homepage hero (SHA-209). To time scenes that share a page, time each scene with the others out of view or paused. To measure the whole page, run it with all visible scenes active and sample the GPU directly.
 
 ## Color
 
