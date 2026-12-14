@@ -1,0 +1,92 @@
+.probe {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #1e1926;
+  color: white;
+  font: var(--font-size-sm) var(--font-sans);
+}
+
+.panel,
+.readout {
+  position: absolute;
+  z-index: 1;
+  border: 1px solid #ffffff30;
+  background: #17141de6;
+  color: white;
+  border-radius: var(--radius-2xl);
+}
+
+.panel {
+  right: 20px;
+  bottom: 20px;
+  width: min(340px, calc(100% - 40px));
+  padding: 16px;
+}
+
+.readout {
+  top: 20px;
+  max-width: calc(100% - 40px);
+  right: 20px;
+  padding: 10px 14px;
+  font: var(--font-size-xs) var(--font-mono);
+  pointer-events: none;
+}
+
+.row,
+.levels {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.row strong {
+  font-size: var(--font-size-lg);
+}
+.row button,
+.row select,
+.levels button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+  border-radius: var(--radius-lg);
+  background: transparent;
+}
+
+.row button,
+.row select {
+  padding: 7px;
+  color-scheme: dark;
+  background: #ffffff12;
+}
+.row select:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.levels {
+  margin: 16px 0 12px;
+  padding: 4px;
+  border-radius: var(--radius-xl);
+  background: #ffffff12;
+}
+.levels button {
+  flex: 1;
+  padding: 10px 0 8px;
+}
+.levels button[aria-pressed='true'] {
+  background: #fff8f1;
+  color: #211d28;
+}
+.levels span {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--font-size-xs);
+  opacity: 0.78;
+}
+.panel p {
+  margin: 0;
+  color: #d5cedb;
+  font-size: var(--font-size-xs);
+}

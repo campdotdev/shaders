@@ -9,7 +9,7 @@
  */
 import type { ComponentType, ReactNode } from 'react';
 
-import { ShaderScene } from '@camp-dev/shaders';
+import { ShaderScene, type ShaderSceneProps } from '@camp-dev/shaders';
 
 import { PREVIEW_FPS } from '@/lib/preview-fps';
 
@@ -26,6 +26,8 @@ export interface CompositionSceneProps {
   props?: CompositionState;
   /** Freezes the scene on its current frame, passed to ShaderScene. */
   paused?: boolean;
+  /** The dev quality demo switches the whole scene between pixel ratio caps. */
+  quality?: ShaderSceneProps['quality'];
   /** Caps the canvas's pixels per CSS pixel, passed to ShaderScene. The benchmark sets it. */
   maxDPR?: number;
   /** The dev route times uncapped draws and stress tests at the full docs cap. */
@@ -38,6 +40,7 @@ export function CompositionScene({
   composition,
   props,
   paused,
+  quality,
   maxDPR,
   benchmark,
   children,
@@ -51,6 +54,7 @@ export function CompositionScene({
       maxDPR={maxDPR}
       maxFPS={benchmark === 'time' ? undefined : previewFPS}
       paused={paused}
+      quality={quality}
       scrollPush={scene?.scrollPush}
     >
       {composition.stack.map((entry) => {
