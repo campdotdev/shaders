@@ -36,6 +36,8 @@ import { ShaderScene } from '@camp-dev/shaders'
 | `paused` | `boolean` | `false` | Freezes the scene on its current frame. Time stops while it is paused, so it resumes on the frame it stopped on. |
 | `scrollPush` | `boolean` | `false` | Lets a touch that scrolls the page over the canvas push the scene's cursor effects, at the finger and on through the fling. Only effects that read the push, such as `CursorRipple`, feel it. The scene only listens, so the page scrolls and zooms exactly as it would without it. A touch then reaches cursor effects only as a push, so `CursorSpotlight` ignores touch. A mouse works as before. A change applies straight away. |
 | `strokeAt` | `AnimatableSignal<[number, number]> \| null` | `null` | A point that strokes the scene's cursor effects as code moves it: a scripted stroke. Pass an animation signal, such as Motion's `MotionValue`, whose value runs from 0 to 1 across the canvas from the top-left and may go past the edges. Each frame strokes from where the point was to where it is. Attaching a point starts a fresh stroke where it is, and `null` lifts it, so pass the same signal on every render: a new one restarts the stroke. While a point is attached, effects that read strokes, such as `CursorSmudge` and `CursorRipple`, ignore the mouse and scroll push. Works with or without `scrollPush`. A change applies straight away. |
+| `presses` | `PressController \| null` | `null` | Connects a controller from `usePressController()` to the scene. Each call to `press()` sends a scripted press. |
+| `pointerPresses` | `boolean` | `true` | Counts pointer presses inside the canvas bounds, including overlaid content. When false, the scene accepts only scripted presses. |
 | `style` | `CSSProperties` | — | Forwarded to the canvas container. |
 | `className` | `string` | — | Forwarded to the canvas container. |
 | `children` | `ReactNode` | — | One or more Shaders components. |
@@ -68,13 +70,28 @@ function Plane() {
 
 ## Input hooks
 
-All three return signal-shaped objects compatible with [animation props](/guides/animation):
+The following hooks return signals for [animation props](/guides/animation).
 
 - **`useCursor()`** → `CursorSignal` with `value` in `[0, 1]` normalized to the canvas bounding rect, plus a `presence` signal from 0 to 1 that eases in after the pointer enters the canvas and out after it leaves. Calls in one scene share one pointer input. In a scene with `scrollPush` on, `getPush()` returns the frame's push stroke: a segment in canvas units that ends at the finger, or `null` when no touch pushed. In a scene with a `strokeAt` point, `getScriptedStroke()` returns the frame's scripted stroke, and `isScripting()` says whether a point is attached. Options: `smoothing`, `initial`, `enabled`, `element`, `target`, `onMove`.
 - **`useScroll()`** → `ScrollSignal` with normalized scroll progress for the page.
 - **`useResize()`** → `ResizeSignal` with the canvas width and height in CSS pixels and the display's pixel ratio. It also fires when `quality` or `maxDPR` changes the drawing resolution, even if all three values stay the same.
 
 All three are Strict-Mode-safe (no leaked listeners on dev double-mount) and must be called inside a `<ShaderScene>` subtree so they can plumb to the canvas.
+
+### `usePress()`
+
+Returns a `PressSignal` for the enclosing `ShaderScene`. All readers share one history. Outside a scene, the history stays empty.
+
+- `get()` returns the last 32 presses from the past three seconds, oldest first. Each `Press` contains `x`, `y`, and `age` in seconds. Reading the history leaves it intact.
+- `on('press', listener)` calls the listener once for each new press with `age: 0`, even if several arrive between frames. It returns a function that unsubscribes the listener.
+
+A mouse or pen counts on button down. A finger counts at its starting point when it lifts within 300 ms and stays within 10 CSS pixels. Scrolling, a second finger, or a canceled gesture rules out the tap.
+
+A press requests a frame from a parked scene. Pausing the scene, hiding the tab, or moving the canvas offscreen clears the history and drops incoming presses until the scene resumes. Tracking stops when the last reader unmounts.
+
+### `usePressController()`
+
+Returns a stable `PressController` for the scene's `presses` prop. `press()` sends a press at the center. `press({ x, y })` takes fractions of the canvas width and height from the top left. See [Send and read presses](/guides/animation#send-and-read-presses).
 
 ## `useAnimatableUniform`
 
