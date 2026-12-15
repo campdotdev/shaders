@@ -5,6 +5,7 @@
 // element into one push stroke per tick, which every reader shares. With a
 // stroke point attached, it turns the point's moves into a scripted stroke
 // per tick the same way.
+import type { PressPoint } from '../press-input/press-input.js';
 import {
   type CanvasRect,
   createPushTracker,
@@ -12,6 +13,7 @@ import {
   type PushTracker,
   type TouchPoint,
 } from '../scroll-push/scroll-push.js';
+import { insideCanvas, trackPresses } from './pointer-presses.js';
 import { Smoother } from './smoother.js';
 
 // ----------------------------------------------------------------------------
@@ -127,6 +129,7 @@ const copy = ([x, y]: Vector2): Vector2 => [x, y];
  * so it composes with Motion's `useTransform` and similar tools.
  */
 export class CursorInput {
+  private stopPresses: (() => void) | undefined;
   private readonly position: Smoother;
   private target: Vector2 | null = null;
   private targetDirty = false;
@@ -186,34 +189,8 @@ export class CursorInput {
 
       if (this.isPushedTouch(pointerEvent)) return;
 
-      if (this.element) {
-        // Normalize to 0..1 across the element's bounding rect. Reading the
-        // rect on every move is fine — `getBoundingClientRect` is cheap and
-        // pointermove is already throttled to ~60Hz by the browser. The
-        // benefit is tracking the element's position even if it moved or
-        // scrolled since the last frame.
-        const elementRect = this.element.getBoundingClientRect();
-        const elementWidth = elementRect.width || 1;
-        const elementHeight = elementRect.height || 1;
-
-        this.target = [
-          (pointerEvent.clientX - elementRect.left) / elementWidth,
-          (pointerEvent.clientY - elementRect.top) / elementHeight,
-        ];
-      } else {
-        // Fallback: viewport-normalized. Used when no element is supplied —
-        // mostly the standalone-API case for users not consuming through
-        // <ShaderScene>'s context.
-        const viewportWidth = (typeof window !== 'undefined' && window.innerWidth) || 1;
-        const viewportHeight = (typeof window !== 'undefined' && window.innerHeight) || 1;
-
-        this.target = [pointerEvent.clientX / viewportWidth, pointerEvent.clientY / viewportHeight];
-      }
-      // Inside means within the 0..1 frame on both axes: the near edges
-      // count, the far edges do not, the way a 0..1 canvas coordinate does.
-      const [targetX, targetY] = this.target;
-
-      this.inside = targetX >= 0 && targetX < 1 && targetY >= 0 && targetY < 1;
+      this.target = this.pointAt(pointerEvent);
+      this.inside = insideCanvas(this.target);
       this.position.setTarget(this.target);
       this.targetDirty = true;
       for (const moveListener of this.moveListeners) moveListener();
@@ -223,6 +200,35 @@ export class CursorInput {
     // alike, and every PointerEvent is a MouseEvent, so the normalization
     // above reads the same clientX and clientY.
     this.eventTarget.addEventListener('pointermove', this.handlePointerMove);
+  }
+
+  // Read the rect at event time. A scroll can move the canvas between a
+  // pointer move and a button press, and a press needs the unsmoothed point.
+  private pointAt(event: MouseEvent): Vector2 {
+    const rect = this.element?.getBoundingClientRect() ?? {
+      left: 0,
+      top: 0,
+      width: window.innerWidth,
+      height: window.innerHeight,
+    };
+
+    return [
+      (event.clientX - rect.left) / (rect.width || 1),
+      (event.clientY - rect.top) / (rect.height || 1),
+    ];
+  }
+
+  /** Send pointer presses to the scene's shared Press Input while it has readers. */
+  listenForPresses(record: (point: PressPoint) => void) {
+    this.stopPresses?.();
+    const stop = trackPresses(this.eventTarget, (event) => this.pointAt(event), record);
+
+    this.stopPresses = stop;
+
+    return () => {
+      stop();
+      if (this.stopPresses === stop) this.stopPresses = undefined;
+    };
   }
 
   /** Current smoothed position. Implements AnimatableSignal protocol. */
@@ -434,6 +440,7 @@ export class CursorInput {
     this.pushEndListeners.clear();
     this.setScrollPush(false);
     this.pushStartListeners.clear();
+    this.stopPresses?.();
     this.disposed = true;
     this.strokePoint = null;
     this.strokeFrom = null;

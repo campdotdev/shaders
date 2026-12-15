@@ -35,3 +35,11 @@ export type {
 } from './use-shader-material/use-shader-material.js';
 
 export { useStaticSceneHint } from './use-static-hint/use-static-hint.js';
+
+export { usePress, usePressController } from './use-press/use-press.js';
+export type {
+  Press,
+  PressController,
+  PressPoint,
+  PressSignal,
+} from '../../inputs/press-input/press-input.js';
