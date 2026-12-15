@@ -37,6 +37,7 @@ import {
   type Vector2,
 } from '../../../engine.js';
 import { createCanvasSize, type ResizeSignal } from '../../../inputs/canvas-size/canvas-size.js';
+import { type PressController, PressInput } from '../../../inputs/press-input/press-input.js';
 import { ShaderContext, type ShaderContextValue } from '../../context/shader-context.js';
 import { ShadersError } from '../../errors/shaders-error.js';
 import type { AnimatableSignal } from '../../hooks/animatable-signal/animatable-signal.js';
@@ -44,6 +45,7 @@ import {
   type GamutPreference,
   useDisplayGamut,
 } from '../../hooks/use-display-gamut/use-display-gamut.js';
+import { PressContext } from '../../hooks/use-press/use-press.js';
 import { onBoxResize } from '../../hooks/use-resize/use-resize.js';
 import { PosterContext } from '../shader-poster/poster-context.js';
 
@@ -109,6 +111,16 @@ export interface ShaderSceneProps {
    * applies straight away. Defaults to null.
    */
   strokeAt?: AnimatableSignal<Vector2> | null;
+  /**
+   * Connects a controller from `usePressController` to this scene. Scripted
+   * presses and pointer presses both reach readers. Defaults to null.
+   */
+  presses?: PressController | null;
+  /**
+   * Count mouse and pen presses and finger taps inside the canvas, including
+   * over content above it. Scripted presses still work when off. Defaults to true.
+   */
+  pointerPresses?: boolean;
 }
 
 const defaultStyle: CSSProperties = {
@@ -132,10 +144,14 @@ export function ShaderScene({
   paused = false,
   scrollPush = false,
   strokeAt = null,
+  presses = null,
+  pointerPresses = true,
 }: ShaderSceneProps) {
   const resolvedGamut = useDisplayGamut(gamut);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [shaderContext, setShaderContext] = useState<ShaderContextValue | null>(null);
+  const [shaderContext, setShaderContext] = useState<
+    (ShaderContextValue & { pressInput: PressInput }) | null
+  >(null);
   const onFirstPaintRef = useRef(onFirstPaint);
   const onErrorRef = useRef(onError);
   // onError's "fires once" contract holds per scene instance: the setup effect
@@ -146,6 +162,8 @@ export function ShaderScene({
   const maxDPRProp = useLiveProp(maxDPR, applyMaxDPR);
   const maxFPSProp = useLiveProp(maxFPS, applyMaxFPS);
   const scrollPushProp = useLiveProp(scrollPush, applyScrollPush);
+  const pointerPressesProp = useLiveProp(pointerPresses, applyPointerPresses);
+  const pressesProp = useLiveProp(presses, applyPresses);
   const strokeAtProp = useLiveProp(strokeAt, applyStrokeAt);
   // Poster boundary controls, when a ShaderPoster wraps this scene. The value
   // is memoized stable by ShaderPoster, so listing it in the setup effect's
@@ -217,6 +235,17 @@ export function ShaderScene({
         scheduler.add(frameRenderer.render);
         scheduler.start();
 
+        // Subscribe before the canvas watcher can deliver the initial pause.
+        const pressInput = new PressInput(
+          () => scheduler.requestRender(),
+          (record) => {
+            const cursor: CursorInput = cursorInput.get();
+
+            return cursor.listenForPresses(record);
+          },
+        );
+        const stopPressPause = scheduler.onPauseChange(pressInput.setPaused);
+        const detachPresses = pressesProp.attach(pressInput);
         const pausedClock = holdClockWhilePaused(renderer, scheduler);
         const canvasWatch = watchCanvas(
           canvas,
@@ -228,6 +257,7 @@ export function ShaderScene({
         const detachPausedProp = pausedProp.attach(canvasWatch);
         const detachMaxDPRProp = maxDPRProp.attach(canvasWatch);
         const cursorInput = createLazyCursorInput(canvas, scheduler, canvasWatch.canvasSize);
+        const detachPointerPresses = pointerPressesProp.attach(pressInput);
         const detachScrollPushProp = scrollPushProp.attach(cursorInput);
         const detachStrokeAtProp = strokeAtProp.attach(cursorInput);
 
@@ -237,6 +267,10 @@ export function ShaderScene({
           detachMaxDPRProp();
           detachScrollPushProp();
           detachStrokeAtProp();
+          detachPresses();
+          detachPointerPresses();
+          stopPressPause();
+          pressInput.setPaused(true);
           pausedClock.stop();
           canvasWatch.stop();
           cursorInput.dispose();
@@ -256,6 +290,7 @@ export function ShaderScene({
           registerResample: outputStage.registerResample,
           registerPrePass: outputStage.registerPrePass,
           getCursorInput: cursorInput.get,
+          pressInput,
           canvasSize: canvasWatch.canvasSize,
           timeGpu: outputStage.timeGpu,
         });
@@ -288,6 +323,8 @@ export function ShaderScene({
     maxFPSProp,
     scrollPushProp,
     strokeAtProp,
+    pressesProp,
+    pointerPressesProp,
   ]);
 
   // Mount the children as soon as the context exists so the shader can build
@@ -300,7 +337,9 @@ export function ShaderScene({
   // (first paint never fired), which is the intended visible degradation.
   // Consumers observe the failure via onError.
   const content: ReactNode = shaderContext ? (
-    <ShaderContext.Provider value={shaderContext}>{children}</ShaderContext.Provider>
+    <ShaderContext.Provider value={shaderContext}>
+      <PressContext.Provider value={shaderContext.pressInput}>{children}</PressContext.Provider>
+    </ShaderContext.Provider>
   ) : null;
 
   return (
@@ -313,7 +352,7 @@ export function ShaderScene({
 
 // ----------------------------------------------------------------------------
 // Props the running scene takes without a rebuild: `paused`, `maxDPR`, `maxFPS`,
-// `scrollPush`, and `strokeAt`
+// `scrollPush`, `strokeAt`, `presses`, and `pointerPresses`
 // ----------------------------------------------------------------------------
 
 interface LiveProp<Target, Value> {
@@ -366,6 +405,12 @@ const applyMaxFPS = (scheduler: FrameScheduler, maxFPS: number | undefined) =>
 
 const applyScrollPush = (cursorInput: LazyCursorInput, scrollPush: boolean) =>
   cursorInput.setScrollPush(scrollPush);
+
+const applyPointerPresses = (input: PressInput, enabled: boolean) =>
+  input.setPointerPresses(enabled);
+
+const applyPresses = (input: PressInput, controller: PressController | null) =>
+  input.setController(controller);
 
 const applyStrokeAt = (cursorInput: LazyCursorInput, strokeAt: StrokePoint | null) =>
   cursorInput.setStrokePoint(strokeAt);
@@ -609,10 +654,9 @@ interface LazyCursorInput {
 }
 
 /**
- * The scene's one pointer Input, normalized to this canvas, so every useCursor
- * call inside reads the same pointer. `get` creates it on the first ask, so a
- * scene with no cursor consumer never attaches a window listener. `dispose`
- * releases it if it was ever created.
+ * Cursor and Press share one tracker for this canvas. The first reader
+ * that needs pointer events creates it. A scene with only scripted presses
+ * never needs a pointer listener. The scene releases it on disposal.
  *
  * Under `scrollPush`, the scene also drives the Input's push. It ticks the
  * Input once per frame, which works out the frame's push a single time for

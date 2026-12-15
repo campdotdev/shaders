@@ -1,0 +1,115 @@
+.page {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: var(--black);
+  color: var(--white);
+  overflow: auto;
+  font: var(--font-size-sm) var(--font-sans);
+}
+
+.probe {
+  width: min(960px, 90%);
+  margin: 8vh auto;
+}
+
+.probe h1 {
+  font-size: var(--font-size-2xl);
+  letter-spacing: -0.03em;
+}
+
+.probe p {
+  margin: 8px 0 24px;
+  color: var(--white-a80);
+}
+
+.scene {
+  position: relative;
+  height: clamp(340px, 56vh, 600px);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+}
+
+.grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background-image:
+    linear-gradient(to right, #ffffff20 1px, transparent 1px),
+    linear-gradient(to bottom, #ffffff20 1px, transparent 1px);
+  background-size: 25% 25%;
+  font: var(--font-size-xs) var(--font-mono);
+  user-select: none;
+  cursor: crosshair;
+}
+
+.grid > span {
+  padding: 14px;
+}
+
+.grid > span:nth-child(even) {
+  text-align: right;
+}
+.grid > span:nth-child(n + 3) {
+  align-self: end;
+}
+
+.grid i {
+  position: absolute;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  background: var(--lime-25);
+  color: var(--black);
+  border-radius: 50%;
+  min-width: 30px;
+  height: 30px;
+  font-style: normal;
+}
+
+.readout,
+.controls,
+.controls label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.readout {
+  position: absolute;
+  bottom: 48px;
+  left: 50%;
+  translate: -50% 0;
+  background: var(--black-a80);
+  border-radius: var(--radius-lg);
+  padding: 10px 14px;
+  white-space: nowrap;
+}
+
+.readout output {
+  color: var(--lime-50);
+}
+.controls {
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+.controls button {
+  border-radius: var(--radius-lg);
+  background: var(--white-a10);
+  color: inherit;
+  font: inherit;
+  border: 1px solid var(--white-a20);
+  padding: 10px 14px;
+  cursor: pointer;
+}
+.controls button:active {
+  background: var(--white-a30);
+}
+.controls label {
+  cursor: pointer;
+  padding: 10px 4px;
+}
+.controls input {
+  accent-color: var(--lime-50);
+}

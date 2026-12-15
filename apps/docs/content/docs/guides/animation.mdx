@@ -89,6 +89,57 @@ function SlowSwell() {
 
 `useCursor()` must be called inside a `<ShaderScene>` so it can plumb to the canvas; it normalizes coordinates to the canvas bounding rect. Every call in one scene reads the same pointer, and each smooths toward it at its own `smoothing`, so a slow swell and a tight spotlight never disagree about where the pointer is. The signal also carries `presence`, a second signal from 0 to 1 that eases in after the pointer enters the canvas and out after it leaves. Multiply an effect's strength by it to keep the effect invisible until the first move. Pass `enabled: false` to track nothing at all, or `element` to normalize against your own element instead of the canvas.
 
+### Send and read presses
+
+Call `usePress()` in a child of `ShaderScene`. Subscribe to each new press or read recent presses with `get()` in your frame loop.
+
+To send a press from a button, pass a controller from `usePressController()` to the scene. This example logs the point for every press, including pointer presses on the gradient.
+
+```tsx
+import { useEffect } from 'react'
+import { LinearGradient, ShaderScene, usePress, usePressController } from '@camp-dev/shaders'
+
+function LogPresses() {
+	const presses = usePress()
+
+	useEffect(() => {
+		return presses.on('press', ({ x, y }) => console.log(x, y))
+	}, [presses])
+
+	return null
+}
+
+function Example() {
+	const controller = usePressController()
+
+	return (
+		<>
+			<div style={{ position: 'relative', height: 320 }}>
+				<ShaderScene presses={controller}>
+					<LinearGradient />
+					<LogPresses />
+				</ShaderScene>
+			</div>
+			<button onClick={() => controller.press()}>Press the center</button>
+		</>
+	)
+}
+```
+
+For a different point, pass `x` and `y` as fractions of the canvas width and height. The origin is the top left. Increase `x` to move right and `y` to move down.
+
+```text
+(0, 0) ┌─────────────────────┐ (1, 0)
+       │                     │
+       │      (0.5, 0.5)     │
+       │                     │
+(0, 1) └─────────────────────┘ (1, 1)
+```
+
+For example, `controller.press({ x: 0.25, y: 0.75 })` lands a quarter of the way across and three quarters down.
+
+A button over the canvas can send two presses. The pointer sends one at the button and the handler sends another at the scripted point. To accept only scripted presses, set `pointerPresses={false}` on `ShaderScene`.
+
 ## Animating any uniform
 
 If you're wiring up a custom shader, `useAnimatableUniform` is the lower-level escape hatch — pass it a static value or a signal and it returns a TSL uniform node that tracks it. `useAnimatablePoint` does the same for `[x, y]` pairs like `center`. See [the React API](/react/api) for the full signatures.

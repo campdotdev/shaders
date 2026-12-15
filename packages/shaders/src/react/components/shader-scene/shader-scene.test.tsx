@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-import { render, waitFor } from '@testing-library/react';
+import { render, renderHook, waitFor } from '@testing-library/react';
 import { Object3D } from 'three';
 import type { QuadMesh } from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,9 +13,11 @@ import {
   type GpuRenderer,
   type Vector2,
 } from '../../../engine.js';
+import type { PressSignal } from '../../../inputs/press-input/press-input.js';
 import { ShadersError } from '../../errors/shaders-error.js';
 import { useAnimatableSpeed } from '../../hooks/use-animatable-speed/use-animatable-speed.js';
 import { usePostProcessPass } from '../../hooks/use-overlay-pass/use-overlay-pass.js';
+import { usePress, usePressController } from '../../hooks/use-press/use-press.js';
 import { useResize } from '../../hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../hooks/use-shader-context/use-shader-context.js';
 import { useStaticSceneHint } from '../../hooks/use-static-hint/use-static-hint.js';
@@ -1532,6 +1534,277 @@ describe('ShaderScene', () => {
       scene.unmount();
 
       expect(point.listenerCount()).toBe(0);
+    });
+  });
+
+  describe('presses', () => {
+    function makeReader() {
+      const onPress = vi.fn();
+      const ready = vi.fn<(input: PressSignal) => void>();
+
+      function Reader() {
+        const input = usePress();
+
+        useStaticSceneHint(true);
+        useEffect(() => {
+          ready(input);
+
+          return input.on('press', onPress);
+        }, [input]);
+
+        return null;
+      }
+
+      const current = () => ready.mock.calls.at(-1)![0];
+
+      return { Reader, onPress, ready, current };
+    }
+
+    it('delivers every scripted press to both readers, even at the same point in one frame', async () => {
+      const controller = renderHook(usePressController).result.current;
+      const first = makeReader();
+      const second = makeReader();
+
+      render(
+        <ShaderScene presses={controller}>
+          <first.Reader />
+          <second.Reader />
+        </ShaderScene>,
+      );
+      await waitFor(() => expect(second.ready).toHaveBeenCalled());
+      controller.press();
+      controller.press();
+      controller.press({ x: 0.25, y: 0.75 });
+
+      for (const reader of [first, second]) {
+        expect(reader.onPress.mock.calls.flat()).toEqual([
+          { x: 0.5, y: 0.5, age: 0 },
+          { x: 0.5, y: 0.5, age: 0 },
+          { x: 0.25, y: 0.75, age: 0 },
+        ]);
+        expect(reader.current().get()).toHaveLength(3);
+      }
+    });
+
+    it('keeps subscriptions independent when readers share one callback', async () => {
+      const controller = renderHook(usePressController).result.current;
+      const { Reader, ready, current } = makeReader();
+      const shared = vi.fn();
+
+      render(
+        <ShaderScene presses={controller}>
+          <Reader />
+        </ShaderScene>,
+      );
+      await waitFor(() => expect(ready).toHaveBeenCalled());
+      const stopFirst = current().on('press', shared);
+      const stopSecond = current().on('press', shared);
+
+      controller.press();
+      expect(shared).toHaveBeenCalledTimes(2);
+      stopFirst();
+      controller.press();
+      expect(shared).toHaveBeenCalledTimes(3);
+      stopSecond();
+      controller.press();
+      expect(shared).toHaveBeenCalledTimes(3);
+    });
+
+    it('keeps the newest 32 presses for three seconds and reports age in seconds', async () => {
+      const controller = renderHook(usePressController).result.current;
+      const { Reader, ready, current } = makeReader();
+
+      render(
+        <ShaderScene presses={controller}>
+          <Reader />
+        </ShaderScene>,
+      );
+      await waitFor(() => expect(ready).toHaveBeenCalled());
+      const input = current();
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(100);
+
+      controller.press({ x: 0, y: 0 });
+      for (let index = 0; index < 32; index++) controller.press();
+      clock.mockReturnValue(350);
+      const snapshot = input.get();
+
+      expect(snapshot).toHaveLength(32);
+      expect(snapshot[0]).toEqual({ x: 0.5, y: 0.5, age: 0.25 });
+      clock.mockReturnValue(3100);
+      expect(input.get()).toEqual([]);
+    });
+
+    it('wakes a parked scene only for a live reader and drops presses across pauses', async () => {
+      const frames = captureFrames();
+      const controller = renderHook(usePressController).result.current;
+      const { Reader, ready, onPress, current } = makeReader();
+      const scene = (paused: boolean, reading = true) => (
+        <ShaderScene paused={paused} presses={controller}>
+          {reading && <Reader />}
+        </ShaderScene>
+      );
+      const view = render(scene(true));
+
+      await waitFor(() => expect(ready).toHaveBeenCalled());
+      controller.press();
+      view.rerender(scene(false));
+      for (let i = 0; i < 10; i++) runFrames(frames, i * 16);
+      expect(frames).toHaveLength(0);
+      expect(onPress).not.toHaveBeenCalled();
+      controller.press();
+      expect(frames).toHaveLength(1);
+      expect(onPress).toHaveBeenCalledTimes(1);
+      view.rerender(scene(true));
+      controller.press();
+      view.rerender(scene(false, false));
+      controller.press();
+      view.rerender(scene(false));
+      expect(current().get()).toEqual([]);
+      expect(onPress).toHaveBeenCalledTimes(1);
+    });
+
+    function pointer(
+      type: string,
+      pointerType: string,
+      clientX = 200,
+      pointerId = 1,
+      timeStamp = 0,
+    ) {
+      const event = new PointerEvent(type, {
+        bubbles: true,
+        pointerType,
+        pointerId,
+        clientX,
+        clientY: 350,
+        isPrimary: pointerId === 1,
+      });
+
+      Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+      document.body.dispatchEvent(event);
+    }
+
+    function placeCanvas(container: HTMLElement) {
+      const canvas = container.querySelector('canvas')!;
+
+      canvas.getBoundingClientRect = () => new DOMRect(100, 200, 400, 200);
+    }
+
+    it('counts mouse and pen downs through overlays, and can turn off only physical presses', async () => {
+      const controller = renderHook(usePressController).result.current;
+      const { Reader, ready, onPress } = makeReader();
+      const view = render(
+        <ShaderScene presses={controller}>
+          <Reader />
+        </ShaderScene>,
+      );
+
+      await waitFor(() => expect(ready).toHaveBeenCalled());
+      placeCanvas(view.container);
+
+      pointer('pointerdown', 'mouse', 99);
+      pointer('pointerdown', 'mouse');
+      pointer('pointerdown', 'pen', 300);
+      view.rerender(
+        <ShaderScene pointerPresses={false} presses={controller}>
+          <Reader />
+        </ShaderScene>,
+      );
+      pointer('pointerdown', 'mouse');
+      controller.press();
+      expect(onPress.mock.calls.flat()).toEqual([
+        { x: 0.25, y: 0.75, age: 0 },
+        { x: 0.5, y: 0.75, age: 0 },
+        { x: 0.5, y: 0.5, age: 0 },
+      ]);
+    });
+
+    it('accepts a quick tap only on lift, even with scroll push enabled', async () => {
+      const { Reader, ready, onPress } = makeReader();
+      const view = render(
+        <ShaderScene scrollPush>
+          <Reader />
+        </ShaderScene>,
+      );
+
+      await waitFor(() => expect(ready).toHaveBeenCalled());
+      placeCanvas(view.container);
+      const down = () => pointer('pointerdown', 'touch');
+      const up = () => pointer('pointerup', 'touch');
+
+      down();
+      // An overlaid control can consume a move before it bubbles to the window.
+      document.body.addEventListener('pointermove', (event) => event.stopPropagation(), {
+        once: true,
+      });
+      pointer('pointermove', 'touch', 240);
+      up();
+      down();
+      document.body.dispatchEvent(new Event('scroll'));
+      up();
+      down();
+      pointer('pointercancel', 'touch');
+      up();
+      down();
+      pointer('pointerdown', 'touch', 220, 2);
+      pointer('pointerup', 'touch', 220, 2);
+      up();
+      down();
+      // A long hold can reach a busy main thread as two back-to-back events.
+      pointer('pointerup', 'touch', 200, 1, 500);
+      down();
+      view.rerender(
+        <ShaderScene paused scrollPush>
+          <Reader />
+        </ShaderScene>,
+      );
+      view.rerender(
+        <ShaderScene scrollPush>
+          <Reader />
+        </ShaderScene>,
+      );
+      up();
+      down();
+      expect(onPress).not.toHaveBeenCalled();
+      pointer('pointerup', 'touch', 202, 1, 100);
+      expect(onPress).toHaveBeenCalledExactlyOnceWith({ x: 0.25, y: 0.75, age: 0 });
+    });
+
+    it('uses the current controller and ignores both sources while hidden or offscreen', async () => {
+      const setInView = stubIntersectionObserver();
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      const first = renderHook(usePressController).result.current;
+      const next = renderHook(usePressController).result.current;
+      const { Reader, ready, onPress } = makeReader();
+      const view = render(
+        <ShaderScene presses={first}>
+          <Reader />
+        </ShaderScene>,
+      );
+
+      await waitFor(() => expect(ready).toHaveBeenCalled());
+      placeCanvas(view.container);
+      setInView(false);
+      first.press();
+      pointer('pointerdown', 'mouse');
+      visibility.mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+      setInView(true);
+      view.rerender(
+        <ShaderScene presses={next}>
+          <Reader />
+        </ShaderScene>,
+      );
+      next.press();
+      pointer('pointerdown', 'mouse');
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      first.press();
+      expect(onPress).not.toHaveBeenCalled();
+
+      next.press();
+      pointer('pointerdown', 'mouse');
+      expect(onPress).toHaveBeenCalledTimes(2);
+      expect(ready).toHaveBeenCalledTimes(1);
     });
   });
 });
