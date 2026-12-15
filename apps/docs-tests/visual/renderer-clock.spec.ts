@@ -11,7 +11,7 @@ test('three exposes a numeric clock before the first frame', async ({ page }) =>
   await probe.waitFor({ state: 'attached', timeout: 60_000 });
   expect(
     await probe.getAttribute('data-renderer-clock'),
-    'Expected a number at renderer._nodes.nodeFrame.time. Check where three stores the clock ' +
-      'and update packages/shaders/src/runtime/clock/reset-clock.ts and the renderer clock probe.',
+    'Expected a finite number at renderer._nodes.nodeFrame.time. Check where three stores the ' +
+      'clock and update packages/shaders/src/runtime/clock/reset-clock.ts and the renderer clock probe.',
   ).toBe('present');
 });
