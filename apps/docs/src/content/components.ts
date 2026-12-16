@@ -135,7 +135,7 @@ export const COMPONENTS = {
   },
   ribbon: {
     description:
-      'A band of fine strands that waves along its length and turns over on itself. Where it turns edge-on, the strands crowd into a knot. Stripes of two colors and a deep shade of the first run down the strands and drift across them. Draws only its strands, as light over a dark Source or as ink over a light one.',
+      'A band of fine strands that waves along its length and turns over on itself. Where it turns edge-on, the strands crowd into a knot. Stripes of two colors and a deep shade of the first run down the strands and drift across them. Draw the strands as light over a dark Source or as ink over a light one. In the demo, hold anywhere on the canvas to charge an orb. Release to send a pulse in both directions.',
     category: 'scenes',
   },
   'simplex-noise': {

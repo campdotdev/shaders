@@ -32,6 +32,7 @@ export default function RibbonScene({
         hoverPulse={params.hoverPulse}
         intro={params.intro}
         mode={params.mode}
+        pressPulse={params.pressPulse}
         speed={params.speed}
         strandCount={params.strandCount}
         strandWidth={params.strandWidth}
