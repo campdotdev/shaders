@@ -3,7 +3,17 @@
 // runs the strand's whole length. Over time the stripes drift sideways,
 // from strand to strand. The strand pre-pass in ./strands.ts calls this
 // once per vertex and paints the strand with the answer.
-import { abs, float, fract, max, min, type ShaderNodeObject, smoothstep, vec3 } from 'three/tsl';
+import {
+  abs,
+  float,
+  Fn,
+  fract,
+  max,
+  min,
+  type ShaderNodeObject,
+  smoothstep,
+  vec3,
+} from 'three/tsl';
 import type { Node } from 'three/webgpu';
 
 import type { TSLNode } from '../../engine.js';
@@ -129,11 +139,20 @@ export function stripeColor(
   // and not in rgb, keeps the halfway color between two stripes from
   // turning gray or dark. oklabToLinear turns the result into linear rgb,
   // the amounts of red, green, and blue light.
-  const lab = firstLab
+  const blend = firstLab
     .mul(firstWeight)
     .add(secondLab.mul(secondWeight))
     .add(deepLab.mul(deepWeight))
     .div(total);
 
-  return oklabToLinear(lab);
+  // Start with a known vec3 and assign the blend to it. The conversion
+  // reads each channel many times. With blend.toVar(), Three would walk
+  // the whole blend for each type lookup as it compiles both materials.
+  return Fn(() => {
+    const lab = vec3(0).toVar();
+
+    lab.assign(blend);
+
+    return oklabToLinear(lab);
+  })();
 }

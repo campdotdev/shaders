@@ -238,10 +238,10 @@ export function ShaderScene({
         // Subscribe before the canvas watcher can deliver the initial pause.
         const pressInput = new PressInput(
           () => scheduler.requestRender(),
-          (record) => {
+          (record, gesture) => {
             const cursor: CursorInput = cursorInput.get();
 
-            return cursor.listenForPresses(record);
+            return cursor.listenForPresses(record, gesture);
           },
         );
         const stopPressPause = scheduler.onPauseChange(pressInput.setPaused);

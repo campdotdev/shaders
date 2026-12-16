@@ -48,6 +48,7 @@ function makeRenderer({ floatTargets = true }: StubOptions = {}) {
   let boundTarget: RenderTarget | null = null;
 
   return {
+    domElement: document.createElement('canvas'),
     render: vi.fn(),
     setRenderTarget: vi.fn((target: RenderTarget | null) => {
       boundTarget = target;
@@ -84,6 +85,7 @@ function makeScene(renderer: WebGPURenderer) {
     remove: vi.fn(),
     requestRender: vi.fn(() => true),
     setIdle: vi.fn(() => () => undefined),
+    onPauseChange: vi.fn(() => () => undefined),
     onPhaseReset: vi.fn(() => () => undefined),
   };
   const shaderContext = {
@@ -176,6 +178,28 @@ describe('Ribbon', () => {
     unmount();
     expect(scene.livePrePasses()).toHaveLength(0);
     expect(scene.scene.children).toHaveLength(0);
+  });
+
+  it('draws the empty orbs once when presses turn on, then skips them while idle', () => {
+    const renderer = makeRenderer();
+    const scene = makeScene(renderer);
+    const { rerender } = render(<Ribbon />, { wrapper: scene.Wrapper });
+    const prePass = scene.livePrePasses()[0]!;
+    const strands = drawPrePass(renderer, prePass).drawn.children[0]!;
+
+    expect(strands.children).toHaveLength(0);
+    scene.scheduler.requestRender.mockClear();
+    rerender(<Ribbon pressPulse />);
+    expect(scene.scheduler.requestRender).toHaveBeenCalled();
+    expect(scene.livePrePasses()).toEqual([prePass]);
+
+    // Three compiles a mesh only when it takes part in a draw.
+    prePass();
+    const orbs = strands.children[0];
+
+    expect(orbs?.visible).toBe(true);
+    prePass();
+    expect(orbs?.visible).toBe(false);
   });
 
   // The canvas's CSS size times the renderer's pixel ratio: 800 by 400 at 2x.

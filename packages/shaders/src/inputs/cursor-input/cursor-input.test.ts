@@ -258,6 +258,63 @@ describe('CursorInput', () => {
     cursor.dispose();
   });
 
+  describe('press gestures', () => {
+    function pointer(type: string, pointerType: string, clientX: number, timeStamp: number) {
+      const event = new PointerEvent(type, {
+        pointerType,
+        pointerId: 1,
+        isPrimary: true,
+        clientX,
+        clientY: 350,
+      });
+
+      Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+      window.dispatchEvent(event);
+    }
+
+    it('moves the charge with the pen but records just the initial press', () => {
+      const cursor = new CursorInput({ element: fakeElement });
+      const record = vi.fn();
+      const gesture = vi.fn();
+
+      cursor.listenForPresses(record, gesture);
+      pointer('pointerdown', 'pen', 200, 0);
+      pointer('pointermove', 'pen', 300, 300);
+      pointer('pointerup', 'pen', 400, 600);
+
+      expect(record).toHaveBeenCalledExactlyOnceWith({ x: 0.25, y: 0.5 });
+      expect(gesture.mock.calls.flat()).toEqual([
+        { type: 'start', point: { x: 0.25, y: 0.5 } },
+        { type: 'move', point: { x: 0.5, y: 0.5 } },
+        { type: 'release', point: { x: 0.75, y: 0.5 } },
+      ]);
+      cursor.dispose();
+    });
+
+    it('releases a stationary finger hold without recording a tap, and cancels a swipe', () => {
+      const cursor = new CursorInput({ element: fakeElement });
+      const record = vi.fn();
+      const gesture = vi.fn();
+      const point = { x: 0.25, y: 0.5 };
+
+      cursor.listenForPresses(record, gesture);
+      pointer('pointerdown', 'touch', 200, 0);
+      pointer('pointerup', 'touch', 203, 800);
+      pointer('pointerdown', 'touch', 200, 900);
+      pointer('pointermove', 'touch', 230, 950);
+      pointer('pointerup', 'touch', 200, 1000);
+
+      expect(record).not.toHaveBeenCalled();
+      expect(gesture.mock.calls.flat()).toEqual([
+        { type: 'start', point },
+        { type: 'release', point },
+        { type: 'start', point },
+        { type: 'cancel' },
+      ]);
+      cursor.dispose();
+    });
+  });
+
   describe('scroll push', () => {
     // A 300 by 300 canvas at (0, 100) whose rect the test moves, standing
     // in for the page scrolling it. A 30 pixel scroll is a tenth of it.

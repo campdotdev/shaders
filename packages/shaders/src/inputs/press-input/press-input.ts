@@ -8,6 +8,14 @@ export interface PressPoint {
   readonly y: number;
 }
 
+// A reader that draws a hold needs the whole gesture. Keep this internal
+// so usePress still reports a mouse down or a confirmed tap exactly once.
+export type PressGesture =
+  | { type: 'start' | 'move' | 'release' | 'scripted'; point: PressPoint }
+  | { type: 'cancel' };
+
+export type GestureListener = (gesture: PressGesture) => void;
+
 export interface Press extends PressPoint {
   /** Seconds since the press. */
   readonly age: number;
@@ -55,6 +63,7 @@ const MAX_PRESSES = 32;
 
 export class PressInput implements PressSignal {
   private readonly listeners = new Set<(press: Press) => void>();
+  private readonly gestures = new Set<GestureListener>();
   private readonly history: Array<PressPoint & { time: number }> = [];
   private controller: PressController | null = null;
   private stopController: (() => void) | undefined;
@@ -65,7 +74,10 @@ export class PressInput implements PressSignal {
 
   constructor(
     private readonly wake: () => void,
-    private readonly listen: (record: (point: PressPoint) => void) => () => void,
+    private readonly listen: (
+      record: (point: PressPoint) => void,
+      gesture: GestureListener,
+    ) => () => void,
   ) {}
 
   setPointerPresses(enabled: boolean) {
@@ -88,6 +100,23 @@ export class PressInput implements PressSignal {
   readonly setPaused = (paused: boolean) => {
     this.paused = paused;
     this.sync();
+  };
+
+  onGesture(listener: GestureListener) {
+    this.gestures.add(listener);
+
+    return () => {
+      this.gestures.delete(listener);
+    };
+  }
+
+  private readonly gesture = (event: PressGesture) => {
+    for (const listener of this.gestures) listener(event);
+  };
+
+  private readonly scripted = (point: PressPoint) => {
+    this.record(point);
+    this.gesture({ type: 'scripted', point });
   };
 
   private readonly record = ({ x, y }: PressPoint) => {
@@ -133,7 +162,7 @@ export class PressInput implements PressSignal {
     const active = this.readers > 0 && !this.paused;
 
     if (active && this.pointerPresses) {
-      this.stopPointer ??= this.listen(this.record);
+      this.stopPointer ??= this.listen(this.record, this.gesture);
     } else {
       this.stopPointer?.();
       this.stopPointer = undefined;
@@ -145,6 +174,6 @@ export class PressInput implements PressSignal {
 
       return;
     }
-    this.stopController ??= this.controller?.on('press', this.record);
+    this.stopController ??= this.controller?.on('press', this.scripted);
   }
 }

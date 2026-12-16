@@ -5,7 +5,7 @@
 // element into one push stroke per tick, which every reader shares. With a
 // stroke point attached, it turns the point's moves into a scripted stroke
 // per tick the same way.
-import type { PressPoint } from '../press-input/press-input.js';
+import type { GestureListener, PressPoint } from '../press-input/press-input.js';
 import {
   type CanvasRect,
   createPushTracker,
@@ -219,9 +219,9 @@ export class CursorInput {
   }
 
   /** Send pointer presses to the scene's shared Press Input while it has readers. */
-  listenForPresses(record: (point: PressPoint) => void) {
+  listenForPresses(record: (point: PressPoint) => void, gesture?: GestureListener) {
     this.stopPresses?.();
-    const stop = trackPresses(this.eventTarget, (event) => this.pointAt(event), record);
+    const stop = trackPresses(this.eventTarget, (event) => this.pointAt(event), record, gesture);
 
     this.stopPresses = stop;
 

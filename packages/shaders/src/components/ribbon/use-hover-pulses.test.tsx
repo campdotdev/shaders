@@ -5,9 +5,15 @@ import type { Vector4 } from 'three/webgpu';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type PushStroke, setReducedMotionPolicy } from '../../engine.js';
+import {
+  createPressController,
+  type GestureListener,
+  PressInput,
+} from '../../inputs/press-input/press-input.js';
 import { ShaderContext, type ShaderContextValue } from '../../react/context/shader-context.js';
+import { PressContext } from '../../react/hooks/use-press/use-press.js';
 import type { ResizeValue } from '../../react/hooks/use-resize/use-resize.js';
-import { createPulseSlots } from './pulses.js';
+import { createPulseSlots, HOVER_PULSE, PRESS_PULSE, PULSE_SLOT_COUNT } from './pulses.js';
 import { type HoverPulseInputs, useHoverPulses } from './use-hover-pulses.js';
 
 afterEach(() => {
@@ -20,12 +26,12 @@ afterEach(() => {
 // Input hands back whatever scripted stroke the test sets. Once a test
 // calls `move`, the Input reports a mouse at that point instead.
 function makeScene() {
-  const clients: Array<(tick: { delta: number }) => void> = [];
+  const clients = new Set<(tick: { delta: number }) => void>();
   const releaseVote = vi.fn();
   let pauseListener: (paused: boolean) => void = () => undefined;
   const scheduler = {
-    add: vi.fn((client: (tick: { delta: number }) => void) => clients.push(client)),
-    remove: vi.fn(),
+    add: vi.fn((client: (tick: { delta: number }) => void) => clients.add(client)),
+    remove: vi.fn((client: (tick: { delta: number }) => void) => clients.delete(client)),
     requestRender: vi.fn(() => true),
     setIdle: vi.fn(() => releaseVote),
     onPauseChange: vi.fn((listener: (paused: boolean) => void) => {
@@ -53,8 +59,24 @@ function makeScene() {
   const renderer = { three: { domElement: canvas } };
   const shaderContext = { scheduler, getCursorInput, renderer } as unknown as ShaderContextValue;
 
+  const controller = createPressController();
+  let send: GestureListener = () => undefined;
+  const presses = new PressInput(scheduler.requestRender, (_record, gesture) => {
+    send = gesture;
+
+    return () => {
+      send = () => undefined;
+    };
+  });
+
+  presses.setController(controller);
+
   function wrapper({ children }: { children: ReactNode }) {
-    return <ShaderContext.Provider value={shaderContext}>{children}</ShaderContext.Provider>;
+    return (
+      <ShaderContext.Provider value={shaderContext}>
+        <PressContext.Provider value={presses}>{children}</PressContext.Provider>
+      </ShaderContext.Provider>
+    );
   }
 
   function moveWithoutTick(to: readonly [number, number]) {
@@ -64,6 +86,11 @@ function makeScene() {
 
   return {
     wrapper,
+    controller,
+    gesture: (event: Parameters<GestureListener>[0]) => send(event),
+    advance(delta: number) {
+      for (const client of clients) client({ delta });
+    },
     scheduler,
     getCursorInput,
     releaseVote,
@@ -134,6 +161,191 @@ const LEAVES: Array<[string, (canvas: HTMLCanvasElement) => void]> = [
 ];
 
 describe('useHoverPulses', () => {
+  it('launches every press at the wake frame, even in empty space after a long rest', () => {
+    const scene = makeScene();
+    const inputs = { ...makeInputs(false), pressEnabled: true };
+
+    renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+    scene.controller.press({ x: 0.25, y: 0 });
+    scene.controller.press();
+    scene.advance(60);
+
+    expect(scene.getCursorInput).not.toHaveBeenCalled();
+    expect(firstSlot(inputs)).toEqual([-0.5, 0.5, 60, PRESS_PULSE]);
+    expect((inputs.pulses.points.array as Vector4[])[1]?.toArray()).toEqual([
+      0,
+      0,
+      60,
+      PRESS_PULSE,
+    ]);
+    expect(scene.scheduler.setIdle).toHaveBeenCalledExactlyOnceWith(false);
+    scene.advance(3);
+    expect(scene.releaseVote).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a hold and a queued press when hover changes, but drops both when presses turn off', () => {
+    const scene = makeScene();
+    const inputs = { ...makeInputs(true), pressEnabled: true };
+    const { rerender } = renderHook(useHoverPulses, {
+      initialProps: inputs,
+      wrapper: scene.wrapper,
+    });
+    const point = { x: 0.75, y: 0.5 };
+
+    scene.gesture({ type: 'start', point });
+    scene.advance(0);
+    scene.controller.press();
+    rerender({ ...inputs, enabled: false });
+    scene.advance(0.25);
+    expect(inputs.pulses.charge.value.w).toBe(1);
+    expect(firstSlot(inputs)).toEqual([0, 0, 0.25, PRESS_PULSE]);
+    scene.gesture({ type: 'release', point });
+    scene.advance(0.25);
+    expect(slotPath(inputs, 1).toX).toBe(0.5);
+
+    scene.gesture({ type: 'start', point });
+    scene.controller.press();
+    rerender({ ...inputs, pressEnabled: false });
+    rerender(inputs);
+    scene.gesture({ type: 'release', point });
+    scene.advance(0.25);
+    expect(inputs.pulses.hasLivePress()).toBe(false);
+  });
+
+  it('keeps a press fixed while the hover stroke follows the cursor', () => {
+    const scene = makeScene();
+    const inputs = { ...makeInputs(true), pressEnabled: true };
+
+    renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+    scene.tick([0.55, 0.5]);
+    scene.controller.press({ x: 0.25, y: 0.5 });
+    inputs.pulses.clock.value = 0.02;
+    scene.tick([0.75, 0.5], [0.55, 0.5]);
+
+    expect(firstSlot(inputs)).toEqual([0.5, 0, 0.02, HOVER_PULSE]);
+    expect(slotPath(inputs, 1)).toEqual({ fromX: -0.5, toX: -0.5, startedAt: 0.02, endedAt: 0.02 });
+    expect(scene.scheduler.setIdle).toHaveBeenCalledOnce();
+  });
+
+  it('lets a press take the following hover slot without dragging a press on the next move', () => {
+    const scene = makeScene();
+    const inputs = { ...makeInputs(true), pressEnabled: true };
+
+    renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+    scene.controller.press({ x: 0, y: 0.5 });
+    scene.tick([0.55, 0.5]);
+    for (let i = 0; i < PULSE_SLOT_COUNT - 1; i += 1) scene.controller.press();
+    scene.tick([0.75, 0.5]);
+
+    expect(firstSlot(inputs)).toEqual([-1, 0, 0, PRESS_PULSE]);
+    const points = inputs.pulses.points.array as Vector4[];
+
+    expect(points.slice(1).every((point) => point.w === PRESS_PULSE && point.x === 0)).toBe(true);
+    scene.advance(3);
+    scene.tick([0.25, 0.5]);
+    expect(points.some((point) => point.w === HOVER_PULSE && point.x === -0.5)).toBe(true);
+  });
+
+  it('clears both kinds and forgets queued presses when the motion policy changes to paused', () => {
+    const scene = makeScene();
+    const inputs = { ...makeInputs(true), pressEnabled: true };
+
+    renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+    scene.controller.press();
+    scene.tick([0.55, 0.5]);
+    scene.controller.press();
+    setReducedMotionPolicy('paused');
+    scene.controller.press();
+    scene.tick([0.65, 0.5]);
+
+    expect(inputs.pulses.hasLivePress()).toBe(false);
+    expect(slotPath(inputs, 1).endedAt).toBeLessThan(0);
+    expect(scene.releaseVote).toHaveBeenCalledOnce();
+    setReducedMotionPolicy('slow');
+    scene.tick(null);
+    expect(inputs.pulses.hasLivePress()).toBe(false);
+    scene.controller.press();
+    scene.tick(null);
+    expect(inputs.pulses.hasLivePress()).toBe(true);
+  });
+
+  it('lets a scripted pulse travel during a hold and releases at the new point', () => {
+    const scene = makeScene();
+    const inputs = { ...makeInputs(true), pressEnabled: true };
+    const { pulses } = inputs;
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+
+    try {
+      renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+      scene.gesture({ type: 'start', point: { x: 0.2, y: 0.5 } });
+      scene.advance(60);
+      expect(pulses.charge.value.x).toBeCloseTo(-0.6);
+      expect(slotPath(inputs, 0).startedAt).toBeLessThan(0);
+      now.mockReturnValue(300);
+      scene.gesture({ type: 'move', point: { x: 0.75, y: 0.5 } });
+      scene.controller.press();
+      scene.advance(0.3);
+      expect(pulses.charge.value.x).toBeCloseTo(0.5);
+      expect(pulses.charge.value.y).toBeCloseTo(0);
+      expect(pulses.charge.value.z).toBeCloseTo(0.5);
+      expect(firstSlot(inputs)).toEqual([0, 0, 60.3, PRESS_PULSE]);
+      now.mockReturnValue(950);
+      scene.gesture({ type: 'release', point: { x: 0.875, y: 0.5 } });
+      scene.advance(0.65);
+      expect(pulses.charge.value.w).toBe(0);
+      expect(slotPath(inputs, 1).toX).toBe(0.75);
+      expect((pulses.starts.array as Vector4[])[1]?.w).toBe(1);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('caps charge and shake at the pointer, with no shake under reduced motion', () => {
+    const scene = makeScene();
+    const inputs = { ...makeInputs(false), pressEnabled: true };
+    const charge = inputs.pulses.charge.value;
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+
+    try {
+      renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+      scene.gesture({ type: 'start', point: { x: 0.25, y: 0.125 } });
+      scene.advance(0);
+      expect(charge.toArray()).toEqual([-0.5, 0.375, 0, 1]);
+      let largest = 0;
+
+      for (let ms = 600; ms < 3000; ms += 16) {
+        now.mockReturnValue(ms);
+        scene.advance(0.016);
+        expect(charge.z).toBe(1);
+        largest = Math.max(largest, Math.hypot(charge.x + 0.5, charge.y - 0.375) * 400);
+      }
+      expect(largest).toBeGreaterThan(2);
+      expect(largest).toBeLessThanOrEqual(3);
+
+      setReducedMotionPolicy('slow');
+      scene.advance(0.016);
+      expect(charge.toArray()).toEqual([-0.5, 0.375, 1, 1]);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('drops a cancelled hold without launching or keeping a still scene awake', () => {
+    const scene = makeScene();
+    const inputs = { ...makeInputs(false), pressEnabled: true };
+    const point = { x: 0.5, y: 0.5 };
+
+    renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+    scene.gesture({ type: 'start', point });
+    scene.advance(0.1);
+    expect(inputs.pulses.hasLivePress()).toBe(true);
+    scene.gesture({ type: 'cancel' });
+    scene.gesture({ type: 'release', point });
+    scene.advance(0.1);
+    expect(inputs.pulses.hasLivePress()).toBe(false);
+    expect(scene.releaseVote).toHaveBeenCalledOnce();
+  });
+
   it('never asks for the cursor Input while hover pulses are off', () => {
     const scene = makeScene();
 

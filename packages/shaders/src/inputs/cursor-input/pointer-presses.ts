@@ -1,15 +1,16 @@
-// A mouse or pen can press immediately. A finger might be starting a
-// scroll or pinch, so remember where it landed until it lifts. Track moves
-// in capture only during a possible tap, even over controls that eat moves.
-import type { PressPoint } from '../press-input/press-input.js';
+// Press readers get mouse and pen downs or confirmed finger taps. A
+// Ribbon also needs the intervening moves, lift and cancellation to draw
+// a charge. Listen in capture while held, even over controls that eat moves.
+import type { GestureListener, PressPoint } from '../press-input/press-input.js';
 import type { Vector2 } from './cursor-input.js';
 
-// Allow a little finger drift in CSS pixels and reject long holds.
+// Allow a little finger drift in CSS pixels. Only a short hold is a tap.
 const TAP_SLOP_PX = 10;
 const TAP_LIMIT_MS = 300;
 
 interface Contact {
   id: number;
+  touch: boolean;
   clientX: number;
   clientY: number;
   start: number;
@@ -27,12 +28,19 @@ export function trackPresses(
   target: EventTarget,
   pointAt: (event: PointerEvent) => Vector2,
   record: (point: PressPoint) => void,
+  gesture?: GestureListener,
 ) {
   let contact: Contact | null = null;
 
-  const cancel = () => {
+  const detach = () => {
     contact = null;
     target.removeEventListener('pointermove', move, true);
+  };
+
+  const cancel = () => {
+    if (!contact) return;
+    detach();
+    gesture?.({ type: 'cancel' });
   };
 
   const down = (event: Event) => {
@@ -40,7 +48,7 @@ export function trackPresses(
     // A second finger anywhere cancels the first, even outside the scene.
     const touch = event.pointerType === 'touch';
 
-    if (touch && (contact || !event.isPrimary)) {
+    if (touch && (contact?.touch === true || !event.isPrimary)) {
       cancel();
 
       return;
@@ -50,40 +58,61 @@ export function trackPresses(
     if (!insideCanvas(point)) return;
     const [x, y] = point;
 
-    if (touch) {
-      contact = {
-        id: event.pointerId,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        start: event.timeStamp,
-        point: { x, y },
-      };
-      target.addEventListener('pointermove', move, true);
-    } else {
-      record({ x, y });
-    }
+    cancel();
+    contact = {
+      id: event.pointerId,
+      touch,
+      clientX: event.clientX,
+      clientY: event.clientY,
+      start: event.timeStamp,
+      point: { x, y },
+    };
+    target.addEventListener('pointermove', move, true);
+    gesture?.({ type: 'start', point: contact.point });
+    if (!touch) record({ x, y });
   };
 
   const withinSlop = (start: Contact, event: PointerEvent) =>
     Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) <= TAP_SLOP_PX;
 
+  const matches = (event: Event, held: Contact): event is PointerEvent =>
+    event instanceof PointerEvent && held.id === event.pointerId;
+
   const move = (event: Event) => {
-    if (!contact || !(event instanceof PointerEvent) || contact.id !== event.pointerId) return;
-    if (!withinSlop(contact, event)) cancel();
+    if (!contact || !matches(event, contact)) return;
+    if (contact.touch) {
+      if (!withinSlop(contact, event)) cancel();
+
+      return;
+    }
+    const [x, y] = pointAt(event);
+
+    if (!insideCanvas([x, y])) {
+      cancel();
+
+      return;
+    }
+    gesture?.({ type: 'move', point: { x, y } });
   };
 
-  const up = (event: Event) => {
-    if (!contact || !(event instanceof PointerEvent) || contact.id !== event.pointerId) return;
-    const tap = contact;
+  const canRelease = (held: Contact, event: PointerEvent, point: Vector2) =>
+    insideCanvas(point) && (!held.touch || withinSlop(held, event));
 
-    cancel();
-    if (
-      withinSlop(tap, event) &&
-      event.timeStamp - tap.start <= TAP_LIMIT_MS &&
-      insideCanvas(pointAt(event))
-    ) {
-      record(tap.point);
+  const up = (event: Event) => {
+    if (!contact || !matches(event, contact)) return;
+    const held = contact;
+    const [x, y] = pointAt(event);
+
+    if (!canRelease(held, event, [x, y])) {
+      cancel();
+
+      return;
     }
+    detach();
+    // Stationary holds can release a charge. Only a quick lift counts
+    // as a tap for the public Press signal.
+    gesture?.({ type: 'release', point: held.touch ? held.point : { x, y } });
+    if (held.touch && event.timeStamp - held.start <= TAP_LIMIT_MS) record(held.point);
   };
 
   // ---- Attach listeners while the scene has readers
@@ -94,6 +123,7 @@ export function trackPresses(
   target.addEventListener('pointerup', up, true);
   target.addEventListener('pointercancel', cancel, true);
   target.addEventListener('scroll', cancel, true);
+  target.addEventListener('blur', cancel);
 
   return () => {
     cancel();
@@ -101,5 +131,6 @@ export function trackPresses(
     target.removeEventListener('pointerup', up, true);
     target.removeEventListener('pointercancel', cancel, true);
     target.removeEventListener('scroll', cancel, true);
+    target.removeEventListener('blur', cancel);
   };
 }

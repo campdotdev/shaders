@@ -347,6 +347,8 @@ export interface RibbonShaderProps {
    * cursor.
    */
   hoverPulse: boolean;
+  /** Whether a pointer or scripted press sends light along every strand. */
+  pressPulse: boolean;
   /**
    * Whether the ribbon draws itself in when the scene first draws: each
    * strand grows along its length, from the ribbon's start to its end.
@@ -373,6 +375,7 @@ export function RibbonShader({
   twistRoll,
   depthContrast,
   hoverPulse,
+  pressPulse,
   intro,
 }: RibbonShaderProps) {
   const shaderContext = useShaderContext();
@@ -415,7 +418,7 @@ export function RibbonShader({
   // Once the intro has landed, and with all three rates at a literal 0,
   // nothing on screen ever changes. Telling the scene lets its frame
   // scheduler park instead of redrawing the same ribbon. A prop change
-  // still asks for a frame of its own. A hover pulse moves too, and casts
+  // still asks for a frame of its own. A pulse moves too, and casts
   // a vote of its own while one is alive (./use-hover-pulses.ts).
   useStaticSceneHint(!isIntroPlaying && [speed, twistRoll, stripeDrift].every(isStill));
 
@@ -435,10 +438,10 @@ export function RibbonShader({
   // The canvas size, which sizes the strands' texture and their camera.
   const resize = useResize();
 
-  // Launch a hover pulse where a cursor stroke crosses the ribbon, while
-  // `hoverPulse` is on.
+  // Press and hover pulses share a clock and the same fixed set of slots.
   useHoverPulses({
     enabled: hoverPulse,
+    pressEnabled: pressPulse,
     pulses,
     resize,
     angle: angleUniform,

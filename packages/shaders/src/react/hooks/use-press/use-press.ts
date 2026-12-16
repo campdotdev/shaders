@@ -22,9 +22,15 @@ export function usePressController(): PressController {
 const empty: PressSignal = { get: () => [], on: () => () => undefined };
 
 export function usePress(): PressSignal {
+  return usePressInput(true) ?? empty;
+}
+
+// A component can opt into presses without retaining the scene's pointer
+// listeners while its press prop is off.
+export function usePressInput(enabled: boolean): PressInput | null {
   const input: PressInput | null = useContext(PressContext);
 
-  useEffect(() => input?.retain(), [input]);
+  useEffect(() => (enabled ? input?.retain() : undefined), [enabled, input]);
 
-  return input ?? empty;
+  return enabled ? input : null;
 }
