@@ -30,7 +30,7 @@ import styles from '../controls.module.css';
 import { MAX_CHROMA, type OklchColor } from './oklch';
 
 /** Which of the three numbers this slider edits. Keys match `OklchColor`. */
-export type Channel = 'chroma' | 'hue' | 'lightness';
+type Channel = 'chroma' | 'hue' | 'lightness';
 
 const CHANNELS: Record<Channel, { label: string; max: number; step: number }> = {
   chroma: { label: 'Chroma', max: MAX_CHROMA, step: 0.005 },

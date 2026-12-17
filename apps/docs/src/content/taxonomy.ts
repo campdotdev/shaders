@@ -16,7 +16,7 @@
    without the other. */
 const TIER_SLUGS = ['sources', 'effects'] as const;
 
-export type TierSlug = (typeof TIER_SLUGS)[number];
+type TierSlug = (typeof TIER_SLUGS)[number];
 
 const TIERS: Record<TierSlug, { label: string }> = {
   sources: { label: 'Sources' },

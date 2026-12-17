@@ -33,7 +33,7 @@ import styles from './controls.module.css';
 import { normalizePath, type PathInput } from './store';
 import { usePropValue, useResolvedPath, useSetProp } from './useControl';
 
-export interface ListInputProps<TItem> {
+interface ListInputProps<TItem> {
   path: PathInput;
   /** Heading above the list, e.g. "Color stops". */
   label: string;

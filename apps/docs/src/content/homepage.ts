@@ -84,7 +84,7 @@ export async function getFavorites(): Promise<Favorite[]> {
 export type FeatureCardId = 'composable' | 'performant' | 'reactive' | 'extensible';
 
 /** A feature card's copy. */
-export interface FeatureCard {
+interface FeatureCard {
   id: FeatureCardId;
   title: string;
   description: string;

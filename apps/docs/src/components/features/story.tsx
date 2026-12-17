@@ -113,7 +113,7 @@ function useCardPointer(onEnter: () => void, onLeave?: () => void): RefObject<bo
 // ---------------------------------------------
 
 /** Where an illustration's story is: playing or not, which play, and how to end one. */
-export interface Story {
+interface Story {
   /** True from the hover that starts the story until a play ends with the pointer off the card. */
   playing: boolean;
   /**
@@ -166,7 +166,7 @@ export function useStory(): Story {
 export type HeldStage = 'still' | 'holding' | 'ending';
 
 /** Where an illustration's held story is, which play, and how to end it. */
-export interface HeldStory {
+interface HeldStory {
   stage: HeldStage;
   /**
    * Counts the story's plays. An illustration keys its animation by it, so

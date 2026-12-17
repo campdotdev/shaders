@@ -11,12 +11,12 @@ import { type FocusEvent, type PointerEvent, type RefObject, useEffect, useState
 import { useCanHover } from './use-can-hover';
 
 /** What brought a visitor to a card: the pointer, or keyboard focus. */
-export type Engagement = 'pointer' | 'focus';
+type Engagement = 'pointer' | 'focus';
 
 /** Hears a card gain or lose the pointer or keyboard focus. */
 export type OnEngagedChange = (engagement: Engagement, engaged: boolean) => void;
 
-export interface LiveOnHover<Slug extends string> {
+interface LiveOnHover<Slug extends string> {
   /** Whether cards may mount scenes at all; see useCanGoLive below. */
   canGoLive: boolean;
   /** Every card hovered or focused at least once. Its scene stays mounted. */

@@ -17,7 +17,7 @@ import { COMPONENT_MAP } from './component-map';
 import type { Composition, EntryProps } from './define';
 import type { CompositionState } from './store';
 
-export interface CompositionSceneProps {
+interface CompositionSceneProps {
   composition: Composition;
   /**
    * The props to draw each entry with, keyed by entry id. Absent, each entry

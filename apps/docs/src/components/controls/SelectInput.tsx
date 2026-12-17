@@ -21,12 +21,12 @@ export interface SelectOption {
 }
 
 /** A choice SelectInput writes. A boolean value is written as a boolean. */
-export interface SelectInputOption {
+interface SelectInputOption {
   label: string;
   value: string | boolean;
 }
 
-export interface SelectInputProps {
+interface SelectInputProps {
   path: PathInput;
   label: string;
   options: readonly SelectInputOption[];
@@ -51,7 +51,7 @@ export function SelectInput({ path, label, options }: SelectInputProps) {
   );
 }
 
-export interface SelectFieldProps {
+interface SelectFieldProps {
   label: string;
   options: readonly SelectOption[];
   value: string;

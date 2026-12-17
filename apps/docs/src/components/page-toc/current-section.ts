@@ -19,7 +19,7 @@ const READING_LINE_PX = 200;
 // can miss the bottom by a fraction of a pixel.
 const BOTTOM_TOLERANCE_PX = 1;
 
-export interface SectionMeasurements {
+interface SectionMeasurements {
   /** Each section title's top edge, in px from the top of the viewport. */
   tops: number[];
   /** Index of the section the reader last chose from the menu, or -1. */
@@ -32,7 +32,7 @@ export interface SectionMeasurements {
   scrollHeight: number;
 }
 
-export interface CurrentSection {
+interface CurrentSection {
   /** Index into `tops` of the section to light. */
   index: number;
   /** True when the chosen section won by choice rather than by position. */
