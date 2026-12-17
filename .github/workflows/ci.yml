@@ -127,9 +127,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-    # Same image and platform as scripts/snap.sh (amd64 either way). Browsers
-    # and their system deps are baked into the image at the matching version,
-    # so there is no `playwright install` step here.
+    # The docs tests use the browsers in the same amd64 image as scripts/snap.sh.
     container:
       image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-jammy
     steps:
@@ -153,6 +151,8 @@ jobs:
         env:
           SHADERS_E2E: '1'
         run: |
+          # The CLI can use a different Playwright version from the docs tests.
+          pnpm --filter @camp-dev/shaders-cli exec playwright install --only-shell chromium
           pnpm --filter @camp-dev/shaders-cli exec vitest run src/poster/e2e.test.ts \
             -t '^shows the invalid export name as literal text in Chromium$' \
             --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/poster.json"
