@@ -11,7 +11,7 @@ export const slipstream = defineComposition({
   slug: 'slipstream',
   title: 'Slipstream',
   description:
-    'A ribbon of glowing strands that twists across the dark. Sweep across it to send light along the strands.',
+    'Sweep across the ribbon to light up the strands. Hold anywhere on the canvas to charge an orb, then release to send a pulse in both directions.',
   defaultPresetName: 'Ultraviolet',
   stack: [
     // The field: near-black at the top, lifted a little toward violet at the
@@ -46,6 +46,7 @@ export const slipstream = defineComposition({
         hoverPulse: true,
         intro: true,
         mode: 'glow',
+        pressPulse: true,
         speed: 1,
         strandCount: 64,
         strandWidth: 3,

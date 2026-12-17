@@ -93,11 +93,11 @@ function SlowSwell() {
 
 Call `usePress()` in a child of `ShaderScene`. Subscribe to each new press or read recent presses with `get()` in your frame loop.
 
-To send a press from a button, pass a controller from `usePressController()` to the scene. This example logs the point for every press, including pointer presses on the gradient.
+To send a press from a button, pass a controller from `usePressController()` to the scene. In this example, the button sends a pulse from the center of the [Ribbon](/components/ribbon). `LogPresses` logs the coordinates of each press.
 
 ```tsx
 import { useEffect } from 'react'
-import { LinearGradient, ShaderScene, usePress, usePressController } from '@camp-dev/shaders'
+import { Ribbon, ShaderScene, usePress, usePressController } from '@camp-dev/shaders'
 
 function LogPresses() {
 	const presses = usePress()
@@ -116,7 +116,7 @@ function Example() {
 		<>
 			<div style={{ position: 'relative', height: 320 }}>
 				<ShaderScene presses={controller}>
-					<LinearGradient />
+					<Ribbon pressPulse />
 					<LogPresses />
 				</ShaderScene>
 			</div>
@@ -125,6 +125,10 @@ function Example() {
 	)
 }
 ```
+
+With `pressPulse` on, hold anywhere on the canvas to charge an orb. Drag with a mouse or pen to move it. Release to send a pulse in both directions along every strand. On a touchscreen, keep your finger still. Scrolling or pinching cancels the charge.
+
+A scripted press launches the pulse immediately. The `paused` reduced-motion policy disables both kinds of pulse. To light only the strands you sweep across, turn on `hoverPulse`. You can enable both props together. Both default to `false`.
 
 For a different point, pass `x` and `y` as fractions of the canvas width and height. The origin is the top left. Increase `x` to move right and `y` to move down.
 

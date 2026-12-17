@@ -1,6 +1,7 @@
 'use client';
 
-// One scene for the Ribbon's hover pulses (SHA-335): a Ribbon that holds
+// Compare hover pulses with press pulses. With ?press=1, start with
+// presses alone. Add &hover=1 to start with both. The Ribbon holds
 // still, so the only thing that changes the image is a pulse. Its `speed`,
 // `twistRoll`, and `stripeDrift` are all 0, and it lies level, so a sweep
 // along the middle of the canvas runs along the ribbon. The paired spec is
@@ -20,6 +21,7 @@ import {
   setReducedMotionPolicy,
   ShaderMonitor,
   ShaderScene,
+  usePressController,
 } from '@camp-dev/shaders';
 
 import { MotionPolicyPicker } from '../motion-policy-picker';
@@ -61,19 +63,53 @@ export default function ProbeScene() {
 }
 
 function Probe() {
-  const [hoverPulse, setHoverPulse] = useState(true);
+  const controller = usePressController();
+  const [pressPreview] = useState(() => queryFlag('press'));
+  const [hoverPulse, setHoverPulse] = useState(() => !pressPreview || queryFlag('hover'));
   // Read once: the page loads this scene only in the browser.
   const [intro] = useState(() => queryFlag('intro'));
 
   return (
     <div style={{ padding: 24, minHeight: '100vh', background: '#09090b', color: '#fafafa' }}>
       <h1>Ribbon pulse probe</h1>
-      <p>
-        Sweep the pointer across the ribbon. Light starts on the strands under the path the pointer
-        took and runs both ways along them, then fades. A longer sweep lights a longer run. With
-        Hover pulse off, or under the paused motion policy, the ribbon never changes.
-      </p>
-      <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', marginBlock: 16 }}>
+      {pressPreview ? (
+        <p>
+          Hold anywhere to charge a point of light. Drag to move it, then release to send the orbs
+          along the ribbon. Try starting in the empty space above the strands.
+        </p>
+      ) : (
+        <p>
+          Sweep the pointer across the ribbon. Light starts on the strands under the path the
+          pointer took and runs both ways along them, then fades. A longer sweep lights a longer
+          run. With Hover pulse off, or under the paused motion policy, the ribbon never changes.
+        </p>
+      )}
+      <div
+        style={{
+          display: 'flex',
+          gap: 24,
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          marginBlock: 16,
+        }}
+      >
+        {pressPreview && (
+          <button
+            onClick={() => controller.press()}
+            style={{
+              background: '#fafafa',
+              border: 0,
+              borderRadius: 8,
+              color: '#09090b',
+              cursor: 'pointer',
+              font: 'inherit',
+              padding: '6px 14px',
+            }}
+            type="button"
+          >
+            Press the center
+          </button>
+        )}
         <label>
           <input
             checked={hoverPulse}
@@ -88,11 +124,12 @@ function Probe() {
         data-pulse-probe
         style={{ position: 'relative', width: '100%', maxWidth: 1100, aspectRatio: '1636 / 696' }}
       >
-        <ShaderScene maxDPR={2}>
+        <ShaderScene maxDPR={2} presses={pressPreview ? controller : null}>
           <Ribbon
             angle={0}
             hoverPulse={hoverPulse}
             intro={intro}
+            pressPulse={pressPreview}
             speed={0}
             stripeDrift={0}
             twistRoll={0}

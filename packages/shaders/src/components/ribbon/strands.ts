@@ -38,6 +38,7 @@ import { FULL_MOTION } from '../../react/hooks/use-intro-clock/use-intro-clock.j
 import type { ResizeSignal, ResizeValue } from '../../react/hooks/use-resize/use-resize.js';
 import { createMeshPass } from '../../runtime/mesh-pass/mesh-pass.js';
 import { INTRO_SECONDS, INTRO_STAGGER, onCanvasHalfStretch } from './intro.js';
+import { createPressOrbs, MAX_ORB_RADIUS } from './press-orbs.js';
 import { pulseLight, type PulseSlots } from './pulses.js';
 import { stripeColor, type StripeInputs } from './stripes.js';
 
@@ -225,6 +226,7 @@ export function createStrandPass({
   // in units along the ribbon (./intro.ts). `measureStretch` below keeps it
   // current. The intro's front travels over this stretch.
   const onCanvasStretch = uniform(1);
+  const pressExit = uniform(1);
 
   // The ribbon at a point: one call for the strand's position and one for
   // its near-side amount. The shader only keeps the math an output it uses
@@ -291,9 +293,8 @@ export function createStrandPass({
   // ---------------------------------------------
   // The pulse
   // ---------------------------------------------
-  // A pulse is light that launches from the path a cursor swept across
-  // the ribbon and runs outward along the strands that path crossed, both
-  // ways, then fades. pulseLight is how much pulse this vertex shows, from
+  // A cursor sweep lights the strands it crosses. A press sends light
+  // both ways on every strand. pulseLight is how much this vertex shows, from
   // 0 to 1: the brightest of the live pulses (./pulses.ts).
   const pulse = pulseLight({
     slots: pulses,
@@ -301,6 +302,7 @@ export function createStrandPass({
     across,
     seed,
     ribbonLength,
+    pressExit,
     canvasHeight,
     pathAt: (pathAlong, pathAcross, pathSeed, drift, twistRolled) =>
       ribbonAt(pathAlong, pathAcross, pathSeed, drift, twistRolled).position,
@@ -386,7 +388,8 @@ export function createStrandPass({
   // front covers, and without this a vertex out there would stay dark for
   // good, and a later `angle` or `swing` change could bring it onto the
   // canvas. With it, a landed ribbon is the ribbon with the intro off.
-  const drawn = max(smoothstep(tip, front, distance).oneMinus(), step(1, progress));
+  const drawnAt = (at: TSLValue) => max(smoothstep(tip, front, at).oneMinus(), step(1, progress));
+  const drawn = drawnAt(distance);
 
   // The head: how much of the head's light this vertex shows, from 0 to 1.
   // The same smoothstep() shape, unflipped: 0 further than INTRO_HEAD_LENGTH
@@ -487,6 +490,50 @@ export function createStrandPass({
 
   const mesh = new Mesh(geometry, material);
 
+  // The canvas's width over its height, which `fit` below keeps current.
+  let canvasAspect = 1;
+
+  // The orbs inherit the ribbon's rotation. Their geometry carries the
+  // same seed and stripe position, so they can also share the intro mask
+  // and strand color. Three compiles a material on its first visible
+  // draw. Draw the empty mesh once when presses turn on so the first
+  // press never has to compile it. With no live slots all squares have
+  // zero area. Skip the mesh on subsequent idle frames.
+  let orbs: ReturnType<typeof createPressOrbs> | undefined;
+  const updateOrbs = () => {
+    if (!pulses.pressEnabled || (orbs && !pulses.hasLivePress())) {
+      if (orbs) orbs.visible = false;
+
+      return;
+    }
+
+    // Project the farthest canvas corner onto the ribbon's axis. Beyond
+    // that point even a strand at the outside of a bend is off screen.
+    // The halo needs another radius, converted from pixels to canvas heights.
+    const angle = mesh.rotation.z;
+    const corner = (canvasAspect * Math.abs(Math.cos(angle)) + Math.abs(Math.sin(angle))) / 2;
+
+    pressExit.value = corner + MAX_ORB_RADIUS / canvasHeight.value;
+
+    if (!orbs) {
+      orbs = createPressOrbs({
+        strands: geometry,
+        strandCount,
+        sampleCount,
+        pulses,
+        ribbonLength,
+        pressExit,
+        canvasHeight,
+        seed,
+        color,
+        positionAt: (at) => ribbonAt(at, across, seed).position,
+        drawnAt,
+      });
+      mesh.add(orbs);
+    }
+    orbs.visible = true;
+  };
+
   // The path runs along x. Turning the mesh about z, the axis that points
   // out of the canvas, tilts the ribbon on screen, counter-clockwise for a
   // positive angle. A mesh's rotation is not a uniform, so it is copied
@@ -495,9 +542,6 @@ export function createStrandPass({
   const turnMesh = () => {
     mesh.rotation.z = (shape.angle.value * Math.PI) / 180;
   };
-
-  // The canvas's width over its height, which `fit` below keeps current.
-  let canvasAspect = 1;
 
   // Work out how much of the ribbon is on the canvas, for the intro's
   // front (./intro.ts). The answer depends on `angle`, `swing`, and
@@ -539,7 +583,9 @@ export function createStrandPass({
   const release = () => {
     pass.dispose();
     geometry.dispose();
+    orbs?.geometry.dispose();
     try {
+      orbs?.material.dispose();
       material.dispose();
     } catch {
       // The renderer is already gone: ShaderScene disposes it before its
@@ -588,6 +634,7 @@ export function createStrandPass({
   const removePrePass = shaderContext.registerPrePass(() => {
     turnMesh();
     measureStretch();
+    updateOrbs();
     pass.render();
   });
 

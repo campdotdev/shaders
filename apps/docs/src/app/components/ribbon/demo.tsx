@@ -103,6 +103,7 @@ function RibbonFields() {
       </Section>
       <Section title="Pulse">
         <SelectInput label="Hover pulse" options={ON_OFF_OPTIONS} path="hoverPulse" />
+        <SelectInput label="Press pulse" options={ON_OFF_OPTIONS} path="pressPulse" />
       </Section>
     </>
   );

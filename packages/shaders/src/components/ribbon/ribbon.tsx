@@ -111,10 +111,15 @@ export interface RibbonProps {
   /**
    * Whether a cursor that sweeps across the ribbon sends a pulse of light
    * along the strands it crossed. A stroke that code or a scrolling finger
-   * draws counts as the cursor. With it off, the ribbon never reads the
-   * cursor. Defaults to `false`.
+   * draws counts as the cursor. Defaults to `false`.
    */
   hoverPulse?: boolean;
+  /**
+   * Whether a press anywhere on the canvas charges an orb. On release,
+   * a pulse travels both ways along every strand. A scripted press
+   * launches the pulse immediately. Defaults to `false`.
+   */
+  pressPulse?: boolean;
   /**
    * Whether the ribbon draws itself in when the scene first draws: each
    * strand grows along its length, from the ribbon's start to its end, over
@@ -149,6 +154,7 @@ export function Ribbon({
   twistRoll = 0.12,
   depthContrast = 0.7,
   hoverPulse = false,
+  pressPulse = false,
   intro = true,
 }: RibbonProps) {
   return (
@@ -160,6 +166,7 @@ export function Ribbon({
       hoverPulse={hoverPulse}
       intro={intro}
       mode={mode}
+      pressPulse={pressPulse}
       speed={speed}
       strandCount={strandCount}
       strandWidth={strandWidth}

@@ -21,8 +21,8 @@ export interface SweepGuards {
   follow: number;
   /**
    * How long a pulse is left alone after the cursor lets it go, in seconds:
-   * a pulse's whole life. A new pulse never takes the slot of one younger
-   * than this, so no pulse is cut short.
+   * a pulse's whole life. A new hover never takes a slot sooner. A press
+   * can reclaim the oldest hover if all the slots are live.
    */
   keep: number;
   /**

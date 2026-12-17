@@ -1,12 +1,9 @@
 'use client';
 
-// Launches the Ribbon's hover pulses: reads the stroke the scene's cursor
-// Input worked out each tick, asks ./launch.ts whether it starts a pulse or
-// stretches the one that is following the cursor, and writes the answer
-// into the slots (./pulses.ts). It also keeps the scene drawing while a
-// pulse is alive, and runs the pulse clock. With `enabled` false it does nothing and never asks the
-// scene for its cursor Input (ADR 0011).
-import { useEffect } from 'react';
+// A press launches light from one point across all strands. Hover follows
+// a cursor stroke and lights only the strands it crossed. Both use one
+// clock and keep a parked scene drawing until the last pulse fades.
+import { useEffect, useRef } from 'react';
 
 import {
   createReducedMotionWatcher,
@@ -15,11 +12,13 @@ import {
   type Vector2,
 } from '../../engine.js';
 import { CURL_LIFT, SPACING_SHIFT, WOBBLE_SIZE } from '../../primitives/strand/ribbon-path.js';
+import { usePressInput } from '../../react/hooks/use-press/use-press.js';
 import type { ResizeSignal } from '../../react/hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { createHoverSweep, strokePoint } from './launch.js';
 import {
   HOVER_PULSE,
+  PRESS_PULSE,
   PULSE_LIFE,
   PULSE_REACH,
   PULSE_SLOT_COUNT,
@@ -30,6 +29,36 @@ import {
 // How long a pulse can still be drawing once the cursor lets it go: the
 // longest wait the stagger gives a strand, plus one life.
 const LONGEST_LIFE = PULSE_LIFE + PULSE_STAGGER;
+
+// A stationary hold reaches full strength in milliseconds. Use wall time
+// so even a press and release between two frames get the right duration.
+const CHARGE_MS = 600;
+
+// The shake rises from 2 to 14 cycles per second over the same interval
+// as the growth. Cap the displacement in CSS pixels at every canvas size.
+const START_HZ = 2;
+const MAX_HZ = 14;
+const SHAKE_PX = 3;
+
+interface HeldPress {
+  point: Vector2;
+  startedAt: number;
+}
+
+function strengthOf(elapsedMs: number) {
+  return Math.min(1, elapsedMs / CHARGE_MS);
+}
+
+// Integrate the rising frequency so the shake stays continuous when
+// the charge fills. After that point it runs at the maximum frequency.
+// Slightly different rates on the two axes keep the point from circling.
+function shakePhase(seconds: number) {
+  const duration = CHARGE_MS / 1000;
+  const ramp = Math.min(seconds, duration);
+  const average = START_HZ + (MAX_HZ - START_HZ) * 0.5 * (ramp / duration);
+
+  return 2 * Math.PI * (ramp * average + (seconds - ramp) * MAX_HZ);
+}
 
 // The furthest a strand gets from the ribbon's center line before any curl,
 // in shares of half the width. Its place across the ribbon reaches 1 at the
@@ -44,6 +73,8 @@ interface Live {
 export interface HoverPulseInputs {
   /** Whether hover pulses are on: the Ribbon's `hoverPulse` prop. */
   enabled: boolean;
+  /** Whether a press anywhere on the canvas launches a pulse. */
+  pressEnabled?: boolean;
   /** The slots a launch is written into, and the pulse clock. */
   pulses: PulseSlots;
   /** The canvas size, for turning a cursor position into units and CSS pixels. */
@@ -70,6 +101,7 @@ function mouseStroke(inside: boolean, from: Vector2 | null, to: Vector2 | null):
 
 export function useHoverPulses({
   enabled,
+  pressEnabled = false,
   pulses,
   resize,
   angle,
@@ -79,18 +111,50 @@ export function useHoverPulses({
   phasesNow,
 }: HoverPulseInputs): void {
   const shaderContext = useShaderContext();
+  const presses = usePressInput(pressEnabled);
+  // Changing hover reinstalls the scheduler callbacks. Keep the charge
+  // and the presses waiting for a frame for as long as the Input stays.
+  const pressState = useRef<{
+    held: HeldPress | null;
+    pending: Array<{ point: Vector2; strength: number }>;
+  }>({ held: null, pending: [] });
+
+  useEffect(() => {
+    const press = pressState.current;
+
+    // A parked ribbon needs a draw to prepare newly enabled orbs.
+    pulses.pressEnabled = pressEnabled;
+    if (pressEnabled) shaderContext?.scheduler.requestRender();
+
+    return () => {
+      press.held = null;
+      press.pending.length = 0;
+      pulses.charge.value.set(0, 0, 0, 0);
+    };
+  }, [pressEnabled, presses, pulses, shaderContext]);
 
   // Created, driven, and disposed in one effect, so a Strict Mode remount
   // starts fresh (the Strict Mode gotcha in docs/agents/tsl.md).
   useEffect(() => {
-    if (!shaderContext || !enabled) return undefined;
+    if (!shaderContext) return undefined;
 
+    if (!enabled && !pressEnabled) {
+      pulses.clear();
+
+      return undefined;
+    }
+    // Keep the other input's pulses alive when one prop switches off.
+    if (!enabled) pulses.clear(HOVER_PULSE);
+    if (!pressEnabled) pulses.clear(PRESS_PULSE);
+
+    const press = pressState.current;
+    const { pending } = press;
     const { scheduler } = shaderContext;
     // Asking for the Input is what attaches the scene's pointer listener,
     // so it happens only here, with hover pulses on. The Input adds its own
     // tick when it is created, ahead of the client added below, so each
     // tick reads the stroke the Input just worked out.
-    const input = shaderContext.getCursorInput();
+    const input = enabled ? shaderContext.getCursorInput() : null;
     const motion = createReducedMotionWatcher();
     const sweep = createHoverSweep();
     // The slot of the pulse that is following the cursor.
@@ -104,9 +168,8 @@ export function useHoverPulses({
     // The scene parks when every component votes still. While a pulse is
     // alive the Ribbon is not still, so a launch casts a vote to keep
     // drawing, and this holds the way to take the vote back.
-    let releaseVote: (() => void) | null = null;
-    // When the newest pulse's path last got a new end, on the pulse clock.
-    let lastEndAt = Number.NEGATIVE_INFINITY;
+    const { hasLivePulse } = pulses;
+    let releaseVote = hasLivePulse() ? scheduler.setIdle(false) : null;
 
     // A move is the only way the Input learns where the pointer is, and it
     // gets none when the pointer leaves the browser window or another
@@ -121,7 +184,7 @@ export function useHoverPulses({
     const endStroke = () => {
       previous = null;
       inside = false;
-      if (!input.isScripting()) sweep.letGo();
+      if (input && !input.isScripting()) sweep.letGo();
     };
 
     // A move back onto the canvas starts a new stroke where it lands,
@@ -129,7 +192,7 @@ export function useHoverPulses({
     // stroke, because a finger dragged off the canvas sends no pointerleave
     // until it lifts. A parked scene ticks only when asked, so each move on
     // the canvas asks for a frame.
-    const stopMoves = input.onMove(() => {
+    const stopMoves = input?.onMove(() => {
       if (!input.isInside()) {
         if (inside) endStroke();
 
@@ -142,31 +205,83 @@ export function useHoverPulses({
 
     const canvas = shaderContext.renderer.three.domElement;
 
-    window.addEventListener('blur', endStroke);
-    canvas.addEventListener('pointerleave', endStroke);
-    canvas.addEventListener('pointercancel', endStroke);
+    if (input) {
+      window.addEventListener('blur', endStroke);
+      canvas.addEventListener('pointerleave', endStroke);
+      canvas.addEventListener('pointercancel', endStroke);
+    }
+
+    // A parked scene's next delta includes the idle interval. Wait until
+    // the clock has advanced to stamp each launch, or a press after a
+    // long rest could already be older than its lifetime at the first draw.
+    const dropHold = () => {
+      press.held = null;
+      pulses.charge.value.set(0, 0, 0, 0);
+    };
+    const stopPresses = presses?.onGesture((gesture) => {
+      if (gesture.type === 'cancel' || motion.scale() === 0) {
+        dropHold();
+
+        return;
+      }
+      const point: Vector2 = [gesture.point.x, gesture.point.y];
+
+      if (gesture.type === 'start') {
+        sweep.letGo();
+        press.held = { point, startedAt: performance.now() };
+        scheduler.requestRender();
+
+        return;
+      }
+      if (gesture.type === 'move') {
+        if (press.held) press.held.point = point;
+
+        return;
+      }
+      let strength = 0;
+
+      if (gesture.type === 'release') {
+        if (!press.held) return;
+        strength = strengthOf(performance.now() - press.held.startedAt);
+        dropHold();
+      }
+      // Scripted presses bypass the hold and leave a physical hold intact.
+      if (pending.length === PULSE_SLOT_COUNT) pending.shift();
+      pending.push({ point, strength });
+      scheduler.requestRender();
+    });
 
     // Nothing ticks during a pause. Resuming starts from where the mouse is
     // now, so a move made during the pause launches nothing. The pulse clock
     // stands still during a pause, so the pulse that was following the mouse
     // would still be following it. Letting it go starts the next one afresh.
     const stopPause = scheduler.onPauseChange((paused) => {
-      if (paused) return;
+      pending.length = 0;
+      dropHold();
+      if (paused || !input) return;
       previous = inside ? input.getTarget() : null;
       sweep.letGo();
     });
 
+    const clearPulses = () => {
+      if (!releaseVote && !press.held && pending.length === 0) return;
+
+      dropHold();
+      pending.length = 0;
+      sweep.letGo();
+      pulses.clear();
+      releaseVote?.();
+      releaseVote = null;
+    };
+
     const gather = () => {
       const now = pulses.clock.value;
 
-      // Take the vote back once the last pulse is over, and empty the
-      // slots. The scheduler draws one more frame after that, which shows
-      // the strands with no pulse.
-      if (releaseVote && now >= lastEndAt + LONGEST_LIFE) {
-        pulses.clear();
-        releaseVote();
-        releaseVote = null;
-      }
+      // The scheduler draws one last frame after the vote ends, which
+      // shows the strands with no pulse.
+      if (releaseVote && !press.held && !hasLivePulse()) clearPulses();
+
+      if (!input) return;
 
       // One stroke per tick, in CursorTrail's order: a stroke that code
       // draws beats the mouse, and the mouse beats a scrolling finger.
@@ -175,6 +290,8 @@ export function useHoverPulses({
       const stroke = input.isScripting() ? input.getScriptedStroke() : (mouse ?? input.getPush());
 
       previous = inside ? current : null;
+      // Dragging positions the charge. Resume hover from the new position.
+      if (press.held) return;
 
       const [canvasWidth, canvasHeight] = resize.get();
 
@@ -210,14 +327,11 @@ export function useHoverPulses({
       );
 
       const step = sweep.step(sweepStroke, now, {
-        // The shortest time that never runs out of slots: by the time the
-        // ring of slots comes back around to one, its pulse was let go a
-        // whole life ago. Any shorter and a long sweep would use every
-        // slot, then leave one pulse following the cursor until a slot
-        // came free, its straight path swinging around behind the cursor.
+        // Leave enough time between hover launches for a continuous
+        // sweep to fit in the slots. If presses occupy some of them, the
+        // current hover follows the cursor until another slot frees up.
         follow: LONGEST_LIFE / (PULSE_SLOT_COUNT - 1),
-        // A pulse the cursor let go keeps its slot for its whole life, so
-        // no pulse is ever cut short.
+        // Hover never cuts a live pulse short. Only a press can do that.
         keep: LONGEST_LIFE,
         nextSlotAge: pulses.nextSlotAge(),
         // The furthest a strand gets from the axis, plus the reach, which
@@ -245,8 +359,39 @@ export function useHoverPulses({
 
       // Either way the end of the pulse's path is new as of now, so the
       // pulse lives a whole life from here.
-      lastEndAt = now;
       releaseVote ??= scheduler.setIdle(false);
+    };
+
+    // Keep the charge at the pointer as the canvas resizes or turns.
+    const updateCharge = (held: HeldPress, canvasWidth: number, canvasHeight: number) => {
+      const [x, y] = strokePoint(held.point, canvasWidth / canvasHeight, angle.value);
+      const elapsed = performance.now() - held.startedAt;
+      const progress = strengthOf(elapsed);
+      const phase = shakePhase(elapsed / 1000);
+      // Keep the charge still under reduced motion. The two sine
+      // offsets together stay inside the chosen radius.
+      const radius = motion.scale() < 1 ? 0 : (SHAKE_PX * progress * progress) / canvasHeight;
+      const dx = Math.sin(phase) * radius * 0.8;
+      const dy = Math.sin(phase * 0.79) * radius * 0.6;
+
+      pulses.charge.value.set(x + dx, y + dy, progress, 1);
+    };
+
+    const launchPending = (aspect: number) => {
+      for (const { point, strength } of pending) {
+        const [x, y] = strokePoint(point, aspect, angle.value);
+        const slot = pulses.launch({
+          x,
+          y,
+          fromX: x,
+          fromY: y,
+          kind: PRESS_PULSE,
+          strength,
+          ...phasesNow(),
+        });
+
+        if (slot === followingSlot) sweep.letGo();
+      }
     };
 
     // Each frame, add the time since the last frame to the pulse clock. The
@@ -258,6 +403,22 @@ export function useHoverPulses({
     // docs/agents/tsl.md).
     const advance = ({ delta }: SchedulerTick) => {
       pulses.clock.value += delta;
+      // A scene pause freezes the clock. The paused motion policy clears
+      // the light before this draw, even if it changed after a press.
+      if (motion.scale() === 0) {
+        clearPulses();
+
+        return;
+      }
+      if (!press.held && !pending.length) return;
+      const [canvasWidth, canvasHeight] = resize.get();
+
+      if (canvasWidth > 0 && canvasHeight > 0) {
+        if (press.held) updateCharge(press.held, canvasWidth, canvasHeight);
+        launchPending(canvasWidth / canvasHeight);
+        releaseVote ??= scheduler.setIdle(false);
+      }
+      pending.length = 0;
     };
 
     scheduler.add(advance, 'prepare');
@@ -266,17 +427,29 @@ export function useHoverPulses({
     return () => {
       scheduler.remove(advance);
       scheduler.remove(gather);
-      stopMoves();
+      stopMoves?.();
+      stopPresses?.();
       stopPause();
       window.removeEventListener('blur', endStroke);
       canvas.removeEventListener('pointerleave', endStroke);
       canvas.removeEventListener('pointercancel', endStroke);
       motion.dispose();
-      // Turning hover pulses off ends the live ones at once. Without this
-      // a still scene would park with a half-faded pulse on screen.
-      pulses.clear();
+      // If a prop changed, the next setup keeps the still-enabled pulses
+      // and takes a fresh vote. Redraw even if both props are now off.
       releaseVote?.();
       scheduler.requestRender();
     };
-  }, [shaderContext, enabled, pulses, resize, angle, swing, width, curl, phasesNow]);
+  }, [
+    shaderContext,
+    enabled,
+    pressEnabled,
+    presses,
+    pulses,
+    resize,
+    angle,
+    swing,
+    width,
+    curl,
+    phasesNow,
+  ]);
 }

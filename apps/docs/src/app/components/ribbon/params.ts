@@ -17,6 +17,7 @@ export interface RibbonParams {
   twistRoll: number;
   depthContrast: number;
   hoverPulse: boolean;
+  pressPulse: boolean;
   intro: boolean;
 }
 
@@ -41,7 +42,8 @@ export const INITIAL: RibbonParams = {
   speed: 1,
   twistRoll: 0.12,
   depthContrast: 0.7,
-  // Off by default in the package. On here, so the demo answers the cursor.
+  // The demo enables both interactions. The package leaves both off.
   hoverPulse: true,
+  pressPulse: true,
   intro: true,
 };

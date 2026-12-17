@@ -1,7 +1,6 @@
-// The Ribbon's pulses: light that launches from the path a cursor swept
-// across the ribbon, runs outward along the strands that path crossed, and
-// fades. This file holds the slots that remember the live pulses, and the
-// math that turns them into extra brightness for a strand.
+// The Ribbon's pulses. A press sends light along every strand and a
+// cursor sweep lights the strands it crossed. This file holds the slots
+// for live pulses and turns them into extra brightness for a strand.
 // ./use-hover-pulses.ts launches pulses into the slots, and ./strands.ts
 // multiplies each strand's brightness by the result. No React here.
 import {
@@ -45,7 +44,7 @@ interface LoopVars {
  * for every vertex, and the WebGL2 fallback needs a loop's length fixed
  * when the shader compiles, so this is a constant. A sweep is drawn as a
  * chain of pulses, each a straight line, and a pulse keeps its slot for
- * its whole life. So each pulse covers a life divided by the slot count:
+ * its whole life unless a press takes it. Each piece covers
  * about 0.09 seconds of the sweep at a life of 2.65 seconds. More slots
  * make those pieces shorter, which follows a curved sweep more closely,
  * and cost every vertex more work while pulses are alive.
@@ -54,10 +53,18 @@ export const PULSE_SLOT_COUNT = 32;
 
 /**
  * The kind of pulse a cursor sweep launches: it lights only the strands
- * near the path the cursor swept. Stored with each pulse, so a later kind can share
- * the slots.
+ * near the path the cursor swept. A press lights all of them.
  */
 export const HOVER_PULSE = 0;
+export const PRESS_PULSE = 1;
+type PulseKind = typeof PRESS_PULSE | typeof HOVER_PULSE;
+
+// Initial speeds in canvas heights per second. A wider range spreads
+// neighboring trails further apart as the press travels.
+const PRESS_SLOWEST = 0.68;
+const PRESS_FASTEST = 1.62;
+// The trail falls to 37% this many canvas heights behind its orb.
+const PRESS_TAIL = 0.105;
 
 // The seven constants below shape a pulse. They were set by eye at the defaults gate (SHA-337),
 // with PULSE_GAIN in ./strands.ts.
@@ -79,6 +86,12 @@ const PULSE_TAIL = 1.5;
  * sweep more angular.
  */
 export const PULSE_LIFE = 2.5;
+
+// Leave the canvas by 80% of a life, while the core still has light.
+// With speed falling to zero, distance by then is initial speed times
+// the elapsed seconds times the average remaining fraction of speed.
+const EXIT_SHARE = 0.8;
+const EXIT_TRAVEL = PULSE_LIFE * EXIT_SHARE * (1 - EXIT_SHARE / 2);
 
 /**
  * How long the last strand's light waits before it starts to run along the
@@ -158,7 +171,9 @@ export interface PulseLaunch extends PulseEnd {
   /** Where the path starts across the ribbon, in units. */
   fromY: number;
   /** The kind of pulse, such as HOVER_PULSE. */
-  kind: number;
+  kind: PulseKind;
+  /** Stored energy on release, from 0 for an immediate release to 1 for a full hold. */
+  strength?: number;
 }
 
 export interface PulseSlots {
@@ -171,7 +186,7 @@ export interface PulseSlots {
   points: ReturnType<typeof uniformArray>;
   /**
    * One vec4 per slot: the x and y where the pulse's path starts, and the
-   * pulse clock when the cursor was there. The fourth is unused.
+   * pulse clock when the cursor was there. The fourth holds press strength.
    */
   starts: ReturnType<typeof uniformArray>;
   /** One vec4 per slot: the drift phase and the twist phase at launch. The other two are unused. */
@@ -182,11 +197,13 @@ export interface PulseSlots {
    * time.
    */
   clock: ReturnType<typeof uniform<number>>;
-  /** Write a pulse into the next slot, launched now. Returns the slot, for `extend`. */
+  /** Pointer x and y in ribbon space, charge from 0 to 1, and 1 while held. */
+  charge: ReturnType<typeof uniform<Vector4>>;
+  /** Launch now. Hover waits for a free slot, while a press can reclaim a live one. */
   launch: (pulse: PulseLaunch) => number;
   /**
-   * How old the pulse in the slot the next launch would take is, in
-   * seconds: how long ago the cursor reached the end of its path.
+   * Age in seconds of the oldest path end. Hover can start a new path
+   * once this reaches a full lifetime.
    */
   nextSlotAge: () => number;
   /**
@@ -196,15 +213,19 @@ export interface PulseSlots {
    * goes on running and fading while the path grows.
    */
   extend: (slot: number, end: PulseEnd) => void;
-  /** Empty every slot, so no pulse draws from the next frame on. */
-  clear: () => void;
+  /** Whether the strand pass should prepare the orbs before the first press. */
+  pressEnabled: boolean;
+  /** Whether the strand pass needs to draw any press orbs. */
+  hasLivePress: () => boolean;
+  /** Whether any trail still needs another frame. */
+  hasLivePulse: () => boolean;
+  /** Empty all slots or just the ones holding a particular kind of pulse. */
+  clear: (kind?: PulseKind) => void;
 }
 
 /**
- * The live pulses, as a ring buffer: a fixed row of slots that launches
- * fill in order, going back to the first slot after the last. So a launch
- * into a full row overwrites the oldest pulse. Nothing removes a
- * pulse. It stops drawing once it is older than its life.
+ * The GPU reads fixed slots. Only their indices change order on the CPU,
+ * so a pulse following the cursor keeps the same slot until it is replaced.
  */
 export function createPulseSlots(): PulseSlots {
   const pointVectors = Array.from(
@@ -215,7 +236,32 @@ export function createPulseSlots(): PulseSlots {
   const phaseVectors = Array.from({ length: PULSE_SLOT_COUNT }, () => new Vector4());
 
   const clock = uniform(0);
-  let next = 0;
+  const charge = uniform(new Vector4(0, 0, 0, 0));
+  // Oldest path end first, including the order of launches within one
+  // frame. Extending a stroke makes it newer than any intervening presses.
+  const order = pointVectors.map((_, slot) => slot);
+  const endAt = (slot: number | undefined) => pointVectors[slot ?? 0]?.z ?? NEVER;
+  const nextSlotAge = () => clock.value - endAt(order[0]);
+  // Only hover waits for a stagger. A slightly newer press can expire
+  // before the oldest hover, so check every slot before evicting one.
+  const isLive = (point: Vector4 | undefined) => {
+    if (!point) return false;
+    const lifetime = point.w === PRESS_PULSE ? PULSE_LIFE : PULSE_LIFE + PULSE_STAGGER;
+
+    return clock.value - point.z < lifetime;
+  };
+  const slotForPress = () =>
+    order.find((slot) => !isLive(pointVectors[slot])) ??
+    order.find((slot) => pointVectors[slot]?.w === HOVER_PULSE) ??
+    order[0] ??
+    0;
+  const markNewest = (slot: number) => {
+    if (order.at(-1) === slot) return;
+    const index = order.indexOf(slot);
+
+    order.copyWithin(index, index + 1);
+    order[order.length - 1] = slot;
+  };
 
   return {
     // three copies the vectors into the shader's list before every draw, so
@@ -224,20 +270,37 @@ export function createPulseSlots(): PulseSlots {
     starts: uniformArray(startVectors, 'vec4'),
     phases: uniformArray(phaseVectors, 'vec4'),
     clock,
-    launch({ x, y, fromX, fromY, kind, driftPhase, twistPhase }) {
-      const slot = next;
+    charge,
+    launch({ x, y, fromX, fromY, kind, strength = 0, driftPhase, twistPhase }) {
+      // An empty or expired slot always wins. When all slots are live,
+      // a press replaces the oldest hover. Only a full row of presses
+      // can force a press to give way to a newer one.
+      const slot = kind === PRESS_PULSE ? slotForPress() : (order[0] ?? 0);
 
       pointVectors[slot]?.set(x, y, clock.value, kind);
-      startVectors[slot]?.set(fromX, fromY, clock.value, 0);
+      startVectors[slot]?.set(fromX, fromY, clock.value, strength);
       phaseVectors[slot]?.set(driftPhase, twistPhase, 0, 0);
-      next = (next + 1) % PULSE_SLOT_COUNT;
+      markNewest(slot);
 
       return slot;
     },
-    nextSlotAge: () => clock.value - (pointVectors[next]?.z ?? NEVER),
-    clear() {
-      for (const point of pointVectors) point.z = NEVER;
-      for (const start of startVectors) start.z = NEVER;
+    nextSlotAge,
+    pressEnabled: false,
+    hasLivePress: () =>
+      charge.value.w > 0 || pointVectors.some((point) => point.w === PRESS_PULSE && isLive(point)),
+    hasLivePulse: () => pointVectors.some(isLive),
+    clear(kind) {
+      if (kind !== HOVER_PULSE) charge.value.set(0, 0, 0, 0);
+      for (const [slot, point] of pointVectors.entries()) {
+        if (kind !== undefined && point.w !== kind) continue;
+        point.z = NEVER;
+        const start = startVectors[slot];
+
+        if (start) start.z = NEVER;
+      }
+      // Keep empty slots first without changing the relative order of
+      // pulses that launched on the same frame.
+      if (kind !== undefined) order.sort((a, b) => endAt(a) - endAt(b));
     },
     extend(slot, { x, y, driftPhase, twistPhase }) {
       const point = pointVectors[slot];
@@ -247,6 +310,7 @@ export function createPulseSlots(): PulseSlots {
 
       point.set(x, y, clock.value, point.w);
       phase.set(driftPhase, twistPhase, 0, 0);
+      markNewest(slot);
     },
   };
 }
@@ -270,6 +334,48 @@ export function toRibbonSpace(x: number, y: number, angleDegrees: number): [numb
 // The light
 // ----------------------------------------------------------------------------
 
+// All the heads break away from the pointer together. The first quarter
+// second carries them onto their strands. One minus the cube of the time
+// remaining rises fastest at release and comes to rest at 1.
+const LAUNCH_SECONDS = 0.25;
+// Extra travel in canvas heights at full charge. Vary it by strand so
+// the heads fan out as soon as they leave the pointer.
+const LAUNCH_NEAR = 0.065;
+const LAUNCH_FAR = 0.19;
+
+// The same strand seed determines hover scatter and press speed.
+export function strandSlide(seed: TSLValue) {
+  return fract(seed.mul(SLIDE_SCRAMBLE)).toVar();
+}
+
+export function pressMotion(
+  elapsed: TSLValue,
+  pick: TSLValue,
+  start: TSLValue,
+  exit: TSLNode,
+  strength: TSLValue,
+) {
+  const age = clamp(elapsed, 0, PULSE_LIFE).toVar();
+  const remaining = clamp(age.div(LAUNCH_SECONDS), 0, 1).oneMinus().toVar();
+  const launch = remaining.mul(remaining).mul(remaining).oneMinus().toVar();
+
+  // Both directions share one run. The farther edge is half a canvas
+  // plus the offset of the press from center. Give even the slowest
+  // strand enough speed to clear it. Keep a spread on wide canvases
+  // where a single speed floor would line all the heads up again.
+  const minimum = abs(start).add(exit).div(EXIT_TRAVEL).toVar();
+  const speed = max(mix(PRESS_SLOWEST, PRESS_FASTEST, pick), minimum.mul(mix(1, 1.5, pick)));
+  // The slower outward travel continues after the initial launch. Its
+  // speed drops linearly to zero over the lifetime of a pulse.
+  const run = age
+    .mul(speed)
+    .mul(age.div(2 * PULSE_LIFE).oneMinus())
+    .add(launch.mul(strength).mul(mix(LAUNCH_NEAR, LAUNCH_FAR, pick)))
+    .toVar();
+
+  return { age, run, launch };
+}
+
 export interface PulseLightInputs {
   /** The live pulses. */
   slots: PulseSlots;
@@ -281,6 +387,8 @@ export interface PulseLightInputs {
   seed: TSLValue;
   /** How long the ribbon is, in units. */
   ribbonLength: TSLNode;
+  /** Distance along the ribbon from center to clear the canvas, including the halo. */
+  pressExit: TSLNode;
   /** How tall the canvas is, in CSS pixels. */
   canvasHeight: TSLNode;
   /**
@@ -310,6 +418,7 @@ export function pulseLight({
   across,
   seed,
   ribbonLength,
+  pressExit,
   canvasHeight,
   pathAt,
 }: PulseLightInputs): TSLValue {
@@ -326,7 +435,7 @@ export function pulseLight({
     // part after the decimal point, with fract(), scrambles it: two strands
     // with close seeds get far-apart answers, and each multiplier gives an
     // answer unrelated to the other's.
-    const slide = fract(seed.mul(SLIDE_SCRAMBLE));
+    const slide = strandSlide(seed);
     const pick = fract(seed.mul(PICK_SCRAMBLE));
 
     // Where this vertex is along the ribbon, in units, with 0 at the
@@ -338,11 +447,8 @@ export function pulseLight({
     // after the spot the cursor crossed it. Without that, a cursor that
     // cuts across the ribbon lights every strand at the same x, and the
     // lit pieces line up into one band that draws the cursor's path.
-    const alongRibbon = along
-      .sub(0.5)
-      .mul(ribbonLength)
-      .add(slide.sub(0.5).mul(PULSE_SCATTER))
-      .toVar();
+    const strandX = along.sub(0.5).mul(ribbonLength).toVar();
+    const alongRibbon = strandX.add(slide.sub(0.5).mul(PULSE_SCATTER)).toVar();
 
     // How much of a pulse this strand shows, from 1 minus the unevenness
     // for the strand that takes the least to 1 for the one that takes the
@@ -375,6 +481,28 @@ export function pulseLight({
         // The end is the newer of the path's two ends.
         const sinceEnd = slots.clock.sub(point.z);
 
+        // Keep the two Ifs side by side. With a nested If, three r170
+        // fails to build the inner condition in this loop.
+        const kind = float(point.w);
+
+        // Fade in the strand trails as the orbs reach the ribbon. A
+        // release in empty space starts with light only at the pointer.
+        If(sinceEnd.lessThan(PULSE_LIFE).and(kind.equal(PRESS_PULSE)), () => {
+          const { age, run, launch } = pressMotion(
+            sinceEnd,
+            slide,
+            float(point.x),
+            pressExit,
+            float(origin.w),
+          );
+          const behind = run.sub(abs(strandX.sub(float(point.x)))).toVar();
+          const arrived = smoothstep(-0.018, 0, behind);
+          const tail = mix(PRESS_TAIL, PRESS_TAIL * 1.65, float(origin.w));
+          const trail = travelingPulse(max(behind, 0), age, { tail, life: PULSE_LIFE });
+
+          brightest.assign(max(brightest, trail.mul(arrived).mul(strandShare).mul(launch)));
+        });
+
         // Once even the newest end of the path is older than the longest
         // life, the pulse draws nothing, so the rest is skipped. Most of
         // the time no pulse is alive, and this saves every vertex a
@@ -386,7 +514,7 @@ export function pulseLight({
         // copies of the nodes it reads. Without the variables the chain
         // from the gaps to the light came out as 37 MB of GLSL (the
         // first-use gotcha in docs/agents/tsl.md).
-        If(sinceEnd.lessThan(longestLife), () => {
+        If(sinceEnd.lessThan(longestLife).and(kind.equal(HOVER_PULSE)), () => {
           // ---------------------------------------------
           // The launch region: where the path came within reach of this strand
           // ---------------------------------------------

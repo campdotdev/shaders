@@ -27,6 +27,7 @@ export function Slipstream(props: Omit<ShaderSceneProps, 'children'>) {
         hoverPulse={true}
         intro={true}
         mode="glow"
+        pressPulse={true}
         speed={1}
         strandCount={28}
         strandWidth={5}
