@@ -6,6 +6,8 @@
 // while it is mounted.
 import type { WebGPURenderer } from 'three/webgpu';
 
+import { readField } from '../renderer-capabilities/renderer-capabilities.js';
+
 /**
  * Turns GPU timing on, and calls `onFrameTime` with the GPU milliseconds of
  * each measured frame: the time the GPU spent on any of its passes, with time
@@ -70,18 +72,12 @@ interface TimestampBackend {
 }
 
 function isTimestampBackend(backend: unknown): backend is TimestampBackend {
-  if (typeof backend !== 'object' || backend === null) return false;
-  if (!('isWebGPUBackend' in backend) || backend.isWebGPUBackend !== true) return false;
-
   return (
-    'trackTimestamp' in backend &&
-    typeof backend.trackTimestamp === 'boolean' &&
-    'hasFeature' in backend &&
-    typeof backend.hasFeature === 'function' &&
-    'get' in backend &&
-    typeof backend.get === 'function' &&
-    'initTimestampQuery' in backend &&
-    typeof backend.initTimestampQuery === 'function'
+    readField(backend, 'isWebGPUBackend') === true &&
+    typeof readField(backend, 'trackTimestamp') === 'boolean' &&
+    typeof readField(backend, 'hasFeature') === 'function' &&
+    typeof readField(backend, 'get') === 'function' &&
+    typeof readField(backend, 'initTimestampQuery') === 'function'
   );
 }
 
