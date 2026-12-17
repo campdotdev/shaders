@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CursorInput, type Vector2 } from './cursor-input.js';
+import { readStroke } from './read-stroke.js';
 
 function simulateMouseAt(x: number, y: number, size = 1000) {
   Object.defineProperty(window, 'innerWidth', {
@@ -375,6 +376,27 @@ describe('CursorInput', () => {
         to: [near(1 / 3), near(1 / 3)],
         presence: 1,
       });
+      cursor.dispose();
+    });
+
+    it('prefers mouse movement to a pending scroll push and uses the push when stationary', () => {
+      const { canvas, scrollTo } = makeCanvas();
+      const cursor = new CursorInput({ element: canvas });
+      const finger = { id: 1, x: 100, y: 200 };
+
+      cursor.setScrollPush(true);
+      fireTouch(canvas, 'touchstart', [finger]);
+      fireTouch(canvas, 'touchend', [], [finger]);
+      scrollTo(40);
+      cursor.tick(1 / 60);
+
+      const push = cursor.getPush();
+      const from: Vector2 = [0.25, 0.5];
+      const to: Vector2 = [0.75, 0.5];
+
+      expect(push).not.toBeNull();
+      expect(readStroke(cursor, from, to)).toEqual({ from, to, presence: 1 });
+      expect(readStroke(cursor, to, [0.75, 0.5])).toEqual(push);
       cursor.dispose();
     });
 
