@@ -20,7 +20,7 @@ import { NumberReadout } from './NumberReadout';
 import type { PathInput } from './store';
 import { usePropValue, useSetProp } from './useControl';
 
-export interface SliderInputProps {
+interface SliderInputProps {
   /** Where this control reads and writes in the page's params. */
   path: PathInput;
   /** Visible label, in everyday words. */

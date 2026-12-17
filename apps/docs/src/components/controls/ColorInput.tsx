@@ -29,7 +29,7 @@ import styles from './controls.module.css';
 import type { PathInput } from './store';
 import { usePropValue } from './useControl';
 
-export interface ColorInputProps {
+interface ColorInputProps {
   path: PathInput;
   label: string;
 }

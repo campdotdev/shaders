@@ -138,47 +138,28 @@ export function createTexturePass(
   // disposes this pass on unmount always meets that case. The renderer has
   // already dropped its references to the material's pipeline by then, so
   // swallowing the throw leaves nothing behind.
-  const passTarget = createPassTarget(renderer, { width, height, type, filter, format }, () => {
-    try {
-      material.dispose();
-    } catch {
-      // The renderer is already gone, see above.
-    }
-  });
-
-  return {
-    get texture() {
-      return passTarget.target?.texture ?? null;
+  const pass = createPassTarget(
+    renderer,
+    { width, height, type, filter, format },
+    () => {
+      quad.render(renderer);
     },
-
-    get width() {
-      return passTarget.target?.width ?? 0;
+    () => {
+      try {
+        material.dispose();
+      } catch {
+        // The renderer is already gone, see above.
+      }
     },
+  );
 
-    get height() {
-      return passTarget.target?.height ?? 0;
-    },
-
-    render() {
-      passTarget.drawInto(() => {
-        quad.render(renderer);
-      });
-    },
-
-    // needsUpdate is what makes the renderer compile the material's program
-    // again on its next draw, as it does for the output stage's quad.
-    setNode(nextNode) {
-      if (passTarget.target === null) return;
+  // Extend the pass in place. Spreading it would snapshot the getters and
+  // hide later resizes, device loss, and disposal from the caller.
+  return Object.assign(pass, {
+    setNode(nextNode: Node | ShaderNodeObject<Node>) {
+      if (!pass.texture) return;
       material.fragmentNode = nextNode;
       material.needsUpdate = true;
     },
-
-    resize(nextWidth, nextHeight) {
-      passTarget.resize(nextWidth, nextHeight);
-    },
-
-    dispose() {
-      passTarget.drop();
-    },
-  };
+  });
 }

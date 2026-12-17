@@ -18,10 +18,12 @@ import { INITIAL as waveLinesParams } from '../app/components/wave-lines/params'
 import { palette, paletteOklch } from './palette';
 
 /** Every color in the palette as a flat list, labelled by where it lives. */
-function flattenPalette(): Array<{ label: string; value: string }> {
+function flattenPalette(
+  colors: Record<string, string | readonly string[]>,
+): Array<{ label: string; value: string }> {
   const entries: Array<{ label: string; value: string }> = [];
 
-  for (const [name, group] of Object.entries(paletteOklch)) {
+  for (const [name, group] of Object.entries(colors)) {
     if (typeof group === 'string') {
       entries.push({ label: name, value: group });
     } else {
@@ -183,7 +185,7 @@ function parseComponentAnnotations(fileContent: string): RegistryAnnotation[] {
 
 describe('brand palette', () => {
   it('keeps every color inside Display-P3', () => {
-    const outside = flattenPalette().filter(({ value }) => {
+    const outside = flattenPalette(paletteOklch).filter(({ value }) => {
       const { lightness, chroma, hue } = componentsOf(value);
 
       return !oklchInGamut(lightness, chroma, hue, 'p3');
@@ -209,47 +211,38 @@ describe('brand palette', () => {
     // The real worst case today (see the tolerance comments below) is 8-bit
     // quantization, not drift.
     const drifted: string[] = [];
+    const wideGamut = new Map(
+      flattenPalette(paletteOklch).map(({ label, value }) => [label, value]),
+    );
 
-    for (const [name, group] of Object.entries(palette)) {
-      const oklchGroup = paletteOklch[name as keyof typeof paletteOklch];
-      let pairs: Array<[string, string, string]>;
+    for (const { label, value } of flattenPalette(palette)) {
+      const oklch = wideGamut.get(label);
 
-      if (typeof group === 'string') {
-        pairs = [[name, group, oklchGroup as string]];
-      } else {
-        pairs = group.map((hex, index) => [
-          `${name}[${index}]`,
-          hex,
-          (oklchGroup as readonly string[])[index] ?? '',
-        ]);
+      if (oklch === undefined) throw new Error(`Missing OKLCH color for ${label}`);
+      const fromHex = componentsOf(value);
+      const fromOklch = componentsOf(oklch);
+
+      if (Math.abs(fromHex.lightness - fromOklch.lightness) > 0.005) {
+        drifted.push(`${label} lightness`);
       }
 
-      for (const [label, hex, oklch] of pairs) {
-        const fromHex = componentsOf(hex);
-        const fromOklch = componentsOf(oklch);
+      // Hue is meaningless without chroma, so near-neutrals are exempt. This
+      // floor sits exactly on moss[9]'s chroma (0.015), so that step is
+      // currently exempt by a hair too — nudging its chroma up would pull it
+      // into the checked set, where 8-bit quantization noise, not real
+      // drift, could fail it.
+      if (fromHex.chroma > 0.015 && fromOklch.chroma > 0.015) {
+        const gap = Math.abs(fromHex.hue - fromOklch.hue);
+        // Near black, one 8-bit step is a large slice of a low-chroma color,
+        // so quantization alone swings hue further than it does higher up the
+        // ladder — the worst accent entry at L=0.196 lands 3.79 degrees off,
+        // and nothing at L>=0.303 exceeds 1.75. Loosening the dark end beats
+        // exempting it. Channel clipping, the failure this guards against,
+        // once moved an accent 14.7 degrees, so 5 still catches it.
+        const tolerance = fromOklch.lightness <= 0.3 ? 5 : 3;
 
-        if (Math.abs(fromHex.lightness - fromOklch.lightness) > 0.005) {
-          drifted.push(`${label} lightness`);
-        }
-
-        // Hue is meaningless without chroma, so near-neutrals are exempt. This
-        // floor sits exactly on moss[9]'s chroma (0.015), so that step is
-        // currently exempt by a hair too — nudging its chroma up would pull it
-        // into the checked set, where 8-bit quantization noise, not real
-        // drift, could fail it.
-        if (fromHex.chroma > 0.015 && fromOklch.chroma > 0.015) {
-          const gap = Math.abs(fromHex.hue - fromOklch.hue);
-          // Near black, one 8-bit step is a large slice of a low-chroma color,
-          // so quantization alone swings hue further than it does higher up the
-          // ladder — the worst accent entry at L=0.196 lands 3.79 degrees off,
-          // and nothing at L>=0.303 exceeds 1.75. Loosening the dark end beats
-          // exempting it. Channel clipping, the failure this guards against,
-          // once moved an accent 14.7 degrees, so 5 still catches it.
-          const tolerance = fromOklch.lightness <= 0.3 ? 5 : 3;
-
-          if (Math.min(gap, 360 - gap) > tolerance) {
-            drifted.push(`${label} hue`);
-          }
+        if (Math.min(gap, 360 - gap) > tolerance) {
+          drifted.push(`${label} hue`);
         }
       }
     }

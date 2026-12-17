@@ -20,7 +20,7 @@ import {
 } from './store';
 
 /** What the generator reads from the panel: the loaded preset and the props as they stand. */
-export interface GenerateInput {
+interface GenerateInput {
   composition: Composition;
   /** The picker's loaded preset. Its props print even where they match a library default. */
   preset: string;

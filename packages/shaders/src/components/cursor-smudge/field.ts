@@ -130,9 +130,9 @@ export function createSmudgeField(
   const hasTargets = () => read.texture !== null && write.texture !== null;
 
   // ---- Turn pointer travel into a capped directional impulse
-  const updateImpulse = (stroke: PushStroke | null, inputDelta: number) => {
+  const updateImpulse = ({ disabled, radius: brushRadius, stroke, inputDelta }: SmudgeStep) => {
     impulse.value.set(0, 0);
-    if (!stroke || inputDelta <= 0) return 0;
+    if (disabled || brushRadius <= 0 || !stroke || inputDelta <= 0) return 0;
     const dx = (stroke.to[0] - stroke.from[0]) * aspect.value;
     const dy = stroke.from[1] - stroke.to[1];
     const travel = Math.hypot(dx, dy);
@@ -148,31 +148,38 @@ export function createSmudgeField(
     return push;
   };
 
+  // A held field needs no simulation draw, even when another Source
+  // keeps the scene animating. A resize or a nonzero push always needs one.
+  const canSkipDraw = (push: number, step: SmudgeStep) =>
+    !needsClear && push === 0 && (bound === 0 || (!step.disabled && step.decay <= 0));
+
+  // Bound the strongest remaining pull so the field can park without
+  // reading texels back from the GPU.
+  const updateRecovery = (step: SmudgeStep, push: number) => {
+    const keep = recoveryRetention(step.decay, step.delta);
+
+    bound = Math.min(1, (needsClear ? 0 : bound * keep) + push);
+    const clear = step.disabled || (step.decay > 0 && push === 0 && bound <= SETTLE_THRESHOLD);
+
+    retention.value = needsClear || clear ? 0 : keep;
+    if (clear) {
+      impulse.value.set(0, 0);
+      bound = 0;
+    }
+  };
+
   // ---- Advance, resize, and release the displacement field
   return {
     step(step) {
       if (!hasTargets()) return;
-      const keep = recoveryRetention(step.decay, step.delta);
-      const stroke = step.disabled || step.radius <= 0 ? null : step.stroke;
-      const push = updateImpulse(stroke, step.inputDelta);
+      const push = updateImpulse(step);
 
-      // A held field needs no simulation draw, even when another Source
-      // keeps the scene animating. Keep its texture for the next stroke.
-      if (!needsClear && push === 0 && (bound === 0 || (!step.disabled && step.decay <= 0))) return;
-      // This scalar is an upper bound on every texel's length, so deciding
-      // when to park needs no synchronous GPU readback.
-      bound = Math.min(1, (needsClear ? 0 : bound * keep) + push);
-      const clear = step.disabled || (step.decay > 0 && push === 0 && bound <= SETTLE_THRESHOLD);
-
-      retention.value = needsClear || clear ? 0 : keep;
-      radius.value = step.radius;
-      if (clear) {
-        impulse.value.set(0, 0);
-        bound = 0;
-      }
+      if (canSkipDraw(push, step)) return;
+      updateRecovery(step, push);
       const source = read.texture;
 
       if (!source) return;
+      radius.value = step.radius;
       previous.value = source;
       write.render();
       [read, write] = [write, read];

@@ -46,7 +46,7 @@ export type LiteralPropsOf<Props> = {
 };
 
 /** Every prop of a component that a document can set, each one optional. */
-export type LiteralProps<N extends ComponentName> = LiteralPropsOf<ComponentProps<ComponentMap[N]>>;
+type LiteralProps<N extends ComponentName> = LiteralPropsOf<ComponentProps<ComponentMap[N]>>;
 
 // ----------------------------------------------------------------------------
 // The stack
@@ -90,7 +90,7 @@ type ExactEntry<Entry> = Entry extends StackEntry
   : Entry;
 
 /** `<ShaderScene>` props the document sets. No control or preset can change them. */
-export interface SceneProps {
+interface SceneProps {
   readonly scrollPush?: boolean;
   readonly maxFPS?: number;
 }
@@ -211,21 +211,21 @@ interface RangeControl<Id extends string, Path extends string> extends ControlBa
   readonly step: number;
 }
 
-export interface SliderControl<
+interface SliderControl<
   Id extends string = string,
   Path extends string = string,
 > extends RangeControl<Id, Path> {
   readonly kind: 'slider';
 }
 
-export interface NumberControl<
+interface NumberControl<
   Id extends string = string,
   Path extends string = string,
 > extends RangeControl<Id, Path> {
   readonly kind: 'number';
 }
 
-export interface SelectControl<
+interface SelectControl<
   Id extends string = string,
   Path extends string = string,
   Value extends string = string,
@@ -234,7 +234,7 @@ export interface SelectControl<
   readonly options: ReadonlyArray<{ readonly label: string; readonly value: Value }>;
 }
 
-export interface ColorControl<
+interface ColorControl<
   Id extends string = string,
   Path extends string = string,
 > extends ControlBase<Id, Path> {
@@ -298,7 +298,7 @@ interface CompositionDocument<TStack extends readonly StackEntry[]> extends Comp
 export type EntryProps = Readonly<Record<string, unknown>>;
 
 /** A preset with its entry ids widened to strings. */
-export interface CompositionPreset {
+interface CompositionPreset {
   readonly name: string;
   readonly props: Readonly<Record<string, EntryProps | undefined>>;
 }

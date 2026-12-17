@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 import { ShaderPoster } from '@camp-dev/shaders/poster';
 
-export interface DemoPosterProps {
+interface DemoPosterProps {
   src: string;
   alt: string;
   /**

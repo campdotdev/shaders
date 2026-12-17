@@ -1,6 +1,6 @@
-export type DocsSection = 'overview' | 'guides' | 'react.guides' | 'react.api' | 'reference';
+type DocsSection = 'overview' | 'guides' | 'react.guides' | 'react.api' | 'reference';
 
-export type DocsStatus = 'draft' | 'ready';
+type DocsStatus = 'draft' | 'ready';
 
 export interface DocsFrontmatter {
   title: string;

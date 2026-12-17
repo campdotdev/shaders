@@ -22,7 +22,7 @@ import { CaretRightIcon } from '@/components/icons/caret-right';
 
 import styles from './controls.module.css';
 
-export interface NumberReadoutProps {
+interface NumberReadoutProps {
   /** Accessible name for the input, e.g. "Speed value". */
   ariaLabel: string;
   value: number;

@@ -38,7 +38,7 @@ import { VignetteIsland } from './vignette/demo';
 import { VoronoiIsland } from './voronoi/demo';
 import { WaveLinesIsland } from './wave-lines/demo';
 
-export interface ComponentPageEntry {
+interface ComponentPageEntry {
   /** Client island rendering the control store, shader demo, and control panel. */
   Island: ComponentType;
   /**

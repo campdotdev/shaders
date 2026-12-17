@@ -104,7 +104,7 @@ export function computeLayout({ width, canPin }: Measure): Layout {
 
 // ---- Scroll progress to geometry
 
-export interface Frame {
+interface Frame {
   x: number;
   width: number;
   sceneHeight: number;

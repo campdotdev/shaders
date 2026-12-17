@@ -92,6 +92,13 @@ export function strokePoint(
 // pulse pick up again after a longer rest.
 const HOLD_SECONDS = 0.1;
 
+// Only reject strokes with both ends beyond the same side of the ribbon.
+// A stroke can cross the whole ribbon in one tick. The shader checks
+// which strands it actually touches.
+function missesRibbon({ from, to }: SweepStroke, farthest: number): boolean {
+  return Math.min(from[1], to[1]) > farthest || Math.max(from[1], to[1]) < -farthest;
+}
+
 /**
  * The sweep rules, with the memory they need. While the cursor is moving
  * over the ribbon, one pulse always follows it: each tick stretches that
@@ -124,17 +131,7 @@ export function createHoverSweep(): HoverSweep {
         return null;
       }
 
-      // The coarse miss check. The ribbon's center line strays at most
-      // `swing` from the axis and its strands sit within a bound the caller
-      // works out from the width and the curl, so a cursor further out than
-      // that, plus the pulse's reach, can't light a strand. It is coarse: a cursor inside
-      // the limit can still miss, and the shader's own hit test then
-      // lights nothing. A stroke misses only when both its ends are out on
-      // the same side, so the stroke that leaves the ribbon still counts,
-      // and so does one that crosses it whole in a tick.
-      const [fromY, toY] = [stroke.from[1], stroke.to[1]];
-
-      if (Math.min(fromY, toY) > farthest || Math.max(fromY, toY) < -farthest) {
+      if (missesRibbon(stroke, farthest)) {
         following = false;
 
         return null;

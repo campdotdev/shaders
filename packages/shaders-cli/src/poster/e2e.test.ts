@@ -1,13 +1,44 @@
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { runPoster } from '../commands/poster.js';
+import { bundlePoster } from './bundle.js';
+import { resolvePlaywright } from './playwright.js';
+import { createPosterServer } from './server.js';
 
 const E2E_ENABLED = process.env.SHADERS_E2E === '1';
 
 const FIXTURES = new URL('../test-fixtures/posters/', import.meta.url).pathname;
+
+// Invalid exports never produce a canvas. Read the error on the bundled
+// page before the screenshot stage would time out waiting for a frame.
+it.skipIf(!E2E_ENABLED)(
+  'shows the invalid export name as literal text in Chromium',
+  async () => {
+    const projectRoot = process.cwd();
+    const bundle = await bundlePoster({
+      from: join(FIXTURES, 'named-export.tsx'),
+      exportName: '<b>Missing</b>',
+      projectRoot,
+    });
+    const server = await createPosterServer({ bundle, config: { width: 800, height: 600 } });
+
+    onTestFinished(() => server.close());
+    const playwright = await resolvePlaywright(projectRoot);
+    const browser = await playwright.chromium.launch();
+
+    onTestFinished(() => browser.close());
+    const page = await browser.newPage();
+
+    await page.goto(server.url);
+    expect(await page.locator('pre').innerText()).toBe(
+      'shaders poster: export "<b>Missing</b>" is not a React component (got undefined). Available exports: NamedExport',
+    );
+  },
+  30_000,
+);
 
 const cases = [
   {

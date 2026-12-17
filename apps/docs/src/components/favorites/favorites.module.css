@@ -15,31 +15,10 @@
   }
 }
 
-/* ---- The grid ----
-   The mock caps it at 1440px, the features section's width, so the two
-   sections' columns line up at every width. Four columns at full width,
-   two from 64rem of the site container down, and one on a phone under
-   40rem. Eight cells divide evenly into four or two columns, so no row is
-   left with a gap. The one column matches the phone mock. The two-column
-   band has no mock. */
 .grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--spacing-4);
+  composes: grid from '../home-grid.module.css';
   max-width: var(--container-8xl);
   margin-inline: auto;
-}
-
-@container site (width < 64rem) {
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@container site (width < 40rem) {
-  .grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* The list's items take the grid's cells directly, so the heading and the

@@ -92,7 +92,7 @@ export function canRenderTo(
 const GUARANTEED_TEXTURE_SIDE = 2048;
 
 /** `value[key]` when value is an object that has that key, else undefined. */
-function readField(value: unknown, key: string): unknown {
+export function readField(value: unknown, key: string): unknown {
   if (typeof value !== 'object' || value === null || !(key in value)) return undefined;
   const field: unknown = Reflect.get(value, key);
 
@@ -134,12 +134,5 @@ export function maxTextureSide(renderer: WebGPURenderer): number {
  * the field name at any three bump.
  */
 export function isDeviceLost(renderer: WebGPURenderer): boolean {
-  const candidate: unknown = renderer;
-
-  return (
-    typeof candidate === 'object' &&
-    candidate !== null &&
-    '_isDeviceLost' in candidate &&
-    candidate._isDeviceLost === true
-  );
+  return readField(renderer, '_isDeviceLost') === true;
 }

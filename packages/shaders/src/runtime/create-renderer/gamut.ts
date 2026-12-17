@@ -15,6 +15,7 @@ import {
 import type { WebGPURenderer } from 'three/webgpu';
 
 import type { OutputGamut } from '../../primitives/color-space/cpu-convert.js';
+import { readField } from '../renderer-capabilities/renderer-capabilities.js';
 import type { GpuBackend } from './create-renderer.js';
 
 /**
@@ -61,18 +62,13 @@ interface WebGpuBackendInternals {
 }
 
 function hasWebGpuBackendInternals(backend: unknown): backend is WebGpuBackendInternals {
-  if (typeof backend !== 'object' || backend === null) return false;
-  if (!('device' in backend) || !('context' in backend)) return false;
-
-  const { device, context } = backend;
+  const device = readField(backend, 'device');
+  const context = readField(backend, 'context');
 
   return (
     typeof device === 'object' &&
     device !== null &&
-    typeof context === 'object' &&
-    context !== null &&
-    'configure' in context &&
-    typeof context.configure === 'function'
+    typeof readField(context, 'configure') === 'function'
   );
 }
 

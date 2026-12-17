@@ -15,6 +15,7 @@ import {
   type SchedulerTick,
   type Vector2,
 } from '../../engine.js';
+import { readStroke } from '../../inputs/cursor-input/read-stroke.js';
 import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/use-animatable-uniform.js';
 import { useAspectUniform } from '../../react/hooks/use-aspect-uniform/use-aspect-uniform.js';
 import { useResample } from '../../react/hooks/use-resample/use-resample.js';
@@ -30,14 +31,6 @@ import { createTrailPath, MAX_POINTS } from './path.js';
 // frame at 60 Hz. Longer would run out the path behind a head the pointer
 // just left by the time spent asleep, and wipe it before it shows.
 const WAKE_SECONDS = 1 / 60;
-
-// The mouse's move since the last gather, or null when it didn't move or
-// isn't on the canvas.
-function mouseStroke(inside: boolean, from: Vector2 | null, to: Vector2 | null): PushStroke | null {
-  if (!inside || !from || !to) return null;
-
-  return to[0] === from[0] && to[1] === from[1] ? null : { from, to, presence: 1 };
-}
 
 export function CursorTrailShader({
   radius = 0.1,
@@ -178,13 +171,10 @@ export function CursorTrailShader({
     // The scene renders before child scheduler clients. Gather input here
     // for the next draw; do the GPU work only inside its timed pre-pass.
     const gather = ({ delta }: SchedulerTick) => {
-      const current = input.getTarget();
-      const mouse = mouseStroke(inside, previous, current);
+      const current = inside ? input.getTarget() : null;
 
-      // A scripted stroke beats the mouse, and the mouse beats the push.
-      // While a script is attached, the mouse and the push count for nothing.
-      pendingStroke = input.isScripting() ? input.getScriptedStroke() : (mouse ?? input.getPush());
-      previous = inside ? current : null;
+      pendingStroke = readStroke(input, previous, current);
+      previous = current;
       // A parked scene's first tick reports the whole sleep as its delta.
       // Nothing moved while it slept, so count at most one frame of it. The
       // first tick after a pause reports 0, so a trail cut off by the pause
@@ -197,7 +187,7 @@ export function CursorTrailShader({
     scheduler.add(gather);
 
     // ---- Step the path and draw it before the scene draws
-    const stopPass = context.registerPrePass(() => {
+    const stepPath = (delta: number) => {
       const visible = intensityUniform.value > 0 && radiusUniform.value > 0;
       // Under the paused motion policy the trail is off. With hold on, the
       // head stays, as CursorSpotlight's spot does, because it moves only
@@ -206,7 +196,6 @@ export function CursorTrailShader({
       const disabled = !visible || motion.scale() <= 0;
       const rest = visible && holdRef.current && !input.isScripting() ? previous : null;
 
-      const delta = pendingDelta;
       const grown = growth.step(pendingStroke, delta, aspect.value, disabled);
 
       path.step({
@@ -219,9 +208,16 @@ export function CursorTrailShader({
         aspect: aspect.value,
         disabled,
       });
+
+      return path.pack(packed);
+    };
+
+    const stopPass = context.registerPrePass(() => {
+      const delta = pendingDelta;
+      const count = stepPath(delta);
+
       pendingStroke = null;
       pendingDelta = 0;
-      const count = path.pack(packed);
 
       // Growth shows only on a trail that is drawn, with grow above 0.
       // Otherwise drop it now, so settling it asks for no frames.

@@ -5,7 +5,7 @@
  * backticks.
  */
 
-export interface InlineSegment {
+interface InlineSegment {
   code: boolean;
   text: string;
 }

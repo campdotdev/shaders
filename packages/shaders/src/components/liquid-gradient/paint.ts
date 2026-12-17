@@ -86,7 +86,7 @@ function valueNoise(
 }
 
 /** What shapes the paint. */
-export interface PaintInputs {
+interface PaintInputs {
   /** A whole number 0 or above that picks the paint's random layout. */
   seed: TSLNode;
 }

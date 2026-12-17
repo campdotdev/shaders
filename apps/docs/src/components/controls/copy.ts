@@ -7,7 +7,7 @@
  */
 import { INDENT, printElement } from '@/lib/print-jsx';
 
-export interface CopyConfig {
+interface CopyConfig {
   /** Component name as written in JSX, e.g. 'WaveLines'. */
   componentName: string;
   /** Extra JSX rendered inside <ShaderScene> before the component, e.g. '<LinearGradient />'. */

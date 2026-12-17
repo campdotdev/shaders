@@ -11,6 +11,7 @@ import {
   type SchedulerTick,
   type Vector2,
 } from '../../engine.js';
+import { readStroke } from '../../inputs/cursor-input/read-stroke.js';
 import { CURL_LIFT, SPACING_SHIFT, WOBBLE_SIZE } from '../../primitives/strand/ribbon-path.js';
 import { usePressInput } from '../../react/hooks/use-press/use-press.js';
 import type { ResizeSignal } from '../../react/hooks/use-resize/use-resize.js';
@@ -89,14 +90,6 @@ export interface HoverPulseInputs {
   curl: Live;
   /** The ribbon's drift phase and twist phase right now, as the strand pass gives them to ribbonPath. */
   phasesNow: () => { driftPhase: number; twistPhase: number };
-}
-
-// The mouse's move since the last tick, or null when it didn't move or
-// isn't on the canvas. CursorTrail reads the mouse the same way.
-function mouseStroke(inside: boolean, from: Vector2 | null, to: Vector2 | null): PushStroke | null {
-  if (!inside || !from || !to) return null;
-
-  return to[0] === from[0] && to[1] === from[1] ? null : { from, to, presence: 1 };
 }
 
 export function useHoverPulses({
@@ -274,31 +267,13 @@ export function useHoverPulses({
       releaseVote = null;
     };
 
-    const gather = () => {
-      const now = pulses.clock.value;
-
-      // The scheduler draws one last frame after the vote ends, which
-      // shows the strands with no pulse.
-      if (releaseVote && !press.held && !hasLivePulse()) clearPulses();
-
-      if (!input) return;
-
-      // One stroke per tick, in CursorTrail's order: a stroke that code
-      // draws beats the mouse, and the mouse beats a scrolling finger.
-      const current = input.getTarget();
-      const mouse = mouseStroke(inside, previous, current);
-      const stroke = input.isScripting() ? input.getScriptedStroke() : (mouse ?? input.getPush());
-
-      previous = inside ? current : null;
-      // Dragging positions the charge. Resume hover from the new position.
-      if (press.held) return;
-
-      const [canvasWidth, canvasHeight] = resize.get();
-
-      // No stroke counts for a tick when the cursor didn't move, when it
-      // is off the canvas, or when the canvas has no size. Under the
-      // `paused` reduced-motion policy the time scale is 0, and the Ribbon
-      // launches no pulse. Under the slower policy pulses stay.
+    // Only a visible stroke on a sized canvas can launch a pulse. A
+    // paused scene has zero motion scale. Slower motion still counts.
+    const toSweepStroke = (
+      stroke: PushStroke | null,
+      canvasWidth: number,
+      canvasHeight: number,
+    ) => {
       const counts =
         stroke !== null &&
         stroke.presence > 0 &&
@@ -306,14 +281,20 @@ export function useHoverPulses({
         canvasWidth > 0 &&
         canvasHeight > 0;
 
-      // The stroke in the ribbon's own space, where the shader tests it.
+      if (!counts) return null;
+
       const aspect = canvasWidth / canvasHeight;
-      const sweepStroke = counts
-        ? {
-            from: strokePoint(stroke.from, aspect, angle.value),
-            to: strokePoint(stroke.to, aspect, angle.value),
-          }
-        : null;
+
+      return {
+        from: strokePoint(stroke.from, aspect, angle.value),
+        to: strokePoint(stroke.to, aspect, angle.value),
+      };
+    };
+
+    const advanceSweep = (stroke: PushStroke | null, now: number) => {
+      const [canvasWidth, canvasHeight] = resize.get();
+
+      const sweepStroke = toSweepStroke(stroke, canvasWidth, canvasHeight);
 
       // The furthest a strand gets from the center line, in shares of half
       // the width. Curl lifts a strand at a right angle to the line across
@@ -360,6 +341,24 @@ export function useHoverPulses({
       // Either way the end of the pulse's path is new as of now, so the
       // pulse lives a whole life from here.
       releaseVote ??= scheduler.setIdle(false);
+    };
+
+    const gather = () => {
+      const now = pulses.clock.value;
+
+      // The scheduler draws one last frame after the vote ends, which
+      // shows the strands with no pulse.
+      if (releaseVote && !press.held && !hasLivePulse()) clearPulses();
+
+      if (!input) return;
+
+      const current = inside ? input.getTarget() : null;
+      const stroke = readStroke(input, previous, current);
+
+      previous = current;
+      // Dragging positions the charge. Resume hover from the new position.
+      if (press.held) return;
+      advanceSweep(stroke, now);
     };
 
     // Keep the charge at the pointer as the canvas resizes or turns.

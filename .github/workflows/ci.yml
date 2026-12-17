@@ -127,9 +127,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-    # Same image and platform as scripts/snap.sh (amd64 either way). Browsers
-    # and their system deps are baked into the image at the matching version,
-    # so there is no `playwright install` step here.
+    # The docs tests use the browsers in the same amd64 image as scripts/snap.sh.
     container:
       image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-jammy
     steps:
@@ -148,6 +146,18 @@ jobs:
           name: visual-regression-diffs-${{ matrix.shard }}
           path: apps/docs-tests/test-results
           retention-days: 7
+      - name: Check poster export errors in Chromium
+        if: matrix.shard == 1
+        env:
+          SHADERS_E2E: '1'
+        run: |
+          # The CLI can use a different Playwright version from the docs tests.
+          pnpm --filter @camp-dev/shaders-cli exec playwright install --only-shell chromium
+          pnpm --filter @camp-dev/shaders-cli exec vitest run src/poster/e2e.test.ts \
+            -t '^shows the invalid export name as literal text in Chromium$' \
+            --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/poster.json"
+          # Vitest exits successfully when the name filter skips every test.
+          node -e "require('node:assert/strict').equal(require(process.argv[1]).numPassedTests, 1)" "$RUNNER_TEMP/poster.json"
 
   # The ruleset requires a check named "Visual regression", and the matrix
   # reports one check per shard, so this job reports one result for all of

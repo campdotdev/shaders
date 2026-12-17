@@ -5,7 +5,7 @@
  * (scroll-area.module.css), clear at the edge and 20% at 39% of the way in.
  */
 
-export interface EdgeReveal {
+interface EdgeReveal {
   /** Which way the box travels into view: right for leftward travel, bottom for upward. */
   direction: 'to right' | 'to bottom';
   /** How far the edge sits from the box's leading side, in CSS px. */
