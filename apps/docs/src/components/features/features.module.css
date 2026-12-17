@@ -22,29 +22,10 @@
   line-height: 1;
 }
 
-/* ---- The grid ----
-   Four columns at full width, two from 64rem of the site container down,
-   and one on a phone under 40rem: the favorites' steps. Both sections
-   share the 1440px cap and the gap, so at every width the cards sit under
-   the favorites' columns. The mock draws only the full width. */
 .grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--spacing-4);
+  composes: grid from '../home-grid.module.css';
   padding: 0;
   list-style: none;
-}
-
-@container site (width < 64rem) {
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@container site (width < 40rem) {
-  .grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* ---- The card ----

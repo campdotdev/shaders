@@ -103,7 +103,7 @@ function FavoriteCard({
         {/* No `sizes`: next.config.ts turns image optimization off for the
             static export, so next/image renders a plain `<img>` with no
             srcset for `sizes` to pick from. If optimization comes on, add
-            `sizes` to match the grid's columns in favorites.module.css. */}
+            `sizes` to match the grid's columns in home-grid.module.css. */}
         {/* react-doctor-disable-next-line react-doctor/nextjs-image-missing-sizes */}
         <Image alt={favorite.label} className={styles.poster} fill src={favorite.poster} />
         {cardTabMounted && <CardTab shortName={favorite.shortName} shown={engaged} />}

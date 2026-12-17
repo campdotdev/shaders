@@ -1,0 +1,19 @@
+/* The favorites and features share these columns so their cards line up
+   as the site container narrows. Each section sets its own outer spacing. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--spacing-4);
+}
+
+@container site (width < 64rem) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container site (width < 40rem) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
