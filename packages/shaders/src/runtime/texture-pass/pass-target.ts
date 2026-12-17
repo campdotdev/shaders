@@ -31,32 +31,17 @@ export interface PassTargetOptions {
   format: typeof RGBAFormat | typeof RedFormat;
 }
 
-export interface PassTarget {
-  /** The render target, or null after a lost device or a drop. */
-  readonly target: RenderTarget | null;
-  /**
-   * Bind the target, run `draw`, and put back whatever target was bound
-   * before. A draw that throws drops the target, and the throw stops here:
-   * it is logged with console.error unless the device is lost.
-   * Does nothing once the target is gone.
-   */
-  drawInto: (draw: () => void) => void;
-  /** Change the target's size in texels, clamped. The same size changes nothing. */
-  resize: (width: number, height: number) => void;
-  /** Release the target for good. Every later call is a no-op. */
-  drop: () => void;
-}
-
 /**
- * Allocate a render target for a pass. `onDrop` runs once, when the target
- * is released: on `drop`, on a lost device, or on a draw that throws. The
- * pass releases what it drew with there.
+ * Bind the target for each draw and restore the previous target afterward.
+ * Disposal, device loss, or a failed draw releases the target and calls
+ * `onDrop` once. The pass then reports a null texture and zero size.
  */
 export function createPassTarget(
   renderer: WebGPURenderer,
   { width, height, type, filter, format }: PassTargetOptions,
+  draw: () => void,
   onDrop: () => void,
-): PassTarget {
+) {
   // A render target is a texture the GPU can draw into instead of the canvas.
   // Every backend that renders to a texel type renders to its one-channel
   // and four-channel formats alike, so the format needs no check of its own.
@@ -88,20 +73,26 @@ export function createPassTarget(
     onDrop();
   };
 
-  // Whether the target is still there. A lost device is noticed here, on
+  // Read the target on demand. A lost device is noticed here, on
   // whichever call comes first, so `target` goes null without waiting for a
   // draw: three only flags the loss and turns later draws into no-ops.
-  const alive = () => {
+  const currentTarget = () => {
     if (target !== null && isDeviceLost(renderer)) drop();
 
-    return target !== null;
+    return target;
   };
 
   return {
-    get target() {
-      alive();
+    get texture() {
+      return currentTarget()?.texture ?? null;
+    },
 
-      return target;
+    get width() {
+      return currentTarget()?.width ?? 0;
+    },
+
+    get height() {
+      return currentTarget()?.height ?? 0;
     },
 
     // The finally block puts the earlier target back even when the draw
@@ -113,12 +104,14 @@ export function createPassTarget(
     // is a bug, most often a material three could not build, and it leaves
     // whatever reads this texture blank. So it is logged: without the log
     // the only sign is the missing drawing.
-    drawInto(draw) {
-      if (!alive() || target === null) return;
+    render() {
+      const current = currentTarget();
+
+      if (!current) return;
       const previousTarget = renderer.getRenderTarget();
 
       try {
-        renderer.setRenderTarget(target);
+        renderer.setRenderTarget(current);
         draw();
       } catch (error) {
         if (!isDeviceLost(renderer)) console.error('[shaders] a pass failed to draw:', error);
@@ -132,16 +125,18 @@ export function createPassTarget(
     // allocates again at the new size on the next draw into it. Marking the
     // texture for update lets a shader that samples it before that draw bind
     // the new allocation (the resize-rebind gotcha in docs/agents/tsl.md).
-    resize(nextWidth, nextHeight) {
-      if (!alive() || target === null) return;
+    resize(nextWidth: number, nextHeight: number) {
+      const current = currentTarget();
+
+      if (!current) return;
       const sideX = clampSide(nextWidth);
       const sideY = clampSide(nextHeight);
 
-      if (sideX === target.width && sideY === target.height) return;
-      target.setSize(sideX, sideY);
-      target.texture.needsUpdate = true;
+      if (sideX === current.width && sideY === current.height) return;
+      current.setSize(sideX, sideY);
+      current.texture.needsUpdate = true;
     },
 
-    drop,
+    dispose: drop,
   };
 }

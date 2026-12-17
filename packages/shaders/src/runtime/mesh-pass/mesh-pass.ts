@@ -91,24 +91,6 @@ export function createMeshPass(
 
   scene.add(mesh);
 
-  // The target, from the helper the texture pass shares. It starts at 1 by
-  // 1, and the caller sizes it to its canvas. When the target goes, the
-  // mesh leaves the pass's scene, and from there every call is a no-op.
-  const passTarget = createPassTarget(
-    renderer,
-    { width: 1, height: 1, type: targetType, filter, format },
-    () => {
-      scene.remove(mesh);
-    },
-  );
-
-  // A renderer that has already lost its device can draw nothing.
-  if (isDeviceLost(renderer)) passTarget.drop();
-
-  // ----------------------------------------------------------------------------
-  // The draw
-  // ----------------------------------------------------------------------------
-
   // Where the scene's own clear color waits while the pass draws.
   // getClearColor copies the color into whatever it is handed, and
   // @types/three 0.170 types that as three's Color4, a Color with an alpha
@@ -117,45 +99,35 @@ export function createMeshPass(
   // below.
   const sceneClearColor = Object.assign(new Color(), { a: 0 });
 
-  return {
-    get texture() {
-      return passTarget.target?.texture ?? null;
-    },
+  // three clears a target before it draws into it, to the renderer's clear
+  // color. A mesh that adds light needs to start from none, whatever the
+  // scene clears to, so the pass swaps in transparent black for its own
+  // draw and puts the scene's color back, also when the draw throws.
+  const draw = () => {
+    renderer.getClearColor(sceneClearColor);
+    const sceneClearAlpha = renderer.getClearAlpha();
 
-    get width() {
-      return passTarget.target?.width ?? 0;
-    },
-
-    get height() {
-      return passTarget.target?.height ?? 0;
-    },
-
-    // three clears a target before it draws into it, to the renderer's clear
-    // color. A mesh that adds light needs to start from none, whatever the
-    // scene clears to, so the pass swaps in transparent black for its own
-    // draw and puts the scene's color back, also when the draw throws.
-    render() {
-      passTarget.drawInto(() => {
-        renderer.getClearColor(sceneClearColor);
-        const sceneClearAlpha = renderer.getClearAlpha();
-
-        renderer.setClearColor(NO_LIGHT, 0);
-        try {
-          // Once the renderer is initialized, render() draws at once. three
-          // types it as possibly a promise, for a renderer still starting up.
-          void renderer.render(scene, camera);
-        } finally {
-          renderer.setClearColor(sceneClearColor, sceneClearAlpha);
-        }
-      });
-    },
-
-    resize(width, height) {
-      passTarget.resize(width, height);
-    },
-
-    dispose() {
-      passTarget.drop();
-    },
+    renderer.setClearColor(NO_LIGHT, 0);
+    try {
+      // Once the renderer is initialized, render() draws at once. three
+      // types it as possibly a promise, for a renderer still starting up.
+      void renderer.render(scene, camera);
+    } finally {
+      renderer.setClearColor(sceneClearColor, sceneClearAlpha);
+    }
   };
+
+  // Start at one texel until the caller sizes the pass to its canvas.
+  const pass = createPassTarget(
+    renderer,
+    { width: 1, height: 1, type: targetType, filter, format },
+    draw,
+    () => {
+      scene.remove(mesh);
+    },
+  );
+
+  if (isDeviceLost(renderer)) pass.dispose();
+
+  return pass;
 }
