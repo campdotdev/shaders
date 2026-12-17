@@ -28,9 +28,13 @@ const userModule: Record<string, unknown> = isRecord(rawModule) ? rawModule : {}
 const rawExport: unknown = userModule[__SHADERS_EXPORT_NAME];
 
 if (!isReactComponent(rawExport)) {
-  document.body.innerHTML = `<pre style="color:#fff;padding:1rem">shaders poster: export "${__SHADERS_EXPORT_NAME}" is not a React component (got ${typeof rawExport}). Available exports: ${Object.keys(
-    userModule,
-  ).join(', ')}</pre>`;
+  const message = document.createElement('pre');
+  const available = Object.keys(userModule).join(', ');
+
+  message.style.color = '#fff';
+  message.style.padding = '1rem';
+  message.textContent = `shaders poster: export "${__SHADERS_EXPORT_NAME}" is not a React component (got ${typeof rawExport}). Available exports: ${available}`;
+  document.body.replaceChildren(message);
   throw new Error(`export "${__SHADERS_EXPORT_NAME}" is not a component`);
 }
 
