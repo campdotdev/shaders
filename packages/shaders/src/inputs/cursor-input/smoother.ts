@@ -83,23 +83,9 @@ export class Smoother {
     const frames = smoothingDelta * 60;
     const factor = this.smoothing === 0 ? 1 : 1 - Math.pow(this.smoothing, frames);
     const count = this.values.length;
+    const withinThreshold = this.willSettle(factor);
 
-    // First pass: is every component within the threshold of its target
-    // after this step? If so the whole value lands exactly, so the next
-    // tick reports settled and the host can stop drawing.
-    let withinThreshold = true;
-
-    for (let index = 0; index < count; index += 1) {
-      const target = this.targets[index] ?? 0;
-      const stepped = lerp(this.values[index] ?? 0, target, factor);
-
-      if (Math.abs(target - stepped) >= this.settleThreshold) {
-        withinThreshold = false;
-        break;
-      }
-    }
-
-    // Second pass: write the step, or the target itself when landing.
+    // Land all components together so the last step preserves the direction.
     let moved = false;
 
     for (let index = 0; index < count; index += 1) {
@@ -114,6 +100,19 @@ export class Smoother {
     }
 
     return moved;
+  }
+
+  // Look ahead one step without changing the vector. A single component
+  // outside the threshold keeps the whole vector easing.
+  private willSettle(factor: number): boolean {
+    for (let index = 0; index < this.values.length; index += 1) {
+      const target = this.targets[index] ?? 0;
+      const stepped = lerp(this.values[index] ?? 0, target, factor);
+
+      if (Math.abs(target - stepped) >= this.settleThreshold) return false;
+    }
+
+    return true;
   }
 }
 

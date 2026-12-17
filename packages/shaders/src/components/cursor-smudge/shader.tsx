@@ -14,6 +14,7 @@ import {
   type SchedulerTick,
   type Vector2,
 } from '../../engine.js';
+import { readStroke } from '../../inputs/cursor-input/read-stroke.js';
 import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/use-animatable-uniform.js';
 import { useAspectUniform } from '../../react/hooks/use-aspect-uniform/use-aspect-uniform.js';
 import { useBasePassUv } from '../../react/hooks/use-base-pass-uv/use-base-pass-uv.js';
@@ -111,19 +112,10 @@ export function CursorSmudgeShader({
     // The scene renders before child scheduler clients. Gather input here
     // for the next draw; do the GPU work only inside its timed pre-pass.
     const gather = ({ delta }: SchedulerTick) => {
-      const current = input.getTarget();
-      const from = previous;
-      const moved =
-        inside &&
-        current !== null &&
-        from !== null &&
-        (current[0] !== from[0] || current[1] !== from[1]);
-      const mouse = moved ? { from, to: current, presence: 1 } : null;
+      const current = inside ? input.getTarget() : null;
 
-      // A scripted stroke beats the mouse, and the mouse beats the push.
-      // While a script is attached, the mouse and the push count for nothing.
-      pendingStroke = input.isScripting() ? input.getScriptedStroke() : (mouse ?? input.getPush());
-      previous = inside ? current : null;
+      pendingStroke = readStroke(input, previous, current);
+      previous = current;
       // A parked scene's first tick reports the whole sleep as its delta,
       // but the travel it carries took about one frame. Without the cap, the
       // field's speed limit would see a slow move and let a fast one through.
