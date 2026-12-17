@@ -87,13 +87,16 @@ function scatteredShare(cells: number[][]): number {
   let scattered = 0;
 
   for (let row = 1; row < cells.length - 1; row += 1) {
-    for (let column = 1; column < (cells[row]?.length ?? 0) - 1; column += 1) {
-      const color = cells[row]?.[column];
+    const line = cells[row];
+
+    if (!line) continue;
+    for (let column = 1; column < line.length - 1; column += 1) {
+      const color = line[column];
       const neighbors = [
         cells[row - 1]?.[column],
         cells[row + 1]?.[column],
-        cells[row]?.[column - 1],
-        cells[row]?.[column + 1],
+        line[column - 1],
+        line[column + 1],
       ];
 
       inner += 1;

@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { waitForShader } from './helpers';
+import { readCanvasPixels, waitForShader } from './helpers';
 
 // Guards DotField's transparent stacking (MAT-93): stacked over a gradient in
 // one ShaderScene, the space between dots must show the gradient beneath, not
@@ -12,27 +12,14 @@ test('DotField — stacked over a gradient shows the layer beneath between dots'
   await page.locator('canvas').first().waitFor();
   await waitForShader(page);
 
-  const shot = await page.locator('canvas').first().screenshot();
-  const fractions = await page.evaluate(async (pngBase64) => {
-    const response = await fetch(`data:image/png;base64,${pngBase64}`);
-    const bitmap = await createImageBitmap(await response.blob());
-    const canvas = document.createElement('canvas');
+  const { width, height, rgb } = await readCanvasPixels(page);
+  let gradientPixels = 0;
+  let dotPixels = 0;
+  const totalPixels = width * height;
 
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    const context = canvas.getContext('2d')!;
-
-    context.drawImage(bitmap, 0, 0);
-    const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
-
-    let gradientPixels = 0;
-    let dotPixels = 0;
-    const totalPixels = bitmap.width * bitmap.height;
-
-    for (let i = 0; i < data.length; i += 4) {
-      const red = data[i] ?? 0;
-      const green = data[i + 1] ?? 0;
-      const blue = data[i + 2] ?? 0;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const [red, green, blue] = rgb(x, y);
 
       // White dots: all channels high. Checked first — white also satisfies
       // the warm-gradient test's red threshold, but not its red-over-blue gap.
@@ -45,9 +32,8 @@ test('DotField — stacked over a gradient shows the layer beneath between dots'
         gradientPixels += 1;
       }
     }
-
-    return { gradient: gradientPixels / totalPixels, dots: dotPixels / totalPixels };
-  }, shot.toString('base64'));
+  }
+  const fractions = { gradient: gradientPixels / totalPixels, dots: dotPixels / totalPixels };
 
   // Dots are ~4px in 30px cells (~1.5% coverage), so a working stack is
   // nearly all gradient. A broken stack is nearly all black: gradient ~0.
