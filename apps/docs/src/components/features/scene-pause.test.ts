@@ -4,8 +4,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createScenePause } from './scene-pause';
 
-// Stand-in controls that track the play state the way Motion's do, and
-// finish when the test says so.
 function fakeControls() {
   let finish = () => {};
   const finished = new Promise<void>((resolve) => {

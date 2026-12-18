@@ -16,8 +16,6 @@ describe('createHeroPause', () => {
     expect(heroPause.isPaused()).toBe(false);
   });
 
-  // A playing favorite and a feature card's story can overlap, and the
-  // first to stop must not resume the hero under the other.
   it('keeps the hero paused until every pause is released', () => {
     const heroPause = createHeroPause();
     const releaseFavorite = heroPause.pause();
