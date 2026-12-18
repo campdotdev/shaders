@@ -1,9 +1,6 @@
 import { expect, test } from './fixtures';
 import { waitForShader } from './helpers';
 
-// The page starts on Ember. The visual harness pauses motion, so Swells
-// skips the intro and shows the finished surface as in the Gallery poster.
-// Grain can drift across SwiftShader builds, as in grain.spec.ts.
 const MAX_DIFF_PIXEL_RATIO = 0.05;
 
 test('Drift composition — every preset, on WebGL2', async ({ page }) => {
@@ -25,7 +22,6 @@ test('Drift composition — every preset, on WebGL2', async ({ page }) => {
   });
 
   for (const preset of ['Dusk', 'White sands', 'Silk']) {
-    // Each preset remounts VisualTestPause. Wait for its own ready signal.
     await page.evaluate(() => {
       (window as unknown as { __shadersTestReady?: boolean }).__shadersTestReady = false;
     });

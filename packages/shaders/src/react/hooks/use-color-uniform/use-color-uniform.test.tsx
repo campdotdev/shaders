@@ -8,8 +8,6 @@ import { FrameScheduler } from '../../../engine.js';
 import { ShaderContext } from '../../context/shader-context.js';
 import { useColorUniform } from './use-color-uniform.js';
 
-// The context value is made once, as ShaderScene's is, so a rerender keeps
-// its identity.
 const makeWrapper = (scheduler: FrameScheduler) => {
   const value = { scheduler } as unknown as React.ContextType<typeof ShaderContext>;
 
@@ -45,9 +43,6 @@ describe('useColorUniform', () => {
     }
   });
 
-  // The material captures the uniform when it compiles, so a new color has to
-  // land in the same node, and a static scene has to be asked for a frame or
-  // it keeps showing the old color.
   it('writes a new color into the same uniform, and requests a render', () => {
     const scheduler = new FrameScheduler();
 

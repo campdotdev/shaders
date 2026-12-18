@@ -1,8 +1,5 @@
 'use client';
 
-// Bridges the scene's cursor and frame loop to a displacement texture.
-// The texture updates inside a pre-pass, so the scene samples the new state
-// and ShaderMonitor includes the simulation in its GPU measurement.
 import { useEffect, useMemo } from 'react';
 
 import { oneMinus, texture, uniform, uv, vec2 } from 'three/tsl';
@@ -24,9 +21,6 @@ import { useStaticSceneHint } from '../../react/hooks/use-static-hint/use-static
 import type { CursorSmudgeProps } from './cursor-smudge.js';
 import { createSmudgeField } from './field.js';
 
-// Longest a stroke's first frame of travel counts for, in seconds: one
-// frame at 60 Hz. Longer lets a fast first move after the scene parks pull
-// harder than the same move mid-stroke; shorter makes it pull softer.
 const STROKE_START_SECONDS = 1 / 60;
 
 export function CursorSmudgeShader({
@@ -44,10 +38,6 @@ export function CursorSmudgeShader({
 
   useStaticSceneHint(true);
 
-  // ---- Read displacement when the Sources are sampled
-  // Pass coordinates start at the top-left; the field starts at the
-  // bottom-left, so flip y both when reading and when applying the vector.
-  // Subtract the pull: to move the image right, show the pixel to the left.
   useBasePassUv(
     (coordinate) => {
       const pull = fieldTexture.uv(vec2(coordinate.x, oneMinus(coordinate.y))).rg;
@@ -59,7 +49,6 @@ export function CursorSmudgeShader({
     [fieldTexture, aspect, strengthUniform, active],
   );
 
-  // ---- Create, drive, and dispose together for Strict Mode
   useEffect(() => {
     if (!context) return;
     const { scheduler } = context;
@@ -75,9 +64,6 @@ export function CursorSmudgeShader({
     let pendingRecoveryDelta = 0;
     let recovering = decayUniform.value > 0;
 
-    // A pointer boundary ends a pointer stroke, but not a scripted one. The
-    // Input has already moved past a gathered scripted segment, so dropping
-    // it here would leave a gap in the scripted path.
     const endStroke = () => {
       previous = null;
       inside = false;
@@ -90,9 +76,6 @@ export function CursorSmudgeShader({
     canvas.addEventListener('pointerleave', endStroke);
     canvas.addEventListener('pointercancel', endStroke);
 
-    // Reset at the actual boundary, not after eased presence reaches zero.
-    // A move back onto the canvas seeds a new stroke instead of joining it
-    // to the last exit point, even if both events arrive between frames.
     const stopMoves = input.onMove(() => {
       const currentInside = input.isInside();
 
@@ -109,20 +92,13 @@ export function CursorSmudgeShader({
     });
     const stopMotion = motion.subscribe(() => scheduler.requestRender());
 
-    // The scene renders before child scheduler clients. Gather input here
-    // for the next draw; do the GPU work only inside its timed pre-pass.
     const gather = ({ delta }: SchedulerTick) => {
       const current = inside ? input.getTarget() : null;
 
       pendingStroke = readStroke(input, previous, current);
       previous = current;
-      // A parked scene's first tick reports the whole sleep as its delta,
-      // but the travel it carries took about one frame. Without the cap, the
-      // field's speed limit would see a slow move and let a fast one through.
       pendingDelta = pendingStroke && !stroking ? Math.min(delta, STROKE_START_SECONDS) : delta;
       stroking = pendingStroke !== null;
-      // A held smudge can sleep for minutes. When recovery is enabled,
-      // start its clock now instead of applying the time spent asleep.
       pendingRecoveryDelta = recovering ? delta : 0;
       recovering = decayUniform.value > 0;
       if (pendingStroke || (decayUniform.value > 0 && !field.atRest)) scheduler.requestRender();
@@ -149,9 +125,6 @@ export function CursorSmudgeShader({
       active.value = current && strengthUniform.value > 0 && scale > 0 ? 1 : 0;
       if (current) fieldTexture.value = current;
     });
-    // A resize clears the field, and the scene redraws it before the next
-    // gather. Drop the stroke gathered for the old field, so the redraw
-    // leaves the new field clear and the next stroke starts afresh.
     const stopResize = onBoxResize(context.canvasSize, (width, height) => {
       pendingStroke = null;
       stroking = false;
@@ -175,8 +148,6 @@ export function CursorSmudgeShader({
       motion.dispose();
       field.dispose();
       active.value = 0;
-      // A parked scene still shows the last smudged frame. Draw once more
-      // so a held distortion leaves the canvas with the effect.
       scheduler.requestRender();
     };
   }, [context, fieldTexture, active, strengthUniform, radiusUniform, decayUniform]);

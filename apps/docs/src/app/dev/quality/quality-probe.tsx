@@ -1,8 +1,5 @@
 'use client';
 
-// Compare scene quality on the same frame of Drift.
-// Track renderer identity separately from the canvas dimensions
-// so a rebuild is visible even on a display where the cap has no effect.
 import { useEffect, useRef, useState } from 'react';
 
 import { type ShaderSceneProps, useShaderContext } from '@camp-dev/shaders';
@@ -21,8 +18,6 @@ const levels = [
   { quality: 'eco', label: 'Eco', cap: 1 },
 ] as const;
 const presets = presetNames(drift);
-
-// ---- Observe the current renderer without causing another render
 
 const rendererIds = new WeakMap<object, number>();
 let nextId = 0;
@@ -59,8 +54,6 @@ function Readout() {
 
   return <output className={styles.readout} ref={label} />;
 }
-
-// ---- Keep the stack mounted while changing one input at a time
 
 export default function QualityProbe() {
   const [quality, setQuality] = useState<Quality>('high');

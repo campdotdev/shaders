@@ -1,18 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-/**
- * The docs sidebar is sticky under a header and banner that scroll away, so
- * a reader reaches its lower groups by scrolling the window until the nav
- * pins. Navigating from a row must not undo that: the group the reader
- * clicked in stays on screen, and the new page still opens at its top. The
- * tree also fades whichever edge has more rows past it (SHA-154), and only
- * that edge.
- */
-
 const sidebar = 'nav[aria-label="Docs"]';
 
-// Short enough that the sidebar's last group starts below the fold and the
-// nav has to pin before the last row comes into view.
 test.use({ viewport: { width: 1280, height: 720 } });
 
 test('the sidebar fades only the edges with more tree beyond them', async ({ page }) => {
@@ -30,8 +19,6 @@ test('the sidebar fades only the edges with more tree beyond them', async ({ pag
   await expect(fadeStart).toHaveCSS('opacity', '0');
   await expect(fadeEnd).toHaveCSS('opacity', '1');
 
-  // Half the scroll range, not half the height: the tree is about twice
-  // the cap, so half its height would land inside the 16px end threshold.
   await viewport.evaluate((element) =>
     element.scrollTo({ top: (element.scrollHeight - element.clientHeight) / 2 }),
   );

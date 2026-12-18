@@ -1,19 +1,3 @@
-/**
- * The component taxonomy: which leaf group each component category belongs
- * to, which tier each group sits in, and how to fold a flat list of catalog
- * records into that tree. components.ts stores one category per component
- * and this file owns everything else, so adding a group is one entry here.
- * The sidebar, prev and next paging, and breadcrumbs all read the tree this
- * builds. The decision record is the "Component taxonomy" document in Linear.
- */
-
-// ---- The table ----
-
-/* Tuple order is the curated order: Sources before Effects before Motion,
-   and within a tier the simpler groups first. Motion has no shipped group
-   yet, so it is not listed; a tier appears here when its first group does.
-   The records beside the tuples are typed so a slug cannot be added to one
-   without the other. */
 const TIER_SLUGS = ['sources', 'effects'] as const;
 
 type TierSlug = (typeof TIER_SLUGS)[number];
@@ -49,8 +33,6 @@ export const CATEGORIES: Record<CategorySlug, { label: string; tier: TierSlug }>
   cursor: { label: 'Cursor', tier: 'effects' },
 };
 
-// ---- The tree ----
-
 export interface TaxonomyGroup<Record> {
   slug: CategorySlug;
   label: string;
@@ -63,11 +45,6 @@ export interface TaxonomyTier<Record> {
   groups: Array<TaxonomyGroup<Record>>;
 }
 
-/**
- * Folds records into tiers of groups. Tiers and groups keep the table's
- * order, records sort alphabetically by label inside their group, and a
- * group or tier with nothing in it is left out rather than rendered empty.
- */
 export function groupByTaxonomy<Record extends { category: CategorySlug; label: string }>(
   records: readonly Record[],
 ): Array<TaxonomyTier<Record>> {
@@ -93,9 +70,6 @@ export function groupByTaxonomy<Record extends { category: CategorySlug; label: 
   return tiers;
 }
 
-/** The tree's records in reading order: tier by tier, group by group. Prev
- * and next paging walks this so a reader steps through the sidebar top to
- * bottom. */
 export function flattenTaxonomy<Record>(tiers: ReadonlyArray<TaxonomyTier<Record>>): Record[] {
   return tiers.flatMap((tier) => tier.groups.flatMap((group) => group.items));
 }

@@ -1,6 +1,3 @@
-# Flight Deck reads this file when it builds, checks, or watches a pull request.
-# The Flight Deck README explains each field.
-
 [labels]
 bug = "flight-bug"
 feature = "flight-feature"

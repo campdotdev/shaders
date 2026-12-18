@@ -26,7 +26,6 @@ describe('fbm', () => {
     const noiseValue = fractalNoise(uv(), { fold });
 
     expect(noiseValue).toBeDefined();
-    // Chainable — consumers immediately .add()/.mul() the result.
     expect(typeof noiseValue.mul).toBe('function');
   });
 
@@ -50,9 +49,6 @@ describe('fbm', () => {
     expect(noiseValue).toBeDefined();
   });
 
-  // The octave loop unrolls in JavaScript at build time, so a bad count must
-  // throw instead of silently mis-building — or, for Infinity and huge finite
-  // counts (which unroll an enormous shader graph), hanging the tab.
   it.each([0, -1, 2.5, Number.NaN, Number.POSITIVE_INFINITY, 13, 1000])(
     'rejects octaves=%s',
     (octaves) => {
@@ -66,10 +62,6 @@ describe('fbm', () => {
     expect(noiseValue).toBeDefined();
   });
 
-  // A negative gain can cancel the normalizing amplitude sum to zero
-  // (gain -1 over 2 octaves: 1 + (-1) = 0), leaving the final divide
-  // non-finite or undefined — so numeric gain must be a finite
-  // non-negative number.
   it.each([-1, -0.5, Number.NaN, Number.POSITIVE_INFINITY])('rejects gain=%s', (gain) => {
     expect(() => fractalNoise(uv(), { gain })).toThrow(/gain/);
   });

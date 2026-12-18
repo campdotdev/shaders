@@ -62,7 +62,6 @@ describe('useStaticSceneHint', () => {
   });
 
   it('does not call requestRender on render when isStatic is unchanged', () => {
-    // Sanity: the hook does not spuriously call requestRender on every render.
     const scheduler = new FrameScheduler();
     const requestRender = vi.spyOn(scheduler, 'requestRender');
     const { rerender } = renderHook(({ isStatic }) => useStaticSceneHint(isStatic), {

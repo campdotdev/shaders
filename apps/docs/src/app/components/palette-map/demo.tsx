@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * PaletteMap demo island: the interactive slice of the PaletteMap page —
- * control store, shader preview, and control panel for the palette, the cell
- * size, and the dither's spread. The shared components/[slug] template
- * renders this between its static header and prose sections.
- */
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -27,7 +21,6 @@ import { INITIAL, MAX_COLORS, MIN_COLORS, type PaletteMapParams } from './params
 
 const PaletteMapScene = dynamic(() => import('./scene'), { ssr: false });
 
-/** A new color clones the last one in the list so the addition is visible. */
 const createColor = (colors: readonly string[]): string =>
   colors[colors.length - 1] ?? 'oklch(0.9 0.12 90)';
 
@@ -46,7 +39,6 @@ function PaletteMapDemo() {
   );
 }
 
-/** The panel's controls without the panel around them. */
 function PaletteMapFields() {
   return (
     <>

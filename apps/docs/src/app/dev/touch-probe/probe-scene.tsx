@@ -1,9 +1,5 @@
 'use client';
 
-// Real-device probe for scroll push (SHA-225): two Reactive-card-sized
-// scenes of LiquidGradient under CursorRipple in a page that scrolls. The
-// top one has `scrollPush` on, and a recorder (./push-recorder.tsx) logs each
-// contact for the report; the bottom one keeps today's touch behavior.
 import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { CursorRipple, LiquidGradient, ShaderScene } from '@camp-dev/shaders';
@@ -12,11 +8,8 @@ import styles from './probe.module.css';
 import { type PushContactRecord, type PushPhase, PushRecorder } from './push-recorder';
 import { formatPushContact } from './report';
 
-/** Most contacts the report keeps, oldest dropped first. */
 const MAX_CONTACTS = 60;
 
-// The renderer picks WebGPU when the page can reach it, which needs a secure
-// context, and falls back to WebGL2 otherwise.
 const describeDevice = () =>
   [
     navigator.userAgent,
@@ -32,7 +25,6 @@ export default function ProbeScene() {
   const [lines, setLines] = useState<string[]>([]);
   const [taps, setTaps] = useState(0);
   const [inputPushes, setInputPushes] = useState({ starts: 0, ends: 0 });
-  // Set once the top scene has drawn, so a test knows its input is live.
   const [ready, setReady] = useState(false);
   const [device] = useState(describeDevice);
   const reportRef = useRef<HTMLTextAreaElement>(null);
@@ -55,9 +47,6 @@ export default function ProbeScene() {
     [device, pushCount, lines],
   );
 
-  // The page may be served over plain HTTP on the local network, where the
-  // clipboard API does not exist, so selecting the text for the system copy
-  // menu is the one way that works everywhere.
   const selectReport = () => {
     reportRef.current?.focus();
     reportRef.current?.select();

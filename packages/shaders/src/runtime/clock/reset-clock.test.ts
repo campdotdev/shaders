@@ -3,9 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import { holdRendererClock, resetRendererClock } from './reset-clock.js';
 
-// Build a minimal object shaped like the internal slice of WebGPURenderer the
-// util reaches into. Cast through unknown because the real `_nodes`/`nodeFrame`
-// fields are not part of three's public type.
 function makeRenderer(nodeFrame: unknown): WebGPURenderer {
   return { _nodes: { nodeFrame } } as unknown as WebGPURenderer;
 }
@@ -37,9 +34,6 @@ describe('resetRendererClock', () => {
 });
 
 describe('holdRendererClock', () => {
-  // three's own animation loop advances nodeFrame.time on every animation
-  // frame, rendering or not, so a paused scene's clock keeps running. The
-  // hold puts it back to the time it was taken at.
   it('sets time back to where it was held', () => {
     const nodeFrame = { time: 12.5, deltaTime: 0.016, lastTime: 12_484 };
     const restore = holdRendererClock(makeRenderer(nodeFrame));
@@ -52,9 +46,6 @@ describe('holdRendererClock', () => {
     expect(nodeFrame.deltaTime).toBe(0);
   });
 
-  // three's loop stops while the tab is hidden, so its lastTime goes stale,
-  // and its next tick would add the whole hidden gap. Clearing lastTime
-  // makes that tick measure from itself.
   it('clears lastTime, so three adds no time on its next tick', () => {
     const nodeFrame = { time: 12.5, deltaTime: 0.016, lastTime: 12_484 };
     const restore = holdRendererClock(makeRenderer(nodeFrame));

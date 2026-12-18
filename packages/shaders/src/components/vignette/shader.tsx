@@ -1,9 +1,5 @@
 'use client';
 
-// The vignette's GPU half: a post-process pass that measures each pixel's
-// distance from a focal point and blends the already-rendered image toward
-// `color` as that distance grows. The wrapper (./vignette.tsx) supplies the
-// props; the engine's mixColor() does the color-space-aware blending.
 import { length, smoothstep, uv, vec2, vec4 } from 'three/tsl';
 
 import { mixColor } from '../../engine.js';
@@ -19,34 +15,12 @@ import { useColorUniform } from '../../react/hooks/use-color-uniform/use-color-u
 import { usePostProcessPass } from '../../react/hooks/use-overlay-pass/use-overlay-pass.js';
 
 export interface VignetteShaderProps {
-  /**
-   * Overlay strength toward the edges. 0 = no vignette, 1 = full `color` at
-   * the edge. Accepts a static value or an animation signal.
-   */
   intensity: AnimatableProp<number>;
-  /**
-   * How gradually the vignette ramps in, as a fraction of `radius`.
-   * 0 = a hard ring at `radius`; 1 = feathers all the way from the center.
-   * Accepts a static value or an animation signal.
-   */
   feather: AnimatableProp<number>;
-  /**
-   * Vignette center, 0..1 across the canvas; `[0.5, 0.5]` is centered and
-   * `[0, 0]` is the top-left corner. Pass `"cursor"` to follow the pointer.
-   * Accepts a static value or an animation signal.
-   */
   center: PositionProp;
-  /**
-   * Normalized distance from `center` at which the vignette reaches full
-   * strength. Smaller values close the vignette in sooner.
-   * Accepts a static value or an animation signal.
-   */
   radius: AnimatableProp<number>;
-  /** Color blended in toward the edges (hex, `oklch()`, or `oklab()`). */
   color: string;
-  /** Color space the overlay blend is computed in. */
   colorSpace: ColorSpace;
-  /** Hue arc for cylindrical color spaces (oklch/lch/hsl/hsv); inert otherwise. */
   hueInterpolation: HueInterpolation;
 }
 
@@ -59,57 +33,27 @@ export function VignetteShader({
   colorSpace,
   hueInterpolation,
 }: VignetteShaderProps) {
-  // The three animated dials live in uniforms (values the CPU can update
-  // each frame without rebuilding the shader), tracking either a static
-  // number or an animation signal.
   const intensityUniform = useAnimatableUniform(intensity);
   const featherUniform = useAnimatableUniform(feather);
   const radiusUniform = useAnimatableUniform(radius);
 
   const centerUniform = useAnimatablePoint(center);
 
-  // The color rides one stable uniform, so a color change never re-registers
-  // the pass.
   const colorUniform = useColorUniform(color);
 
-  // ---------------------------------------------
-  // Track the canvas aspect ratio
-  // ---------------------------------------------
-  // The distance math below needs width/height to keep the vignette
-  // circular. useAspectUniform keeps the ratio current across resizes.
   const aspectNode = useAspectUniform();
 
-  // ---------------------------------------------
-  // The pass: distance -> mask -> blend
-  // ---------------------------------------------
-  // A post-process pass: the callback receives each already-rendered pixel
-  // (`input`, rgba) and returns a replacement.
   usePostProcessPass(
     (input) => {
-      // How far is this pixel from the focal point? uv() is the pixel's
-      // 0..1 position on the canvas. Multiplying the horizontal offset by
-      // width/height converts it into the same units as the vertical offset
-      // — without that, length() would measure an ellipse stretched to the
-      // canvas shape instead of a circle.
       const aspect = aspectNode;
       const centered = uv().sub(centerUniform);
       const corrected = vec2(centered.x.mul(aspect), centered.y);
       const distance = length(corrected);
 
-      // Where the fade begins. oneMinus() flips the 0..1 feather dial:
-      // feather 0 puts the start at radius itself (zero-width band — a hard
-      // ring), feather 1 puts it at the focal point (the fade spans the
-      // whole radius). smoothstep then eases 0 -> 1 across that band, so the
-      // mask is 0 inside featherStart, 1 past radius, and an S-curve in
-      // between. Intensity scales the whole mask: the blend amount per
-      // pixel, 0 = untouched, 1 = fully `color` at the edge.
       const featherStart = radiusUniform.mul(featherUniform.oneMinus());
       const mask = smoothstep(featherStart, radiusUniform, distance);
       const factor = mask.mul(intensityUniform);
 
-      // Blend the upstream pixel toward `color` inside the chosen color space,
-      // following `hueInterpolation`'s arc for cylindrical spaces. mixColor works
-      // on linear vec3, so blend rgb and carry the original alpha through.
       const blended = mixColor(input.rgb, colorUniform, factor, colorSpace, hueInterpolation);
 
       return vec4(blended, input.a);

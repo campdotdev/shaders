@@ -24,13 +24,8 @@ const QUOTED_TAG_END =
   '<svg aria-label="a > b" viewBox="0 0 24 24"><rect width="24" height="24"/></svg>';
 const NOT_SVG = '<div>not an svg</div>';
 
-// The inner square a box is fitted into, once the mip gutter is taken off
-// both sides of the tile.
 const INNER = MARK_TILE_SIZE - MARK_TILE_PADDING * 2;
 
-// The plan is the pure step between markup strings and the atlas: it reads
-// each mark's box and decides where in one shared texture the mark will be
-// drawn. Nothing here touches an image, so it runs in plain Vitest.
 describe('planMarkTiles', () => {
   it('reads the box from the viewBox', () => {
     const plan = planMarkTiles([TRIANGLE]);
@@ -69,7 +64,6 @@ describe('planMarkTiles', () => {
   it('keeps a non-square box at its aspect, longer side filling the frame, centered', () => {
     const plan = planMarkTiles([WIDE, TALL]);
 
-    // 48x24 scales to 96x48 and sits 24 down from the frame's top.
     expect(plan.entries[0]).toMatchObject({
       rect: {
         x: MARK_TILE_PADDING,
@@ -78,7 +72,6 @@ describe('planMarkTiles', () => {
         height: INNER / 2,
       },
     });
-    // 10x30 scales to 32x96 and sits 32 in from the frame's left, in tile 1.
     expect(plan.entries[1]).toMatchObject({
       rect: {
         x: MARK_TILE_SIZE + MARK_TILE_PADDING + INNER / 3,
@@ -101,7 +94,6 @@ describe('planMarkTiles', () => {
     const marks = [1, 2, 3, 4, 5].map((size) => `<svg viewBox="0 0 ${size} ${size}"></svg>`);
     const plan = planMarkTiles(marks);
 
-    // Five tiles: three columns, two rows, the last row half empty.
     expect(plan).toMatchObject({ width: MARK_TILE_SIZE * 3, height: MARK_TILE_SIZE * 2 });
     expect(plan.entries[4]).toMatchObject({ column: 1, row: 1 });
     expect(plan.entries[4]).toMatchObject({
@@ -117,16 +109,12 @@ describe('planMarkTiles', () => {
       throw new Error('both marks should have tiles');
     }
 
-    // Both boxes are square, so each rectangle fills its tile's inner
-    // square, and the gap between them is exactly the two gutters.
     expect(right.rect.x - (left.rect.x + left.rect.width)).toBe(MARK_TILE_PADDING * 2);
     expect(left.rect.x).toBe(MARK_TILE_PADDING);
     expect(plan.width - (right.rect.x + right.rect.width)).toBe(MARK_TILE_PADDING);
   });
 
   it('caps the mip level at the one whose half-texel is the gutter', () => {
-    // The shader clamps its reads here; the gutter is what makes that level
-    // safe, so the two must move together.
     expect(2 ** MARK_TILE_MAX_MIP_LEVEL).toBe(MARK_TILE_PADDING * 2);
     expect(Number.isInteger(MARK_TILE_MAX_MIP_LEVEL)).toBe(true);
   });

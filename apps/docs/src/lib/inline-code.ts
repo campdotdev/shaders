@@ -1,10 +1,3 @@
-/**
- * Splits prose that uses Markdown backticks for code spans into segments, so
- * a component can render the spans as <code>. The props table's descriptions
- * come straight from registry JSDoc, which writes `oklch()` and `center` in
- * backticks.
- */
-
 interface InlineSegment {
   code: boolean;
   text: string;

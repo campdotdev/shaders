@@ -8,10 +8,6 @@ import { PREVIEW_FPS } from '@/lib/preview-fps';
 
 import { INITIAL, type RibbonParams } from './params';
 
-// The paper under the ribbon in ink mode: an off-white that darkens a
-// little toward the bottom. Ink needs something light beneath it to show,
-// and the page behind the canvas is dark. Hoisted so the array is the same
-// one on every render.
 const PAPER = [{ color: 'oklch(0.97 0.012 90)' }, { color: 'oklch(0.92 0.02 90)' }];
 
 export default function RibbonScene({
@@ -44,9 +40,6 @@ export default function RibbonScene({
         wavelength={params.wavelength}
         width={params.width}
       />
-      {/* Bloom spreads the light of the knots, which pass 1, into a haze.
-          Glow mode only: in ink mode the paper is the brightest thing in
-          the scene, and it would bloom instead of the ribbon. */}
       {params.mode === 'glow' ? <Bloom /> : null}
       {children}
     </ShaderScene>

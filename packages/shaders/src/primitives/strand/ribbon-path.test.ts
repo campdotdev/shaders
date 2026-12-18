@@ -38,8 +38,6 @@ describe('ribbonPath', () => {
     expect(nodes.nearSide).toBeDefined();
   });
 
-  // extrudeStrand reads a path at three points along the strand. Wrapping
-  // ribbonPath in a StrandPath is how the Ribbon and a Mode 2 user draw it.
   it('fits extrudeStrand as a path', () => {
     const time = uniform(0);
     const strand = extrudeStrand(

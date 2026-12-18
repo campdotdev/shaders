@@ -19,7 +19,6 @@
   height: 100vh;
 }
 
-/* The Reactive card's window: 312 by 309 CSS pixels. */
 .frame {
   position: relative;
   width: 312px;
@@ -29,8 +28,6 @@
   overflow: hidden;
 }
 
-/* Read-only label over the scene. It takes no touches, so a finger on it
-   lands on the canvas. */
 .badge {
   position: absolute;
   top: 8px;
@@ -44,7 +41,6 @@
   pointer-events: none;
 }
 
-/* White text on lime-300 reads at 3.2:1, under AA for 12px. Black reads at 4.9:1. */
 .badge[data-phase='down'] {
   background: var(--lime-300);
   color: var(--black);
@@ -58,8 +54,6 @@
   background: var(--gray-500);
 }
 
-/* A real control over the scene: a tap on it must stay a tap, and a swipe
-   starting on it must scroll. */
 .overlayButton {
   position: absolute;
   right: 8px;

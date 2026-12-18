@@ -1,11 +1,5 @@
 'use client';
 
-// Debug overlay: a small corner readout of the enclosing scene's frame rate,
-// GPU time per frame, and tick count, each averaged over 500ms windows. The
-// fps stalls and the tick counter freezes when the scene goes idle, and the
-// GPU time settles on the scene's last frames. GPU time can show a nearly
-// full GPU while fps still reads 60, and the monitor turns the scene's GPU
-// timing on only while it is mounted.
 import { type CSSProperties, useContext, useEffect, useRef, useState } from 'react';
 
 import { ShaderContext } from '../../context/shader-context.js';
@@ -32,8 +26,6 @@ const baseStyle: CSSProperties = {
   whiteSpace: 'pre',
 };
 
-// How long each fps and GPU average runs, in milliseconds. Longer reads
-// steadier, and shorter shows a spike sooner.
 const WINDOW_MILLISECONDS = 500;
 
 export interface ShaderMonitorProps {
@@ -53,26 +45,17 @@ export function ShaderMonitor({ anchor = 'top-right' }: ShaderMonitorProps) {
 
   useEffect(() => {
     if (!shaderContext) return;
-    // GPU frame times arrive a frame or two after their draw, whenever the
-    // GPU hands them back, so they collect here and the fps window averages
-    // them. The average is null until the first window with a frame time
-    // closes.
     const gpuAccumulator: {
       totalMilliseconds: number;
       frames: number;
       milliseconds: number | null;
     } = { totalMilliseconds: 0, frames: 0, milliseconds: null };
-    // A window with no frame time keeps the last average.
     const closeGpuWindow = () => {
       if (gpuAccumulator.frames === 0) return;
       gpuAccumulator.milliseconds = gpuAccumulator.totalMilliseconds / gpuAccumulator.frames;
       gpuAccumulator.totalMilliseconds = 0;
       gpuAccumulator.frames = 0;
     };
-    // An idle scene stops ticking, so the frame times of its last draws
-    // arrive after its last tick, and no tick closes their window. Each frame
-    // time pushes this timeout back, so it fires only once a window passes
-    // with none arriving, and then it closes the window.
     let quietTimeout: ReturnType<typeof setTimeout> | undefined;
     const stopGpuTiming = shaderContext.timeGpu((frameMilliseconds) => {
       gpuAccumulator.totalMilliseconds += frameMilliseconds;
@@ -107,8 +90,6 @@ export function ShaderMonitor({ anchor = 'top-right' }: ShaderMonitorProps) {
     };
 
     shaderContext.scheduler.add(schedulerTickHandler);
-    // An idle scene draws nothing until something asks, so ask it for one
-    // frame to time. A scene that is still animating ignores the request.
     shaderContext.scheduler.requestRender();
 
     return () => {
@@ -130,10 +111,6 @@ export function ShaderMonitor({ anchor = 'top-right' }: ShaderMonitorProps) {
     <div data-testid="shaders-monitor" style={{ ...baseStyle, ...anchorStyle[anchor] }}>
       <span data-testid="shaders-monitor-fps">fps: {stats.fps || '—'}</span>
       {'\n'}
-      {/* A dash until a frame time arrives, and for good where the scene
-        cannot time its passes (its batches of GPU draws): the WebGL2
-        fallback, or an adapter without timestamp queries, the GPU feature
-        that records when a pass starts and ends. */}
       <span data-testid="shaders-monitor-gpu">
         gpu: {stats.gpuMilliseconds === null ? '—' : `${stats.gpuMilliseconds.toFixed(2)} ms`}
       </span>

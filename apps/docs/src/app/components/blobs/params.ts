@@ -24,8 +24,6 @@ export interface Params {
 export const MIN_STOPS = 2;
 export const MAX_STOPS = 5;
 
-// Values mirror the component defaults in registry/blobs/blobs.tsx — keep
-// the two in sync.
 export const INITIAL: Params = {
   count: 8,
   size: 0.6,

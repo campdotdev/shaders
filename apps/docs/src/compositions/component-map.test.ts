@@ -1,11 +1,3 @@
-/**
- * Keeps the component map in step with the docs' own list of components.
- * The map imports every component, which loads three/webgpu, and the docs'
- * vitest runs in plain Node, where three throws at module load. So the test
- * reads the map's source with the TypeScript compiler, the way props.ts
- * reads the component wrappers, and compares its keys with each catalog
- * record's componentName, which content/catalog.ts derives from the slug.
- */
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';

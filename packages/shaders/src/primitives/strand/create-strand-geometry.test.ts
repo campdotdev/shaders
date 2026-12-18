@@ -9,9 +9,7 @@ describe('createStrandGeometry', () => {
   it('allocates two vertices per sample and two triangles per segment', () => {
     const geometry = createStrandGeometry({ strands: 3, samples: 5 });
 
-    // 3 strands x 5 samples x 2 sides.
     expect(geometry.getAttribute('strandAlong').count).toBe(30);
-    // 3 strands x 4 segments x 2 triangles x 3 corners.
     expect(geometry.getIndex()?.count).toBe(72);
   });
 
@@ -61,13 +59,7 @@ describe('createStrandGeometry', () => {
     const geometry = createStrandGeometry({ strands: 2, samples: 3 });
     const index = Array.from(geometry.getIndex()!.array);
 
-    // First segment of the first strand: vertices 0 and 1 are the two sides
-    // of sample 0, and 2 and 3 the two sides of sample 1. Each triangle's
-    // corners run counter-clockwise once extrudeStrand has placed them, so
-    // three draws them as facing the viewer.
     expect(index.slice(0, 6)).toEqual([0, 2, 1, 2, 3, 1]);
-    // The first strand owns vertices 0 to 5 and the second 6 to 11. No
-    // triangle bridges the two.
     expect(Math.max(...index.slice(0, 12))).toBe(5);
     expect(Math.min(...index.slice(12))).toBe(6);
   });

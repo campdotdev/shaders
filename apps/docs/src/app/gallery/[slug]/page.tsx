@@ -1,11 +1,3 @@
-/**
- * One composition's page at /gallery/<slug>: its title, description, and
- * Copy React over the composition and its Customize panel in the demo
- * layout. The registry (compositions/index.ts) supplies the static params
- * and every word on the page. The library defaults for each entry's
- * component are read here, at build, because props.ts reads the component
- * sources from disk, and the island seeds its store from them.
- */
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
@@ -14,8 +6,6 @@ import { PageActions } from '@/components/page-actions/page-actions';
 import { COMPOSITIONS, findComposition } from '@/compositions';
 import { readCompositionDefaults } from '@/compositions/read-defaults';
 
-// The component pages' header styles, so the two kinds of page share one
-// header until the author designs the Gallery.
 import styles from '../../components/[slug]/page.module.css';
 import { CompositionIsland } from './composition-island';
 
@@ -46,8 +36,6 @@ export default async function CompositionPage({ params }: PageProps) {
 
   return (
     <article>
-      {/* The header's Copy React reads the island's store through this
-          provider; see the copy source in controls/context.tsx. */}
       <CopySourceProvider>
         <header className={styles.header}>
           <div className={styles.heading}>

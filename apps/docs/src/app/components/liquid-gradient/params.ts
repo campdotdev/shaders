@@ -23,8 +23,6 @@ export interface Params {
 export const MIN_STOPS = 1;
 export const MAX_STOPS = 6;
 
-// Values mirror the component defaults in liquid-gradient.tsx. Keep the two
-// in sync.
 export const INITIAL: Params = {
   angle: 0,
   repeat: 2,

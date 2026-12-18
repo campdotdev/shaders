@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * Grain demo island: the interactive slice of the Grain page — control
- * store, shader preview, and control panel for the noise's intensity,
- * animation speed, and blend mode. The shared components/[slug] template
- * renders this between its static header and prose sections.
- */
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -31,11 +25,6 @@ const BLEND_OPTIONS = [
   { label: 'Subtractive', value: 'subtractive' },
 ] as const;
 
-/**
- * Reads the live params and renders the scene. Split out from the island so
- * it subscribes to the store on its own — the island component itself never
- * re-renders during a drag, only this and the moved control do.
- */
 function GrainDemo() {
   const params = useSnapshot<GrainParams>();
 
@@ -51,7 +40,6 @@ function GrainDemo() {
   );
 }
 
-/** The panel's controls without the panel around them. */
 function GrainFields() {
   return (
     <>

@@ -6,8 +6,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ShaderContext, type ShaderContextValue, type Slot } from '../../context/shader-context.js';
 import { useSceneRegistration } from './use-scene-registration.js';
 
-// What happened, in order, so a test can check that a frame request follows
-// the registration change it has to draw.
 const events: string[] = [];
 
 afterEach(() => {
@@ -15,8 +13,6 @@ afterEach(() => {
   events.length = 0;
 });
 
-// The hook hands the context to `register` and asks its scheduler for frames,
-// so a scheduler that logs each request stands in for a mounted scene.
 const context = {
   scheduler: {
     requestRender: () => {
@@ -54,8 +50,6 @@ function makeProbe() {
 }
 
 describe('useSceneRegistration', () => {
-  // A registration rebuilds the output material and draws nothing, so a scene
-  // that has parked needs a frame to show it.
   it('asks for a frame after registering', () => {
     const { Probe } = makeProbe();
 
@@ -64,8 +58,6 @@ describe('useSceneRegistration', () => {
     expect(events).toEqual(['register', 'request']);
   });
 
-  // Unregistering rebuilds the material too, and a parked scene would keep
-  // showing the Effect's last frame.
   it('asks for a frame after unregistering', () => {
     const { Probe } = makeProbe();
     const { unmount } = render(<Probe />, { wrapper: Wrapper });
@@ -86,9 +78,6 @@ describe('useSceneRegistration', () => {
     expect(events).toEqual(['unregister', 'request', 'register', 'request']);
   });
 
-  // The scene puts a registration under a slot it has seen back in that
-  // slot's place, so an Effect whose deps change keeps its place in the
-  // stack.
   it('registers again under the same slot when a value in deps changes', () => {
     const { Probe, slots } = makeProbe();
     const { rerender } = render(<Probe mode="a" />, { wrapper: Wrapper });

@@ -8,8 +8,6 @@ import { ShaderContext, type ShaderContextValue } from '../../context/shader-con
 import { useResize } from './use-resize.js';
 
 describe('useResize', () => {
-  // The scene owns the one size signal per canvas, so the hook hands that
-  // signal over on its first render, with no observer of its own.
   it("returns the enclosing scene's size signal", () => {
     const canvasSize: ResizeSignal = {
       get: () => [800, 400, 2] as const,

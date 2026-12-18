@@ -17,14 +17,10 @@ export default function BloomScene({
   params?: BloomParams;
   children?: ReactNode;
 } = {}) {
-  // The scene mounts once the photo has decoded. Until then DemoPoster keeps
-  // showing the poster, which it drops at the scene's first frame.
   const photo = usePhoto(neonMotel);
 
   if (!photo) return null;
 
-  // The glow is sized in canvas heights, not CSS pixels, so the photo covers
-  // the canvas at its own size and needs no frame.
   return (
     <ShaderScene maxFPS={PREVIEW_FPS}>
       <PhotoSource photo={photo} />

@@ -1,9 +1,3 @@
-// @vitest-environment node
-/**
- * The page header's Copy React output. It prints through the composition
- * generator's printer (lib/print-jsx.ts), so a component page and a
- * composition copy the same prop value in the same Prettier shape.
- */
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { format, resolveConfig } from 'prettier';
@@ -12,8 +6,6 @@ import { describe, expect, it } from 'vitest';
 import { formatJsx } from './copy';
 
 async function prettierFormat(source: string): Promise<string> {
-  // A file name beside this one, so Prettier resolves the repo's config and
-  // parses as TSX. Nothing is written there.
   const filepath = join(fileURLToPath(new URL('.', import.meta.url)), 'prettier-check.tsx');
   const options = await resolveConfig(filepath);
 
@@ -49,9 +41,6 @@ describe('formatJsx', () => {
     );
   });
 
-  // MeshGradient's two palettes are an array of arrays, which Prettier
-  // always breaks. The element then breaks one attribute per line, and
-  // `speed` stays on its own line unbroken.
   it("breaks MeshGradient's palettes and keeps its speed on one line", async () => {
     const jsx = formatJsx(
       { componentName: 'MeshGradient' },
@@ -77,12 +66,9 @@ describe('formatJsx', () => {
         '</ShaderScene>',
       ].join('\n'),
     );
-    // Prettier adds the statement's semicolon and leaves the rest alone.
     expect(`${jsx};\n`).toBe(await prettierFormat(jsx));
   });
 
-  // A forced break also breaks everything around it, up to the element,
-  // however short the line would be.
   it.each([
     [
       'an array of arrays',

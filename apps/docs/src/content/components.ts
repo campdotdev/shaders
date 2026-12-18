@@ -1,19 +1,8 @@
-/**
- * One line of description and one taxonomy category per Tier 1 component.
- * This is the docs' own record: the package ships no manifest, and the
- * sidebar, the components index, search, and page order all derive from
- * these two fields plus the slug. The slug doubles as the URL segment and as
- * the folder name under packages/shaders/src/components, which props.ts reads.
- */
 import type { CategorySlug } from './taxonomy';
 
 export interface ComponentMeta {
   description: string;
   category: CategorySlug;
-  /**
-   * Sidebar and page label, when the prettified slug gets an acronym wrong.
-   * Absent for every component whose slug prettifies correctly.
-   */
   label?: string;
 }
 
@@ -165,5 +154,4 @@ export const COMPONENTS = {
   },
 } satisfies Record<string, ComponentMeta>;
 
-/** A component's slug, typed from the keys of COMPONENTS so an unknown slug fails the type check. */
 export type ComponentSlug = keyof typeof COMPONENTS;

@@ -19,8 +19,6 @@ const routes = [
   '/components/vignette',
   '/components/voronoi',
   '/components/wave-lines',
-  // The MDX guides. Their prose links need a cue besides color, which axe's
-  // link-in-text-block rule checks.
   '/getting-started',
   '/cli',
   '/changelog',

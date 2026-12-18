@@ -1,39 +1,5 @@
-/**
- * Brand palette, defined once per color and grouped by color space.
- *
- * Each color const holds its `hex` (sRGB) and `oklch` (wide-gamut) forms side by
- * side, so both live in one place and a new color space is just another key.
- * The `palette` and `paletteOklch` exports at the bottom are thin projections
- * that expose one space at a time — `palette.red[8]` and `paletteOklch.red[8]`
- * are the same color at two saturations. The twelve accent scales themselves
- * live in `./accents`, which is only large enough to be worth its own file.
- *
- * The two forms are the same color at two saturations, not two different colors.
- * Every `oklch` value sits inside Display-P3; each `hex` is that same color
- * refitted to sRGB by shedding chroma at constant lightness and hue. The oklch
- * scales still reach past sRGB (see `limeScale`) — that is the whole point of
- * the wide-gamut demo pickers — they just no longer reach past what a display
- * can actually produce. `ColorInput` always writes `oklch()` strings, so a demo
- * that wants wide-gamut input must bind an `oklch()` string (e.g.
- * `paletteOklch.moss[8]`), not the hex form.
- *
- * Two rules when editing, both load-bearing. Chroma has a ceiling that varies
- * with lightness and hue, and asking for more does not make a color more vivid —
- * the framebuffer clips each channel independently, which drags hue along with
- * it. Before the 2026-07-26 pass, the accent then called `sky.dark` asked for
- * 0.145 chroma where P3 allows 0.109, and clipping landed it 14.7 degrees off
- * its stated hue. So: keep every oklch value inside P3 (`oklchInGamut` from
- * `@camp-dev/shaders` is the check), and derive the hex from it with
- * `oklchToGamut(..., 'srgb')` rather than by clipping.
- */
 import { accents } from './accents';
 
-/**
- * Untinted neutral. This is the scale shaders reach for: a tint here would bias
- * gradient mixing and drag a brand cast into output that should read as neutral.
- * Shares its lightness ladder with `moss`, so `gray[n]` and `moss[n]` are the
- * same brightness and swapping between them never shifts a layout's weight.
- */
 const gray = {
   hex: [
     '#0E0E0E',
@@ -65,18 +31,6 @@ const gray = {
   ],
 } as const;
 
-/**
- * Brand neutral: the same ladder as `gray`, rotated onto the brand hue (120,
- * matching `limeScale`) and given just enough chroma to read as green-tinted
- * without behaving like a color. This is what docs chrome and marketing
- * surfaces use.
- *
- * Chroma holds at 0.020 through the dark and mid range, then tapers to 0 by the
- * lightest step — near white, any chroma reads as a cast rather than a neutral.
- * 0.020 is far inside sRGB everywhere on this ladder (the tightest headroom is
- * 0.039, at the darkest step), so the hex and oklch forms are the same color
- * with no gamut fitting between them.
- */
 const moss = {
   hex: [
     '#0D0F06',
@@ -108,13 +62,11 @@ const moss = {
   ],
 } as const;
 
-/** Page anchor: the brand's green-black. The darkest step of `moss`. */
 const black = {
   hex: moss.hex[0],
   oklch: moss.oklch[0],
 } as const;
 
-/** Page anchor: the brand's off-white. The lightest step of `moss`. */
 const white = {
   hex: moss.hex[11],
   oklch: moss.oklch[11],
@@ -151,13 +103,11 @@ const limeScale = {
   ],
 } as const;
 
-/** Brand chartreuse: the mid-high step of `limeScale`. */
 const brandLime = {
   hex: limeScale.hex[9],
   oklch: limeScale.oklch[9],
 } as const;
 
-/** sRGB / hex projection. Keys match `paletteOklch`. */
 export const palette = {
   black: black.hex,
   white: white.hex,
@@ -179,7 +129,6 @@ export const palette = {
   magenta: accents.magenta.hex,
 } as const;
 
-/** OKLCH / wide-gamut projection. Keys match `palette`. */
 export const paletteOklch = {
   black: black.oklch,
   white: white.oklch,

@@ -1,19 +1,8 @@
-/* Accordion rows for the API Reference section, after the Figma "api section"
-   mock: a rounded header band, then one row per prop with the name, default,
-   and type as chips and a chevron at the far right. Expanding a row adds
-   label-and-content lines beneath it, sharing the 192px first column so the
-   labels sit under the prop names. Base UI provides the open state as data
-   attributes on the trigger and panel, so every state style keys off those. */
-
 .table {
   font-size: var(--font-size-sm);
   line-height: var(--leading-5);
 }
 
-/* ---- Column split shared by the header band and every trigger ---- */
-
-/* The mock fixes the first two columns at 192px and lets the type column
-   take the rest; the chevron rides at the end of the type column. */
 .head,
 .trigger {
   display: grid;
@@ -35,10 +24,6 @@
   border-top: var(--border-width-1) solid var(--white-a5);
 }
 
-/* ---- Collapsed row ---- */
-
-/* Accordion.Header is an h3 for the ARIA pattern; reset the heading font so
-   the row reads as a table row, not a title. */
 .header {
   font: inherit;
 }
@@ -54,17 +39,11 @@
   cursor: pointer;
 }
 
-/* Hover styles are gated to pointing devices: a touch tap fires :hover too,
-   and the fill would then stick on the tapped row. */
 @media (hover: hover) and (pointer: fine) {
   .trigger:hover {
     background: var(--white-a5);
   }
 
-  /* The header band and the first row are both rounded, so hovering that
-     row would show two curves meeting across the gap. Square the corners
-     that touch, on both sides, so the band and the hovered row read as one
-     shape. */
   .head:has(+ .row .trigger:hover) {
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
@@ -75,19 +54,10 @@
     border-top-right-radius: 0;
   }
 
-  /* The hairlines between rows run the full width, so they cut straight
-     across the corners of the hovered fill. Drop the two that touch it: the
-     one above is the hovered row's own border-top, and the one below is the
-     next row's. Clearing the color rather than the border keeps the 1px in
-     the box, so the rows underneath don't jump as the pointer moves down
-     the table. */
   .row:has(.trigger:hover) {
     border-top-color: transparent;
   }
 
-  /* Only while the row is collapsed. Open, the row's bottom edge is the
-     panel's, not the trigger's, so that hairline sits well clear of the
-     curve and is the ordinary divider between two rows. */
   .row:has(.trigger:hover:not([data-panel-open])) + .row {
     border-top-color: transparent;
   }
@@ -98,8 +68,6 @@
   outline-offset: calc(-1 * var(--border-width-2));
 }
 
-/* Every value in the row is a 28px chip in 12px mono. The name is the one
-   accent (lime on the darkest lime); default and type are hairline outlines. */
 .name,
 .default code,
 .type code {
@@ -127,8 +95,6 @@
   border: var(--border-width-1) solid var(--white-a10);
 }
 
-/* Flex cells, so the chip sets the row height with no inline line-box strut
-   around it; that strut is what would push the trigger past 60px. */
 .default,
 .type {
   display: flex;
@@ -136,8 +102,6 @@
   min-width: 0;
 }
 
-/* Long types such as AnimatableProp<readonly [number, number]> clip with an
-   ellipsis here; the expanded panel shows the full text. */
 .type code {
   max-width: 100%;
   overflow: hidden;
@@ -157,14 +121,6 @@
   transform: rotate(180deg);
 }
 
-/* ---- Expanded panel ---- */
-
-/* Base UI measures the panel and exposes its height as a custom property, so
-   the open and close animate as a height change. The starting and ending
-   style attributes are present for one frame at each end of the transition,
-   which is what gives the transition a 0 to start from and to end at.
-   Animating height pays for layout on every frame. That trade is deliberate
-   at 150ms on a panel of a few rows; see docs/development/animation.md. */
 .panel {
   height: var(--accordion-panel-height);
   overflow: hidden;
@@ -176,13 +132,6 @@
   height: 0;
 }
 
-/* Label column matches the prop column above, so "Description", "Type", and
-   "Default" sit under the prop names, each at the top of its content rather
-   than floating mid-way down a multi-line description or a code block. In
-   the mock every cell pads 16px, so rows sit 32px apart and 16px from the
-   edges. Everything in the panel reads at the body size: the mock sets the
-   labels, the description, and the snippets all at 14px on 20px, one step
-   up from the 12px chips in the collapsed row. */
 .details {
   display: grid;
   grid-template-columns: var(--spacing-48) minmax(0, 1fr);
@@ -203,9 +152,6 @@
   color: var(--gray-100);
 }
 
-/* Scoped to the description cell: the code blocks below it carry their own
-   shiki <code> elements that must not pick up the chip treatment. The code
-   keeps the prose size; the fill and border are what set it apart. */
 .description code {
   padding: 0 var(--spacing-1);
   background: var(--code-bg);
@@ -213,10 +159,6 @@
   border-radius: var(--radius-sm);
 }
 
-/* CodeBlock carries its own vertical margin for prose contexts; inside the
-   grid the gap already spaces it. Its size, leading, and padding already
-   match the panel, so the only override is a tighter corner than the
-   standalone block's. */
 .details dd > div {
   margin: 0;
 }
@@ -225,21 +167,11 @@
   border-radius: var(--radius-lg);
 }
 
-/* ---- Narrow layouts ---- */
-
-/* The table sizes to whatever column it's given (a sidebar layout, a
-   narrow window), so the breakpoint is the table's own width, not the
-   viewport's. Below it the table drops to the prop name alone: the band
-   keeps its Props label, a collapsed row is the name and the chevron, and
-   the default and the type wait in the panel, which labels the type and,
-   where the prop has one, the default. */
 .table {
   container-type: inline-size;
 }
 
 @container (width < 40rem) {
-  /* One column, so the band is the Props label over the prop names. The
-     other two headings would title columns that are no longer here. */
   .head {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -258,9 +190,6 @@
     display: none;
   }
 
-  /* The label column doesn't fit beside the content at this width, so each
-     label sits above its cell. The tighter gap ties a label to the cell
-     under it, and the margin before the next term keeps the pairs apart. */
   .details {
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--spacing-2);

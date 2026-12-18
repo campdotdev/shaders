@@ -1,16 +1,11 @@
 'use client';
 
-// Probe for PaletteMap: a gray noise field mapped onto composition 2's
-// six-color heat palette, under an LED wall. The gray Source is what the
-// composition will feed the map, and the wall shows whether each cell lands
-// on exactly one palette color. A slider sets the map's spread.
 import { useState } from 'react';
 
 import { FractalNoise, LedWall, PaletteMap, ShaderScene } from '@camp-dev/shaders';
 
 import { VisualTestPause } from '@/lib/visualTestHooks';
 
-// Composition 2's palette, cold to hot, from SHA-304's rough version.
 const HEAT_COLORS = [
   'oklch(0.99 0 0)',
   'oklch(0.26 0.039 271)',
@@ -20,16 +15,8 @@ const HEAT_COLORS = [
   'oklch(0.61 0.195 31)',
 ];
 
-// Black to white. FractalNoise mixes in OKLab by default, so the field's
-// lightness rises evenly with its noise value.
 const GRAY_STOPS = [{ color: 'oklch(0 0 0)' }, { color: 'oklch(1 0 0)' }];
 
-// Query params, for checking one part by eye: ?map=none drops the palette
-// map to show the gray field, ?wall=none drops the wall to show the map per
-// pixel, and ?spacing=16 sets the wall's cell pitch and the map's pixelSize
-// with it. ?spread=0.5 sets the slider's starting value.
-
-/** A value from the page's query string, or null when it is absent. */
 function query(name: string): string | null {
   return new URLSearchParams(window.location.search).get(name);
 }

@@ -9,10 +9,6 @@ import { ShaderContext, type ShaderContextValue } from '../../react/context/shad
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
 import { createSignal } from '../../react/internal/create-signal.js';
 
-// What FractalNoise asks of the scene when its tilt changes, never what the
-// streaks look like. The look is the demo page and
-// apps/docs-tests/visual/fractal-noise.spec.ts. A fake context hands it a
-// real three Scene, so the test can tell a kept mesh from a rebuilt one.
 beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', () => 0);
   vi.stubGlobal('cancelAnimationFrame', () => {});
@@ -22,7 +18,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** A scene context on an 800 by 400 CSS pixel canvas that never resizes. */
 function makeScene() {
   const scene = new Scene();
   const scheduler = {
@@ -54,7 +49,6 @@ function makeScene() {
   return { Wrapper, scene, scheduler };
 }
 
-/** A hand-driven animation signal, the shape a MotionValue has. */
 function makeSignal(initial: number) {
   let value = initial;
   const channel = createSignal<number>(() => value);
@@ -76,8 +70,6 @@ describe('FractalNoise', () => {
     >();
   });
 
-  // Both ride stable uniforms, so a new value is a uniform write and a
-  // repaint. A rebuild would swap the mesh for a new one.
   it('changes its angle and stretch without rebuilding the material', () => {
     const scene = makeScene();
     const { rerender } = render(<FractalNoise angle={0} stretch={1} />, {

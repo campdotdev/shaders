@@ -18,9 +18,6 @@ describe('defineDisplayP3ColorSpaces', () => {
   it('registers the P3 spaces on demand and is safe to call twice', () => {
     defineDisplayP3ColorSpaces();
     defineDisplayP3ColorSpaces();
-    // three's getPrimaries reads COLOR_SPACES[name].primaries and throws a
-    // TypeError for a name that was never defined, so a value coming back
-    // proves the definition took.
     expect(ColorManagement.getPrimaries(DisplayP3ColorSpace)).toBeDefined();
   });
 });

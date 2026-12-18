@@ -1,11 +1,3 @@
-/**
- * Pixel-style reset from the Figma icon set (component "icons", variant
- * "name16"): an arrow curling back on itself, on the set's 24-unit grid.
- * The path is the export's data, already on whole units. The panel draws
- * it at 16px, where its 2-unit cells land on the same 1.33px pitch as the
- * 16-unit glyphs beside it. The fill is swapped for currentColor so the
- * icon takes its color from the surrounding button.
- */
 import type { SVGProps } from 'react';
 
 export function ResetIcon(props: SVGProps<SVGSVGElement>) {

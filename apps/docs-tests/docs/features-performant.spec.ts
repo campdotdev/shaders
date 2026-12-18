@@ -1,21 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
-/**
- * The Performant feature card's story (SHA-215): a hover streams a band of
- * work in under the chip and brings its glow up to full. The band keeps
- * flowing while the pointer stays and runs dry once it leaves, back to the
- * still frame with no work showing. A hover during that ending doesn't cut
- * it short. Touch and reduced motion leave the still frame. Checks count the
- * particles showing, watch them move, and read where the glow ends up, never
- * how long anything takes or its curve, so tuning the motion cannot break
- * this.
- */
-
-// No check here needs a scene, so this file turns WebGL off, as
-// favorites-card-tab.spec.ts does. The hero keeps its poster rather than
-// drawing full-width Aurora on CI's CPU renderer. A launch option forces a
-// new browser, so it has to be set for the whole file.
 test.use({ launchOptions: { args: ['--disable-webgl'] } });
 
 const featuresList = (page: Page) =>
@@ -26,14 +11,9 @@ const performantCard = (page: Page) =>
     .getByRole('listitem')
     .filter({ has: page.getByRole('heading', { name: 'Performant' }) });
 
-// The illustration around the band of work the story streams.
 const illustration = (card: Locator) =>
   card.locator('[aria-hidden="true"]').filter({ has: card.page().locator('[data-band]') });
 
-// Scrolls the features section to the middle of the viewport, twice, for the
-// reason favorites-hover.spec.ts gives: the section rides in the hero's
-// sticky pin, and the hero finishes its change a frame after the first
-// scroll, which moves the section again.
 async function open(page: Page): Promise<void> {
   await page.goto('/');
   await page.waitForLoadState('networkidle');
@@ -48,28 +28,20 @@ async function open(page: Page): Promise<void> {
   });
 }
 
-/** Moves the pointer off the card, onto the site header. */
 async function leave(page: Page): Promise<void> {
   await page.mouse.move(0, 0);
 }
 
-/** The band on one frame. */
 interface BandFrame {
-  /** How many particles show. */
   showing: number;
-  /** The band's particles' places, summed, which changes whenever one moves. */
   places: number;
 }
 
 interface BandRecord {
-  /** Every frame so far, oldest first. */
   all: () => Promise<BandFrame[]>;
-  /** The latest frame. */
   now: () => Promise<BandFrame>;
 }
 
-// Records the band on every frame from the moment this is called: how many
-// of its particles show, and where they all are.
 async function recordBand(card: Locator): Promise<BandRecord> {
   await card.evaluate((cardElement) => {
     const frames: BandFrame[] = [];
@@ -94,17 +66,11 @@ async function recordBand(card: Locator): Promise<BandRecord> {
   return { all, now: async () => (await all()).at(-1)! };
 }
 
-/** How many particles the band holds once it has filled. */
 const bandSize = (card: Locator) => card.locator('[data-band] > *').count();
 
-/** The chip's glow's strength, from 0, none, to 1, the mock's full glow. */
 const glowStrength = (card: Locator) =>
   card.locator('[data-halo]').evaluate((halo) => Number(getComputedStyle(halo).opacity));
 
-/**
- * A picture of the illustration, a pixel inside its box, so a box that falls
- * between device pixels never pulls in the card around the window.
- */
 async function screenshotIllustration(card: Locator): Promise<Buffer> {
   const box = (await illustration(card).boundingBox())!;
 
@@ -113,15 +79,10 @@ async function screenshotIllustration(card: Locator): Promise<Buffer> {
   });
 }
 
-/** Expects no particle to have shown the whole time. */
 function expectStillThroughout(frames: BandFrame[]): void {
   expect(frames.length).toBeGreaterThan(0);
   expect(frames.filter((frame) => frame.showing > 0)).toEqual([]);
 }
-
-// ---------------------------------------------
-// Hover
-// ---------------------------------------------
 
 test('a hover plays the story, which runs dry after the pointer leaves', async ({ page }) => {
   await open(page);
@@ -135,8 +96,6 @@ test('a hover plays the story, which runs dry after the pointer leaves', async (
   await card.hover();
   await expect.poll(async () => (await band.now()).showing).toBeGreaterThan(0);
 
-  // The band carries on after the pointer leaves, its particles still
-  // moving, then runs dry and stays empty.
   const framesBeforeLeaving = (await band.all()).length;
 
   await leave(page);
@@ -154,12 +113,6 @@ test('a hover plays the story, which runs dry after the pointer leaves', async (
   expect(await screenshotIllustration(card)).toEqual(stillFrame);
 });
 
-// A restart would cut the drain short, emptying the band at once, or bring
-// particles back into it while it drains. The check fills the band, leaves
-// and comes straight back, then reads every frame from the leave: the band
-// empties a few particles at a time and never refills until it has run
-// dry, and the story plays again after that, because the pointer is on the
-// card.
 test('a hover during the ending lets the band run dry before it plays again', async ({ page }) => {
   await open(page);
 
@@ -174,7 +127,6 @@ test('a hover during the ending lets the band run dry before it plays again', as
 
   await leave(page);
   await card.hover();
-  // The pointer is back while the band still drains.
   expect((await band.now()).showing).toBeGreaterThan(0);
 
   const ranDryThenPlayed = async () => {
@@ -214,8 +166,6 @@ test('the story keeps going while the pointer stays', async ({ page }) => {
   expect((await band.now()).showing).toBeGreaterThan(0);
 });
 
-// The first test's final screenshot covers the glow settling back to the
-// still frame's, so this one checks only that it comes up.
 test('a hover brings the glow up to full while the pointer stays', async ({ page }) => {
   await open(page);
 
@@ -227,14 +177,6 @@ test('a hover brings the glow up to full while the pointer stays', async ({ page
   await expect.poll(() => glowStrength(card)).toBe(1);
 });
 
-// ---------------------------------------------
-// Touch
-// ---------------------------------------------
-
-// A touch browser still fires mouse events around a tap, so the spec tries
-// a hover as well as the tap itself. Nothing should happen, so there is
-// nothing to wait on, and the spec gives the page a second, as
-// favorites-card-tab.spec.ts does.
 test.describe('on a touch device', () => {
   test.use({ hasTouch: true, isMobile: true });
 
@@ -254,11 +196,6 @@ test.describe('on a touch device', () => {
   });
 });
 
-// A touch-screen laptop passes the hover gate, because its primary pointer
-// is the trackpad, so only the story's own check keeps a tap from playing
-// it. Chromium's touch emulation fails the gate's query, so the spec answers
-// it for the page. A mouse hover at the end proves the gate was open all
-// along.
 test.describe('on a touch-screen laptop', () => {
   test.use({ hasTouch: true });
 
@@ -282,10 +219,6 @@ test.describe('on a touch-screen laptop', () => {
     await expect.poll(async () => (await band.now()).showing).toBeGreaterThan(0);
   });
 });
-
-// ---------------------------------------------
-// Reduced motion
-// ---------------------------------------------
 
 test.describe('under reduced motion', () => {
   test('a hover leaves the card on its still frame', async ({ page }) => {

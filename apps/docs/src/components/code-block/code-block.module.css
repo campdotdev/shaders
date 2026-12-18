@@ -1,20 +1,11 @@
-/* Frame around the shiki output. Shiki emits its own <pre> carrying the
-   theme's background and foreground as inline styles (var(--code-bg) and
-   var(--code-plain), see lib/code-theme.ts), so this styles the box
-   (spacing, radius) and leaves every color to the tokens. */
-
 .codeBlock {
   margin: var(--spacing-4) 0;
 }
 
-/* The viewport does the sideways scrolling and the clipping, so the radius
-   sits here, where it rounds the clipped corners of a wide block too. */
 .viewport {
   border-radius: var(--radius-xl);
 }
 
-/* Wide enough for its longest line and never narrower than the block, so
-   the theme's background covers the code however far it scrolls. */
 .codeBlock pre {
   width: max-content;
   min-width: 100%;

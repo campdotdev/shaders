@@ -1,7 +1,5 @@
 'use client';
 
-// Inspect the scene's Press Input without a shader reaction. Number the
-// points in arrival order so repeated presses at one point stay countable.
 import { useEffect, useState } from 'react';
 
 import {
@@ -18,10 +16,6 @@ import styles from './press.module.css';
 
 const lowerLeft = { x: 0.25, y: 0.75 };
 
-// ---- Mark recent presses
-
-// Read the history only while it has entries. The scene itself can park
-// between presses, and the overlay never asks the GPU to draw another frame.
 function Markers() {
   const input = usePress();
   const [recent, setRecent] = useState<readonly Press[]>([]);
@@ -79,8 +73,6 @@ function Markers() {
     </div>
   );
 }
-
-// ---- Send scripted presses and change scene props
 
 export default function PressProbe() {
   const controller = usePressController();

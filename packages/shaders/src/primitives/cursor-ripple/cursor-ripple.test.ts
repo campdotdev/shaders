@@ -23,10 +23,6 @@ describe('cursorRipple', () => {
 
 describe('cursorRipple — reduced-motion gating', () => {
   it('consumes the engine-gated time (not the raw three/tsl time)', async () => {
-    // Reference equality on the *imported* identifier inside cursorRipple
-    // can't be tested directly. Instead, prove that the gated time export
-    // is what the engine exposes, and that cursorRipple is in the same
-    // module graph as the gated time. This regression-guards the import line.
     const builtin = (await import('three/tsl')).time;
 
     expect(gatedTime).not.toBe(builtin);

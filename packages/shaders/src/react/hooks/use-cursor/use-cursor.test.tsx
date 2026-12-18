@@ -20,8 +20,6 @@ const fireMoveOnWindow = (clientX: number, clientY: number) => {
   window.dispatchEvent(new PointerEvent('pointermove', { clientX, clientY, bubbles: true }));
 };
 
-// Capture frame requests so a test can run frames by hand. A queued frame
-// means a loop is awake; an empty queue means it has parked.
 const captureFrames = () => {
   const frames: FrameRequestCallback[] = [];
 
@@ -34,24 +32,16 @@ const captureFrames = () => {
   return frames;
 };
 
-// A square viewport, so a move to (size, size) lands the target at [1, 1].
 const setViewport = (size: number) => {
   Object.defineProperty(window, 'innerWidth', { value: size, configurable: true });
   Object.defineProperty(window, 'innerHeight', { value: size, configurable: true });
 };
 
-// A 1000 by 1000 canvas at the viewport origin, so a move to (500, 500) is
-// the canvas center and one to (1500, 500) is past its right edge.
 const CANVAS_SIZE = 1000;
 const canvasRect = {
   getBoundingClientRect: () => ({ left: 0, top: 0, width: CANVAS_SIZE, height: CANVAS_SIZE }),
 };
 
-// A scene with a real scheduler and a lazily created shared cursor input,
-// mirroring what ShaderScene puts on the context. Tests reach the input
-// through `getCursorInput` to assert on sharing. The renderer's canvas is
-// a real element with a 500 by 500 rect at (100, 100), distinct from the
-// shared input's rect, so a test can tell which frame a value came from.
 const makeScene = (scheduler: FrameScheduler) => {
   let sharedInput: CursorInput | null = null;
   const getCursorInput = vi.fn(() => {
@@ -76,7 +66,6 @@ const makeScene = (scheduler: FrameScheduler) => {
   return { Wrapper, getCursorInput, dispose: () => sharedInput?.dispose() };
 };
 
-// Run the scheduler frames one 60fps tick at a time.
 const makeFrameRunner = (frames: FrameRequestCallback[]) => {
   let now = 0;
 
@@ -127,8 +116,6 @@ describe('useCursor inside a ShaderScene', () => {
       { wrapper: scene.Wrapper },
     );
 
-    // The scheduler's first tick is zero-length by design: it only sets
-    // the time origin.
     runFrame();
     act(() => {
       fireMoveOnWindow(500, 500);
@@ -136,7 +123,6 @@ describe('useCursor inside a ShaderScene', () => {
     runFrame();
 
     expect(result.current.snappy.get()).toEqual([0.5, 0.5]);
-    // smoothing 0.5 closes half the gap on one 60fps tick.
     expect(result.current.lazy.get()[0]).toBeCloseTo(0.25, 6);
     expect(result.current.lazy.get()[1]).toBeCloseTo(0.25, 6);
     scene.dispose();
@@ -161,8 +147,6 @@ describe('useCursor inside a ShaderScene', () => {
     const scene = makeScene(scheduler);
 
     scheduler.start();
-    // The first call attaches the shared input, and the pointer moves before
-    // the second call mounts.
     renderHook(() => useCursor(), { wrapper: scene.Wrapper });
     act(() => {
       fireMoveOnWindow(500, 500);
@@ -187,8 +171,6 @@ describe('useCursor inside a ShaderScene', () => {
     scheduler.start();
     renderHook(() => useCursor({ smoothing: 0 }), { wrapper: scene.Wrapper });
 
-    // A static scene: the first call sees one move, settles, and the scene
-    // parks with the pointer resting at the canvas center.
     scheduler.setIdle(true);
     runFrame();
     act(() => {
@@ -200,8 +182,6 @@ describe('useCursor inside a ShaderScene', () => {
       wrapper: scene.Wrapper,
     });
 
-    // Mounting alone has to queue a frame: nothing else will, because the
-    // pointer is still.
     expect(frames).toHaveLength(1);
     while (frames.length > 0) runFrame();
 
@@ -227,8 +207,6 @@ describe('useCursor inside a ShaderScene', () => {
 
     expect(result.current.presence.get()).toBe(0);
 
-    // The scheduler's first tick is zero-length by design: it only sets
-    // the time origin.
     runFrame();
     act(() => {
       fireMoveOnWindow(500, 500);
@@ -278,7 +256,6 @@ describe('useCursor inside a ShaderScene', () => {
       framesUntilSettled += 1;
     }
 
-    // 15 frames at 60fps is 250ms.
     expect(framesUntilSettled).toBeGreaterThanOrEqual(10);
     expect(framesUntilSettled).toBeLessThanOrEqual(20);
     scene.dispose();
@@ -296,8 +273,6 @@ describe('useCursor inside a ShaderScene', () => {
       wrapper: scene.Wrapper,
     });
 
-    // A static scene: one idle vote and nothing animated. Its flush frame
-    // runs with the pointer still, so the scene parks.
     scheduler.setIdle(true);
     runFrame();
     expect(frames).toHaveLength(0);
@@ -314,9 +289,6 @@ describe('useCursor inside a ShaderScene', () => {
       framesDrawn += 1;
     }
 
-    // smoothing 0 lands the position on the first tick, so it is the
-    // presence easing that keeps the frames coming: about 15 of them, plus
-    // one to draw the landed value.
     expect(result.current.get()).toEqual([0.5, 0.5]);
     expect(result.current.presence.get()).toBe(1);
     expect(frames).toHaveLength(0);
@@ -387,8 +359,6 @@ describe('useCursor inside a ShaderScene', () => {
       fireMoveOnWindow(1000, 1000);
     });
 
-    // A five second gap is capped at one 30fps frame: 1 - 0.9^2 = 19% of
-    // the 0.5 gap closes, landing at 0.595.
     runFrameAfter(5000);
     expect(result.current.get()[0]).toBeCloseTo(0.595, 6);
 
@@ -442,9 +412,6 @@ describe('useCursor inside a ShaderScene', () => {
       wrapper: scene.Wrapper,
     });
 
-    // The pointer moves before the scheduler has ever ticked. Its first
-    // tick only sets the time origin, so it reports a zero delta and eases
-    // nothing. The scene must still ask for the next frame.
     scheduler.setIdle(true);
     act(() => {
       fireMoveOnWindow(500, 500);
@@ -479,8 +446,6 @@ describe('useCursor inside a ShaderScene', () => {
       wrapper: scene.Wrapper,
     });
 
-    // The scene's canvas is 500 by 500 at (100, 100), so the viewport
-    // point (350, 350) is its center, not the viewport's.
     runFrame();
     act(() => {
       privateTarget.dispatchEvent(new PointerEvent('pointermove', { clientX: 350, clientY: 350 }));
@@ -537,9 +502,6 @@ describe('useCursor inside a ShaderScene', () => {
     expect(result.current.presence.get()).toBe(0);
   });
 
-  // The cleanup clears the live signal with a state update, which lands one
-  // render late. The render that turns tracking off must already read the
-  // stub, not the live signal's last position.
   it('returns the stub from the render that disables it', () => {
     const frames = captureFrames();
     const runFrame = makeFrameRunner(frames);
@@ -580,8 +542,6 @@ describe('useCursor inside a ShaderScene', () => {
 
     scheduler.start();
 
-    // A 200 by 200 element at (100, 100): the viewport point (200, 200) is
-    // its center, and the shared canvas would read it as [0.2, 0.2].
     const element = {
       getBoundingClientRect: () => ({ left: 100, top: 100, width: 200, height: 200 }),
     };
@@ -624,7 +584,6 @@ describe('useCursor outside a ShaderScene (Mode 2)', () => {
 
     const { result } = renderHook(() => useCursor({ smoothing: 0 }));
 
-    // The private loop queued its first frame on mount.
     expect(frames).toHaveLength(1);
 
     act(() => {
@@ -636,7 +595,6 @@ describe('useCursor outside a ShaderScene (Mode 2)', () => {
     act(() => frame?.(performance.now() + 1000));
 
     expect(result.current.get()).toEqual([1, 1]);
-    // The loop re-queues itself, as it always has.
     expect(frames).toHaveLength(1);
   });
 
@@ -657,8 +615,6 @@ describe('useCursor outside a ShaderScene (Mode 2)', () => {
 
     const { unmount } = renderHook(() => useCursor(), { wrapper: StrictMode });
 
-    // Strict Mode mounted, unmounted, and mounted again: one listener and
-    // one loop survive, and the first cycle's were torn down.
     expect(countPointerListeners()).toBe(2);
     expect(
       vi.mocked(window.removeEventListener).mock.calls.filter(([type]) => type === 'pointermove'),
@@ -680,9 +636,6 @@ describe('useCursor', () => {
     expect(result.current.presence.get()).toBe(0);
   });
 
-  // The first render returns before the effect builds the live signal. A
-  // consumer that parks its point off-canvas must read the parked point
-  // then too, or it draws one pass at the canvas center.
   it('reports its initial from the first render, and while disabled', () => {
     const firstReads: Array<readonly [number, number]> = [];
 
@@ -713,8 +666,6 @@ describe('useCursor with scroll push', () => {
     y: number;
   }
 
-  // Fires a touch event on the canvas: `touches` is every finger still down
-  // after it, `changed` the fingers it is about.
   const fireTouch = (
     target: EventTarget,
     type: 'touchstart' | 'touchend',
@@ -735,9 +686,6 @@ describe('useCursor with scroll push', () => {
     });
   };
 
-  // A scene whose shared input pushes on a real 300 by 300 canvas at
-  // (0, 100), ticked once per frame ahead of every call, as ShaderScene
-  // does. `scrollTo` moves the canvas, standing in for the page scrolling.
   const makePushScene = (scheduler: FrameScheduler) => {
     const canvas = document.createElement('canvas');
     let rect = { left: 0, top: 100, width: 300, height: 300 };

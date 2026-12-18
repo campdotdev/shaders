@@ -1,9 +1,4 @@
-// Turn pass timestamps and browser callbacks into two separate reports.
-// Passes can overlap within a frame and across frames. A callback only
-// tells us when the browser learned that all the queued work had finished.
 import assert from 'node:assert/strict';
-
-// ---- Uncapped pass timing
 
 function percentile(values, fraction) {
   return values.toSorted((a, b) => a - b)[Math.floor(fraction * values.length)];
@@ -44,8 +39,6 @@ export function timing(frames, megapixels) {
   };
 }
 
-// ---- Delivery over the entire sampling window, including queue drain
-
 export function delivery(frames, begin, end) {
   assert(frames.length >= 2, 'Too few draws to measure cadence');
   assert(
@@ -53,8 +46,6 @@ export function delivery(frames, begin, end) {
     'Missing queue completion',
   );
   const draws = [begin, ...frames.map((frame) => frame.start), end];
-  // One and a half 60 Hz intervals flags missed draws without counting
-  // small scheduling variations. Include stalls at either boundary.
   const gapsOver25ms = draws.slice(1).filter((time, i) => time - draws[i] > 25).length;
   return {
     drawsPerSecond: (frames.length * 1000) / (end - begin),

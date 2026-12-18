@@ -1,12 +1,6 @@
 import { expect, test } from './fixtures';
 import { waitForShader } from './helpers';
 
-// CursorRipple's shader half (SHA-161) over the wave-field probe's seeded
-// field: one fixed stroke stepped a fixed count, so the frame does not
-// depend on a pointer or on frame timing. The Source is a flat single
-// color, so refraction has nothing to bend and the wake shows through shine
-// alone. `reducedMotion=off` keeps the "paused" policy VisualTestPause would
-// otherwise set out of the seeding; see the raw-field spec next door.
 const PROBE_URL = '/dev/wave-field-probe?visualTest=1&reducedMotion=off&effect=cursor-ripple';
 
 test('CursorRipple — wake over a flat color', async ({ page }) => {
@@ -17,11 +11,6 @@ test('CursorRipple — wake over a flat color', async ({ page }) => {
   await expect(page.locator('canvas').first()).toHaveScreenshot('cursor-ripple-probe.png');
 });
 
-// A regenerated baseline of an inert ripple would be a flat canvas that
-// passes its own screenshot, so this checks the highlight is there at all.
-// Shine takes the lit flanks of the ring from about 102 luminance to white
-// on the WebGL2 fallback; 60 above the flat color is far below that and
-// far above any precision drift.
 test('CursorRipple — shine lights the wake over a flat color', async ({ page }) => {
   await page.goto(PROBE_URL);
   await page.locator('canvas').first().waitFor();
@@ -48,7 +37,6 @@ test('CursorRipple — shine lights the wake over a flat color', async ({ page }
       brightest = Math.max(brightest, at(index));
     }
 
-    // A corner well clear of the ring reads the flat color.
     const corner =
       (Math.floor(bitmap.height * 0.05) * bitmap.width + Math.floor(bitmap.width * 0.05)) * 4;
 

@@ -134,7 +134,6 @@ describe('renderComponentMarkdown', () => {
   });
 
   it('ends with one newline after the last section', () => {
-    // The fixture has a long default, so the last section is its fence.
     expect(markdown.endsWith('```\n')).toBe(true);
     expect(markdown.endsWith('\n\n')).toBe(false);
   });

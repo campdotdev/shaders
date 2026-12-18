@@ -1,7 +1,3 @@
-// Unit tests for the texture pass, through a stub renderer: what the pass
-// asks the renderer to draw and when, never what the texture holds. What it
-// holds is the consumer's visual spec (Aurora's slice colors land in
-// apps/docs-tests/visual/aurora.spec.ts). Modelled on the wave field's tests.
 import { vec4 } from 'three/tsl';
 import {
   FloatType,
@@ -17,29 +13,16 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createTexturePass } from './texture-pass.js';
 
-// The pass only asks the renderer to bind a target and draw one quad into
-// it, and reads the backend to find out which texel types it can render to
-// and how large a texture it can allocate, so a plain object stands in.
-// `backend` mirrors the two shapes three's renderer can hold: the WebGPU
-// backend, which reports optional device features through hasFeature and
-// its limits on its device, and the WebGL2 fallback, which reads its
-// extension registry and asks its context for its limits.
 interface StubOptions {
   backend?: 'webgpu' | 'webgl2';
-  /** WebGPU: whether the device can filter a full-float texture. */
   float32Filterable?: boolean;
-  /** WebGL2: whether EXT_color_buffer_float lets it render to float targets. */
   floatTargets?: boolean;
-  /** WebGL2: whether OES_texture_float_linear lets it filter full floats. */
   floatLinear?: boolean;
-  /** The longest texture side the device allows. Unset, the backend reports none. */
   maxTextureSide?: number;
 }
 
-/** WebGL2's enum for its MAX_TEXTURE_SIZE parameter. */
 const MAX_TEXTURE_SIZE = 0x0d33;
 
-/** Where each backend reports its longest texture side, as fields to spread into it. */
 function limitFields(backend: 'webgpu' | 'webgl2', maxTextureSide: number | undefined) {
   if (maxTextureSide === undefined) return {};
   if (backend === 'webgpu')
@@ -103,9 +86,6 @@ describe('createTexturePass', () => {
     expect(pass.texture?.magFilter).toBe(NearestFilter);
   });
 
-  // Four channels unless asked otherwise. A value that needs one channel,
-  // such as Aurora's field, asks for RedFormat and stores a quarter of the
-  // bytes.
   it('holds four channels by default, or one when asked for RedFormat', () => {
     const renderer = makeRenderer();
     const field = { width: 64, height: 32, type: HalfFloatType, filter: LinearFilter } as const;
@@ -117,9 +97,6 @@ describe('createTexturePass', () => {
   });
 });
 
-// Where the renderer cannot render to, or bind, the requested type, the
-// consumer falls back to computing the value inline, so the pass has to go
-// quiet with a null texture rather than throw or draw into nothing.
 describe('without a target the renderer can use', () => {
   it('runs float targets on the WebGL2 fallback when the float extension is present', () => {
     const renderer = makeRenderer({ backend: 'webgl2' });
@@ -146,8 +123,6 @@ describe('without a target the renderer can use', () => {
     expect(renderer.render).not.toHaveBeenCalled();
   });
 
-  // Filtering a full float between texels takes a second extension on
-  // WebGL2. Nearest reads need only the first.
   it('has no linear-filtered full float on WebGL2 without OES_texture_float_linear', () => {
     const renderer = makeRenderer({ backend: 'webgl2', floatLinear: false });
 
@@ -157,9 +132,6 @@ describe('without a target the renderer can use', () => {
     ).toBeNull();
   });
 
-  // three binds every render target's texture as filterable, and WebGPU
-  // allows that for a full float only with the float32-filterable feature.
-  // Half floats are filterable in core.
   it('has no full float on WebGPU without float32-filterable, but keeps half floats', () => {
     const renderer = makeRenderer({ float32Filterable: false });
 
@@ -170,11 +142,9 @@ describe('without a target the renderer can use', () => {
   });
 });
 
-/** Every target the pass bound, in order, including the restore at the end. */
 const boundTargets = (renderer: WebGPURenderer) =>
   vi.mocked(renderer.setRenderTarget).mock.calls.map(([target]) => target);
 
-/** The material of the mesh the renderer was asked to draw on call `index`. */
 const drawnNode = (renderer: WebGPURenderer, index = 0) => {
   const [mesh] = vi.mocked(renderer.render).mock.calls[index] ?? [];
 
@@ -192,9 +162,6 @@ describe('render', () => {
     expect(renderer.render).not.toHaveBeenCalled();
   });
 
-  // A consumer that renders once per material build calls this once; one
-  // that renders every frame calls it every frame. Either way each call is
-  // one quad of the given node into the pass's own target.
   it('draws the node once per call into its own target, then restores the bound target', () => {
     const renderer = makeRenderer();
     const pass = createTexturePass(renderer, red, floatSlices);
@@ -214,8 +181,6 @@ describe('render', () => {
 });
 
 describe('setNode', () => {
-  // Bloom's first pass draws the image beneath it, which the output stage
-  // hands over again each time it rebuilds.
   it('draws the new node into the same texture from the next render on', () => {
     const renderer = makeRenderer();
     const pass = createTexturePass(renderer, red, floatSlices);
@@ -241,8 +206,6 @@ describe('setNode', () => {
 });
 
 describe('resize', () => {
-  // The texture object survives, so a consumer's texture node stays bound to
-  // it. Its contents do not: the consumer renders again after a resize.
   it('resizes the same texture and draws nothing', () => {
     const renderer = makeRenderer();
     const pass = createTexturePass(renderer, red, floatSlices);
@@ -255,7 +218,6 @@ describe('resize', () => {
     expect(renderer.render).not.toHaveBeenCalled();
   });
 
-  // The resize-rebind gotcha in docs/agents/tsl.md.
   it('marks the texture for update when its size changes, and only then', () => {
     const pass = createTexturePass(makeRenderer({ maxTextureSide: 4096 }), red, floatSlices);
     const texture = pass.texture!;
@@ -269,7 +231,6 @@ describe('resize', () => {
     pass.resize(120, 2);
     expect(texture.version).toBe(versionAfterResize);
 
-    // Two sizes past the device's limit clamp to the same size.
     pass.resize(5000, 2);
     const versionAtLimit = texture.version;
 
@@ -277,8 +238,6 @@ describe('resize', () => {
     expect(texture.version).toBe(versionAtLimit);
   });
 
-  // Past the device's limit the allocation fails and the texture reads back
-  // as nothing. WebGL2 lets a device stop at 2048 texels a side.
   it.each([
     ['WebGL2', 'webgl2', 2048],
     ['WebGPU', 'webgpu', 8192],
@@ -301,7 +260,6 @@ describe('resize', () => {
     expect(pass.texture?.image).toMatchObject({ width: limit - 1, height: 1 });
   });
 
-  // 2048 is the side WebGL2 promises and WebGPU exceeds.
   it('keeps each side within 2048 when the backend reports no limit', () => {
     const pass = createTexturePass(makeRenderer(), red, floatSlices);
 
@@ -311,14 +269,10 @@ describe('resize', () => {
   });
 });
 
-// three's renderer records a lost device on a private flag.
 const loseDevice = (renderer: WebGPURenderer) => {
   (renderer as unknown as { _isDeviceLost: boolean })._isDeviceLost = true;
 };
 
-// After a lost device the pass goes inert for good, the way the wave field
-// does: a null texture, so a consumer that rebuilds falls back to inline
-// math, and no more draws.
 describe('lost device', () => {
   it('is inert when created on a renderer that has already lost its device', () => {
     const renderer = makeRenderer();
@@ -328,8 +282,6 @@ describe('lost device', () => {
     expect(createTexturePass(renderer, red, floatSlices).texture).toBeNull();
   });
 
-  // three turns every draw into a silent no-op once the device is lost, so
-  // the loss has to show on the next read, render or not.
   it('reports a null texture after a lost device and never draws again', () => {
     const renderer = makeRenderer();
     const pass = createTexturePass(renderer, red, floatSlices);
@@ -363,9 +315,6 @@ describe('lost device', () => {
     logError.mockRestore();
   });
 
-  // A material three can't build throws from the draw with the device
-  // intact. The pass still goes inert, and the error reaches the console,
-  // or the only sign would be the missing drawing.
   it('logs a draw that throws while the device is intact, and goes inert', () => {
     const renderer = makeRenderer();
     const pass = createTexturePass(renderer, red, floatSlices);
@@ -410,10 +359,6 @@ describe('dispose', () => {
     expect(disposeTarget).toHaveBeenCalledTimes(1);
   });
 
-  // ShaderScene disposes its renderer before its children's cleanups run,
-  // and three then throws from the dispose of any material that renderer
-  // drew. A component that disposes its pass on unmount meets exactly that,
-  // and a throw there crashes the page it is leaving.
   it('swallows a throw from the material dispose and still goes inert', () => {
     const renderer = makeRenderer();
     const pass = createTexturePass(renderer, red, floatSlices);

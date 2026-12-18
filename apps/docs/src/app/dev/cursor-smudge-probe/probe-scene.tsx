@@ -1,9 +1,5 @@
 'use client';
 
-// One scene for CursorSmudge phase reviews. The card-sized mode measures
-// the complete effect at 312 by 309 CSS pixels and a maximum DPR of 2.
-// The tall page also lets a phone push the scene while scrolling it, and a
-// scripted stroke (SHA-229) runs the Reactive card's J path.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
@@ -29,7 +25,6 @@ import { EASE_OUT } from '@/lib/easing';
 
 import { MotionPolicyPicker } from '../motion-policy-picker';
 
-// ---- Probe settings and measured scene
 interface ProbeParams {
   strength: number;
   radius: number;
@@ -44,10 +39,6 @@ const INITIAL: ProbeParams = {
   source: 'liquid',
 };
 
-// ---- The scripted stroke
-// The Reactive card's J path (SHA-216): up from below the bottom edge near
-// the left corner, bending over to where the card's arrow sits. A cubic
-// Bézier in 0..1 canvas units from the top-left.
 const J_PATH = [
   [0.12, 1.15],
   [0.15, 0.55],
@@ -66,20 +57,11 @@ function pointOnJ(t: number): [number, number] {
   ];
 }
 
-/**
- * The point a scripted J stroke follows, whether it is running, and how to
- * start it: from `runStroke`, or the S key, so the pointer can sit on the
- * image while it runs. The caller attaches `point` while `scripting`.
- */
 function useScriptedJStroke(seconds: number) {
   const [scripting, setScripting] = useState(false);
   const progress = useMotionValue(0);
   const point = useTransform(progress, pointOnJ);
 
-  // The point starts at the J's foot before the scene attaches it, so the
-  // stroke starts there. The scene attaches it in an effect of its own, and
-  // a child's effects run before its parent's, so the animation below never
-  // runs ahead of the attach.
   const runStroke = useCallback(() => {
     if (scripting) return;
     progress.set(0);
@@ -135,7 +117,6 @@ function LiveScene({
   );
 }
 
-// ---- Effect controls
 function Controls() {
   return (
     <ControlPanel>
@@ -156,7 +137,6 @@ function Controls() {
   );
 }
 
-// ---- Review layout and scene policies
 export default function ProbeScene() {
   const store = useMemo(() => createControlStore<ProbeParams>(INITIAL), []);
   const [benchmark, setBenchmark] = useState(false);

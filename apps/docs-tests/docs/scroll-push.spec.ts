@@ -1,12 +1,5 @@
 import { type CDPSession, expect, type Page, test } from '@playwright/test';
 
-/**
- * Scroll push in a real browser (SHA-225): a CDP touch that drags on the
- * touch probe's opted-in scene scrolls the page, and the probe's recorder
- * logs the push frames that reached the scene. SwiftShader draws slowly on
- * CI and the push comes once per frame, so the drag takes its time and every
- * check polls.
- */
 test.use({
   hasTouch: true,
   isMobile: true,
@@ -24,11 +17,6 @@ const touch = (
   points: Array<{ x: number; y: number; id: number }>,
 ) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points });
 
-/**
- * Opens the probe with the top scene in view, once it has drawn. A scene
- * pauses while it is off screen, and this one starts below the fold, so it
- * scrolls in before the wait.
- */
 async function open(page: Page): Promise<{ client: CDPSession; x: number; y: number }> {
   await page.goto('/dev/touch-probe');
   await scene(page).evaluate((element) => element.scrollIntoView({ block: 'center' }));
@@ -44,7 +32,6 @@ async function open(page: Page): Promise<{ client: CDPSession; x: number; y: num
   };
 }
 
-/** The push frames the probe logged for its first contact, once it settles. */
 async function firstContactPushFrames(page: Page): Promise<number | null> {
   const report = await page.getByLabel('Report').inputValue();
   const match = /#1: .* (\d+) push frames/.exec(report);
@@ -65,7 +52,6 @@ test('a drag on an opted-in scene scrolls the page and pushes the scene', async 
 
   await expect.poll(() => scrollY(page)).toBeGreaterThan(before + 50);
   await expect.poll(() => firstContactPushFrames(page), { timeout: 30_000 }).toBeGreaterThan(0);
-  // The Input ends the push once the fling settles (SHA-229).
   await expect(page.locator('[data-push-count]')).toHaveText('Input pushes: 1 started, 1 ended', {
     timeout: 30_000,
   });

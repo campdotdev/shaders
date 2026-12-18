@@ -1,6 +1,3 @@
-// Install a probe on the benchmark page only. The canvas texture identifies
-// the output pass even when Bloom draws other passes inside the same frame.
-// Both timestamp capture and replay use that boundary.
 export function installProbe(mode) {
   const gpu = (window.gpu = { outputs: new WeakSet(), errors: [], count: 0 });
   const configure = GPUCanvasContext.prototype.configure;

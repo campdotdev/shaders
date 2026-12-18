@@ -26,11 +26,6 @@ import type {
 } from '../../react/hooks/animatable-signal/animatable-signal.js';
 import { createSignal } from '../../react/internal/create-signal.js';
 
-// What Swells asks of the scene, never what the surface looks like. The look is
-// the demo page and apps/docs-tests/visual/swells.spec.ts. A fake context
-// counts the meshes Swells adds, how it votes, and the pre-passes it
-// registers, and the material on the mesh stands in for the compiled shader:
-// a new material is a rebuild.
 beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', () => 0);
   vi.stubGlobal('cancelAnimationFrame', () => {});
@@ -42,19 +37,9 @@ afterEach(() => {
 });
 
 interface SceneOptions {
-  /**
-   * WebGL2: whether EXT_color_buffer_float lets the renderer draw into the
-   * field pass's half-float target. Off by default, so Swells works its
-   * fields out inline and registers no pre-pass.
-   */
   halfFloatTargets?: boolean;
 }
 
-/**
- * A WebGL2 renderer stub, the way the Aurora tests build one: the field pass
- * only binds its target and draws a quad into it, and reads the backend to
- * learn whether it can draw into a half-float target.
- */
 function makeRenderer(canvas: HTMLCanvasElement, halfFloatTargets: boolean) {
   let boundTarget: RenderTarget | null = null;
 
@@ -92,7 +77,6 @@ function makeScene({ halfFloatTargets = false }: SceneOptions = {}) {
       () => () => undefined,
     ),
   };
-  // The scene's one shared pointer, which a "cursor" parallax center reads.
   let sharedInput: CursorInput | null = null;
   const shaderContext = {
     renderer: { three: renderer },
@@ -128,7 +112,6 @@ function makeScene({ halfFloatTargets = false }: SceneOptions = {}) {
     );
   }
 
-  /** The one mesh Swells should have in the scene, and its material. */
   const onlyMesh = () => {
     expect(scene.children).toHaveLength(1);
     const mesh = scene.children[0] as Mesh;
@@ -136,10 +119,8 @@ function makeScene({ halfFloatTargets = false }: SceneOptions = {}) {
     return { mesh, material: mesh.material };
   };
 
-  /** The pre-passes still registered: added and not yet removed. */
   const livePrePasses = () => prePasses.filter((prePass) => !removedPrePasses.includes(prePass));
 
-  /** Run a pre-pass and return the render target it drew into. */
   const drawPrePass = (prePass: PrePass) => {
     vi.mocked(renderer.setRenderTarget).mockClear();
     prePass();
@@ -161,7 +142,6 @@ function makeScene({ halfFloatTargets = false }: SceneOptions = {}) {
   };
 }
 
-/** A hand-driven animation signal, the shape a MotionValue has. */
 function makeSignal(initial: number) {
   let value = initial;
   const channel = createSignal<number>(() => value);
@@ -176,11 +156,6 @@ function makeSignal(initial: number) {
 }
 
 describe('Swells', () => {
-  // The public shape: the camera, shape, light, air, and motion dials, each
-  // a number or an animation signal, the colors and the space they blend
-  // in, the point the camera sways toward, and the intro switch. pnpm
-  // typecheck runs this file too, so a missing export or a narrowed prop
-  // fails there as well.
   it('takes animatable camera, shape, light, air, and motion dials from the package root', () => {
     expectTypeOf<SwellsProps>().toEqualTypeOf<{
       altitude?: AnimatableProp<number>;
@@ -221,8 +196,6 @@ describe('Swells', () => {
     }>();
   });
 
-  // Strict Mode mounts, unmounts, and mounts again, so a mesh left behind
-  // by the first mount would draw the terrain twice.
   it('adds one mesh under Strict Mode and removes it on unmount', () => {
     const scene = makeScene();
     const { unmount } = render(<Swells />, { wrapper: scene.Wrapper });
@@ -233,8 +206,6 @@ describe('Swells', () => {
     expect(scene.scene.children).toHaveLength(0);
   });
 
-  // Another still Source can keep the scene parked after Swells leaves, and a
-  // parked scene would keep showing the last frame, surface and all.
   it('asks for a frame when it leaves the scene', () => {
     const scene = makeScene();
     const { unmount } = render(<Swells />, { wrapper: scene.Wrapper });
@@ -245,8 +216,6 @@ describe('Swells', () => {
     expect(scene.scheduler.requestRender).toHaveBeenCalled();
   });
 
-  // Every dial rides a stable uniform, so a new value is a uniform write and
-  // a repaint, never a new material.
   it('changes its camera dials without rebuilding the material', () => {
     const scene = makeScene();
     const { rerender } = render(<Swells altitude={1} fieldOfView={50} tilt={10} />, {
@@ -332,8 +301,6 @@ describe('Swells', () => {
     expect(scene.scheduler.requestRender).toHaveBeenCalled();
   });
 
-  // The colors decode into uniforms on the CPU, so a new color is a uniform
-  // write and a repaint too.
   it('changes its colors without rebuilding the material', () => {
     const scene = makeScene();
     const { rerender } = render(
@@ -351,8 +318,6 @@ describe('Swells', () => {
     expect(scene.onlyMesh().material).toBe(material);
   });
 
-  // The sheen and the haze ride uniforms too, so they glide on a slider or
-  // a signal with no rebuild.
   it('changes its sheen and haze without rebuilding the material', () => {
     const scene = makeScene();
     const haze = makeSignal(0.04);
@@ -389,8 +354,6 @@ describe('Swells', () => {
     expect(scene.onlyMesh().material).toBe(material);
   });
 
-  // Each color space's blend is different shader code, so a new space is a
-  // new material, and still only one mesh.
   it('rebuilds the material for a new color space', () => {
     const scene = makeScene();
     const { rerender } = render(<Swells colorSpace="oklab" />, { wrapper: scene.Wrapper });
@@ -401,7 +364,6 @@ describe('Swells', () => {
     expect(scene.onlyMesh().material).not.toBe(material);
   });
 
-  // So is each hue arc's.
   it('rebuilds the material for a new hue arc', () => {
     const scene = makeScene();
     const { rerender } = render(<Swells colorSpace="oklch" hueInterpolation="shorter" />, {
@@ -414,10 +376,6 @@ describe('Swells', () => {
     expect(scene.onlyMesh().material).not.toBe(material);
   });
 
-  // three draws transparent meshes in the order they were created when
-  // nothing else separates them, and Swells is transparent where the sky
-  // shows through. A rebuild that made a new mesh would move Swells in front
-  // of a later Source, such as DotField, that the JSX order put on top.
   it('keeps the same mesh when the material rebuilds', () => {
     const scene = makeScene();
     const { rerender } = render(<Swells colorSpace="oklab" />, { wrapper: scene.Wrapper });
@@ -490,7 +448,6 @@ describe('Swells', () => {
     expect(scene.onlyMesh().material).toBe(material);
   });
 
-  // The glide, the swells' travel, and the parallax sway ride uniforms too.
   it('changes its motion dials without rebuilding the material', () => {
     const scene = makeScene();
     const parallax = makeSignal(0);
@@ -518,13 +475,8 @@ describe('Swells', () => {
     expect(scene.onlyMesh().material).toBe(material);
   });
 
-  // The render-on-demand vote. Two dials move the picture on their own:
-  // the glide and the swells' travel, and so does the intro while
-  // it plays. With both at 0 and the intro off,
-  // nothing changes between frames, so a scene of still Sources can park.
   const still = { glideSpeed: 0, swellSpeed: 0, intro: false } as const;
 
-  /** The last vote Swells cast: true for static, false for animated. */
   const lastVote = (scene: ReturnType<typeof makeScene>) =>
     scene.scheduler.setIdle.mock.lastCall?.[0];
 
@@ -604,8 +556,6 @@ describe('Swells', () => {
     expect(scene.scheduler.setIdle).not.toHaveBeenCalledWith(true);
   });
 
-  // A signal can leave 0 between renders, so it counts as moving whatever
-  // it reads now.
   it.each(['glideSpeed', 'swellSpeed'] as const)(
     'votes animated for a %s signal that reads 0',
     (dial) => {
@@ -620,10 +570,6 @@ describe('Swells', () => {
     },
   );
 
-  // A cursor only moves when the pointer does, and useCursor wakes the
-  // scene on every move and keeps it drawing until its smoothing settles,
-  // so a still pointer may let the scene park, as LedWall's swell center
-  // does (SHA-139). The sway itself changes nothing over time.
   it('votes static with a cursor sway while everything else is still', () => {
     const scene = makeScene();
 
@@ -635,10 +581,6 @@ describe('Swells', () => {
     expect(scene.scheduler.setIdle).not.toHaveBeenCalledWith(false);
   });
 
-  // A fixed parallax of 0 holds the camera still wherever the center is, so a
-  // cursor center has nothing to move and Swells never reads the pointer.
-  // A pointer it did read would wake the march on every move for the same
-  // picture. Any other parallax follows it.
   it('reads the cursor only while the parallax can sway the camera', () => {
     const level = makeScene();
 
@@ -665,8 +607,6 @@ describe('Swells', () => {
     expect(swaying.getCursorInput).toHaveBeenCalled();
   });
 
-  // A layout effect runs after Swells renders and before it subscribes, so
-  // this change lands in the gap between the two.
   it('catches a policy change between its render and its subscription', () => {
     function TurnMotionOn() {
       useLayoutEffect(() => setReducedMotionPolicy('off'), []);
@@ -687,7 +627,6 @@ describe('Swells', () => {
     expect(scene.getCursorInput).toHaveBeenCalled();
   });
 
-  // The vote follows the dials as they change.
   it('changes its vote when the glide starts and stops', () => {
     const scene = makeScene();
     const { rerender } = render(<Swells {...still} />, { wrapper: scene.Wrapper });
@@ -699,15 +638,6 @@ describe('Swells', () => {
     expect(lastVote(scene)).toBe(true);
   });
 
-  // ---------------------------------------------
-  // The intro
-  // ---------------------------------------------
-  // The intro runs on a clock of its own, a scheduler client that sums each
-  // tick's seconds. These drive every client Swells registered by hand, the
-  // way the scene's frame loop would, and read what Swells asks of the
-  // scene in reply.
-
-  /** Runs one scheduler tick of `delta` seconds through every client Swells added. */
   const tick = (scene: ReturnType<typeof makeScene>, delta: number) => {
     act(() => {
       for (const [client] of scene.scheduler.add.mock.calls) {
@@ -716,20 +646,16 @@ describe('Swells', () => {
     });
   };
 
-  /** Runs `seconds` of ticks, 0.05 seconds apiece. */
   const run = (scene: ReturnType<typeof makeScene>, seconds: number) => {
     for (let elapsed = 0; elapsed < seconds; elapsed += 0.05) tick(scene, 0.05);
   };
 
-  /** Rewinds every phase clock Swells registered, as the scene does at its first frame with content. */
   const resetPhases = (scene: ReturnType<typeof makeScene>, origin = 0) => {
     act(() => {
       for (const [listener] of scene.scheduler.onPhaseReset.mock.calls) listener(origin);
     });
   };
 
-  // Everything but the intro holds still here, so the intro alone decides
-  // the vote and the frame requests.
   const stillButIntro = { ...still, intro: true } as const;
 
   it('requests a frame on every tick while the intro plays, then votes static once it lands', () => {
@@ -753,8 +679,6 @@ describe('Swells', () => {
     expect(scene.scheduler.requestRender, 'frames after the intro lands').not.toHaveBeenCalled();
   });
 
-  // The intro plays once per mount. A prop change, the intro switched off
-  // and on again included, leaves a landed intro landed.
   it('does not replay the intro on a prop change', () => {
     setReducedMotionPolicy('off');
     const scene = makeScene();
@@ -771,9 +695,6 @@ describe('Swells', () => {
     expect(scene.scheduler.requestRender).not.toHaveBeenCalled();
   });
 
-  // The scene rewinds its clocks at its first frame with content, so the
-  // intro starts there rather than at mount, and the renderer's start-up
-  // time doesn't eat into it.
   it("starts the intro over at the scene's phase reset", () => {
     setReducedMotionPolicy('off');
     const scene = makeScene();
@@ -786,8 +707,6 @@ describe('Swells', () => {
     expect(lastVote(scene), 'two seconds after the reset').toBe(false);
   });
 
-  // A composition page under the visual-test harness resets the phases on
-  // every preset it loads, long after the intro has landed.
   it('does not replay a landed intro at a later phase reset', () => {
     setReducedMotionPolicy('off');
     const scene = makeScene();
@@ -802,9 +721,6 @@ describe('Swells', () => {
     expect(scene.scheduler.requestRender).not.toHaveBeenCalled();
   });
 
-  // Turned off, or under reduced motion, the intro skips to the finished
-  // surface: posters and visual tests load under the paused policy, and at
-  // the slow policy's 0.3x it would crawl.
   it.each([
     ['intro={false}', 'off', false],
     ['the slow policy', 'slow', true],
@@ -823,7 +739,6 @@ describe('Swells', () => {
     expect(scene.scheduler.requestRender).not.toHaveBeenCalled();
   });
 
-  // A switch to reduced motion partway through lands the intro at once.
   it('lands the intro when reduced motion turns on partway through', () => {
     setReducedMotionPolicy('off');
     const scene = makeScene();
@@ -838,9 +753,6 @@ describe('Swells', () => {
     expect(lastVote(scene)).toBe(true);
   });
 
-  // Mode 1 only: outside a scene there is nowhere to draw, so Swells follows
-  // its signals without a scheduler to wake and listens to nothing on the
-  // page, not even with a sway that follows the pointer.
   it('does nothing outside a ShaderScene', () => {
     const addListener = vi.spyOn(window, 'addEventListener');
     const requestFrame = vi.fn(() => 0);
@@ -856,10 +768,6 @@ describe('Swells', () => {
 });
 
 describe('Swells with a field pass', () => {
-  // Strict Mode mounts, unmounts, and mounts again, so a registration left
-  // behind by the first mount would draw the fields twice a frame. The
-  // texture is 2048 texels wide, the longest side every WebGL2 device
-  // allows, so the pass never clamps it.
   it('draws its fields in one pre-pass into a half-float texture, and removes it on unmount', () => {
     const scene = makeScene({ halfFloatTargets: true });
     const { unmount } = render(<Swells />, { wrapper: scene.Wrapper });
@@ -878,9 +786,6 @@ describe('Swells with a field pass', () => {
     expect(disposed).toHaveBeenCalled();
   });
 
-  // A new color space rebuilds the material, and the field pass with it. The
-  // old pass must leave with the old material, or each rebuild would add
-  // another draw of the fields to every frame.
   it('replaces its pre-pass when the material rebuilds', () => {
     const scene = makeScene({ halfFloatTargets: true });
     const { rerender } = render(<Swells colorSpace="oklab" />, { wrapper: scene.Wrapper });
@@ -897,8 +802,6 @@ describe('Swells with a field pass', () => {
     expect(disposed).toHaveBeenCalled();
   });
 
-  // Without a half-float target the march works the fields out inline, so
-  // Swells still draws its surface.
   it('registers no pre-pass without half-float targets and still draws its mesh', () => {
     const scene = makeScene({ halfFloatTargets: false });
 

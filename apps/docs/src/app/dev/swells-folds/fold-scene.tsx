@@ -1,7 +1,5 @@
 'use client';
 
-// The approved satin close-up uses only public props. Compare its motion
-// with ?roll, freeze the surface with ?still, or measure Bloom with ?bloom=0.08.
 import { useState } from 'react';
 
 import {

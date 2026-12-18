@@ -34,8 +34,6 @@ const makeMQL = (initial: boolean): MockMQL => {
     },
     dispatch(matches) {
       this.matches = matches;
-      // Snapshot before iterating: a listener may removeEventListener itself,
-      // mutating `listeners` mid-loop and skipping the next entry.
       for (const listener of listeners.slice()) listener({ matches });
     },
   };
@@ -137,7 +135,6 @@ describe('reducedMotion watcher', () => {
 
     secondWatcher.subscribe(listener);
     setReducedMotionPolicy('paused');
-    // Only secondWatcher is live; listener should be called exactly once (from secondWatcher's recompute).
     expect(listener).toHaveBeenCalledTimes(1);
     expect(listener).toHaveBeenLastCalledWith(0);
     secondWatcher.dispose();
@@ -163,7 +160,6 @@ describe('reducedMotion watcher — SSR fallback', () => {
 
     unsub();
     watcher.dispose();
-    // No throw, no error — that's the contract.
   });
 
   it('respects policy override on the SSR watcher', () => {
@@ -172,8 +168,6 @@ describe('reducedMotion watcher — SSR fallback', () => {
 
     expect(watcher.scale()).toBe(0);
     setReducedMotionPolicy('slow');
-    // Note: SSR watcher does not emit on policy change (it's not in state.watchers).
-    // But scale() at the time of next call should reflect the latest policy.
     expect(watcher.scale()).toBe(0.3);
     watcher.dispose();
   });

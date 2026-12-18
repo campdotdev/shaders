@@ -1,55 +1,34 @@
 'use client';
 
-// One chart for the whole palette, rendered by PaletteView and reading colors
-// from @/lib/palette. Every scale is a row and the horizontal axis is lightness,
-// so scales can be compared directly: where the neutrals sit against the brand
-// ramp, and which lightnesses the accents actually cover. Positions are continuous
-// rather than snapped to the neutral ladder, which is now a formality for the
-// accents — every one of them sits on a tick — but still matters for limeScale,
-// whose ramp has a ladder of its own.
 import { linearSrgbToOklch, parseColorString } from '@camp-dev/shaders/color';
 
 import { palette, paletteOklch } from '@/lib/palette';
 
 import { swatchBorder } from './swatch-border';
 
-// Axis bounds, a little wider than the darkest and lightest colors in the
-// system so end swatches are not clipped by the container edge.
 const AXIS_MIN = 0.15;
 const AXIS_MAX = 0.95;
 
-/** Lightness of any palette color, read back through the engine's own math. */
 function lightnessOf(value: string): number {
   return linearSrgbToOklch(...parseColorString(value))[0];
 }
 
-/** Hue of any palette color, read back through the engine's own math. */
 function hueOf(value: string): number {
   return linearSrgbToOklch(...parseColorString(value))[2];
 }
 
-// The palette's hues are authored to at most 3 decimals, but the round trip
-// through linear-sRGB reintroduces floating-point noise past that: green's
-// authored 145.897 comes back as 145.89699335925496. Rounding to 3 decimals
-// recovers the authored value so the label matches what the palette declares.
 function roundedHue(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
 
-/** Lightness to a left offset in percent. */
 function axisPosition(lightness: number): number {
   const percent = ((lightness - AXIS_MIN) / (AXIS_MAX - AXIS_MIN)) * 100;
 
-  // Clamp to 0-100: AXIS_MIN and AXIS_MAX are wider than today's palette bounds
-  // (darkest 0.163, lightest 0.933), so a future color outside this range renders
-  // at the container edge rather than disappearing off-screen.
   return Math.max(0, Math.min(100, percent));
 }
 
 interface RowEntry {
-  /** Displayed color, always the hex form so it renders on any display. */
   color: string;
-  /** Color the lightness is measured from — the oklch form, which is exact. */
   source: string;
   label: string;
 }
@@ -78,9 +57,6 @@ function scaleRow(
 }
 
 function accentRow(name: string, hexes: readonly string[], oklchs: readonly string[]): Row {
-  // The hue label is read back from a mid scale step rather than hardcoded, so
-  // it cannot drift from the values. Rung 8 is a safe pick for every accent:
-  // it carries plenty of chroma, and hue is only meaningful where chroma is.
   return scaleRow(name, `h=${roundedHue(hueOf(oklchs[8] ?? ''))}`, hexes, oklchs);
 }
 
@@ -108,7 +84,6 @@ const ACCENT_ROWS: Row[] = [
   accentRow('magenta', palette.magenta, paletteOklch.magenta),
 ];
 
-/** Tick positions: the shared neutral ladder, drawn behind every row. */
 const TICKS = paletteOklch.gray.map(lightnessOf);
 
 function GridRow({

@@ -3,13 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createGpuTimer } from './gpu-timer.js';
 
-// ----------------------------------------------------------------------------
-// A stand-in for three's WebGPU backend
-// ----------------------------------------------------------------------------
-// The timer reads what WebGPUBackend keeps per render context: the pass
-// descriptor, the timestamp query set, and the buffer the query set resolves
-// into. Each test sets that state up the way three leaves it after a draw.
-
 interface FakeResultBuffer {
   mapAsync: ReturnType<typeof vi.fn>;
   getMappedRange: () => ArrayBuffer;
@@ -22,7 +15,6 @@ interface FakePassState {
   currentTimestampQueryBuffers?: { resultBuffer: FakeResultBuffer; isMappingPending: boolean };
 }
 
-/** A result buffer holding one pass's begin and end timestamps, in nanoseconds. */
 function resultBuffer(beginNanoseconds: bigint, endNanoseconds: bigint): FakeResultBuffer {
   return {
     mapAsync: vi.fn(() => Promise.resolve()),
@@ -33,10 +25,6 @@ function resultBuffer(beginNanoseconds: bigint, endNanoseconds: bigint): FakeRes
 
 const nanoseconds = (milliseconds: number) => BigInt(Math.round(milliseconds * 1_000_000));
 
-/**
- * The state three leaves on a pass it drew with timing on, which ran on the
- * GPU from `beginMilliseconds` to `endMilliseconds` of its clock.
- */
 function timedPassState(beginMilliseconds: number, endMilliseconds: number): FakePassState {
   const querySet = {};
 
@@ -50,11 +38,6 @@ function timedPassState(beginMilliseconds: number, endMilliseconds: number): Fak
   };
 }
 
-/**
- * One pass three draws. three keys a pass's render context by what it draws,
- * from where, and into what. Every pass here is its own object, so the
- * stand-in keys the context on the pass alone.
- */
 interface FakePass {
   name: string;
 }
@@ -70,7 +53,6 @@ function makeRenderer({ timestampQuery = true, webgpu = true, timestampFlag = tr
 
       return passStates.get(renderContext)!;
     },
-    // Like three, adds the writes only when it creates the pass's query set.
     initTimestampQuery: (renderContext: object, descriptor: { timestampWrites?: unknown }) => {
       const state = backend.get(renderContext);
 
@@ -80,8 +62,6 @@ function makeRenderer({ timestampQuery = true, webgpu = true, timestampFlag = tr
     },
   };
 
-  // A three upgrade could rename the flag, and the timer must not write a
-  // flag three no longer reads.
   if (!timestampFlag) Reflect.deleteProperty(backend, 'trackTimestamp');
   const renderContexts = new Map<FakePass, object>();
   const renderContextFor = (pass: FakePass) => {
@@ -91,16 +71,10 @@ function makeRenderer({ timestampQuery = true, webgpu = true, timestampFlag = tr
   };
   const renderer = { backend } as unknown as WebGPURenderer;
 
-  /** Set the state three left on a pass's render context. */
   const setPassState = (pass: FakePass, state: FakePassState) => {
     passStates.set(renderContextFor(pass), state);
   };
 
-  /**
-   * A draw that begins each pass the way three does: initTimestampQuery on
-   * the pass's render context and the descriptor in its state, whether
-   * timing is on or not.
-   */
   const drawPasses = (passes: readonly FakePass[]) => () => {
     for (const pass of passes) {
       const renderContext = renderContextFor(pass);
@@ -112,16 +86,12 @@ function makeRenderer({ timestampQuery = true, webgpu = true, timestampFlag = tr
   return { renderer, backend, setPassState, drawPasses };
 }
 
-/** The two passes every frame draws: the scene pass and the output quad. */
 const makePasses = (): [FakePass, FakePass] => [{ name: 'scene' }, { name: 'output' }];
 
-/** A pre-pass, such as Aurora's field, drawn before the scene pass. */
 const makePrePass = (): FakePass => ({ name: 'pre-pass' });
 
-// Lets the timer's map-and-read promise chains settle.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-// A draw that begins no pass, for the tests about the flag and the renderer.
 const drawNothing = () => undefined;
 
 describe('createGpuTimer', () => {
@@ -133,7 +103,6 @@ describe('createGpuTimer', () => {
     vi.unstubAllGlobals();
   });
 
-  /** Time one frame whose two passes ran over the given GPU clock spans, in milliseconds. */
   async function frameTimeFor(scenePass: FakePassState, outputPass: FakePassState) {
     const { renderer, setPassState, drawPasses } = makeRenderer();
     const passes = makePasses();
@@ -156,18 +125,12 @@ describe('createGpuTimer', () => {
     expect(onFrameTime.mock.calls[0]?.[0]).toBeCloseTo(3.5);
   });
 
-  // A tile-based GPU, such as Apple silicon's, starts the output quad while
-  // the scene pass's fragments are still running, so the quad's span sits
-  // inside the scene pass's. A sum would count that time twice.
   it('counts the time once where the passes overlap', async () => {
     const onFrameTime = await frameTimeFor(timedPassState(10, 19.7), timedPassState(10.1, 19.9));
 
     expect(onFrameTime.mock.calls[0]?.[0]).toBeCloseTo(9.9);
   });
 
-  // A pre-pass, such as Aurora's field, is part of the frame's GPU cost. The
-  // timer finds every pass three begins inside the draw, so a pass a
-  // component adds is timed without the timer being told about it.
   it('times every pass three begins inside the draw', async () => {
     const { renderer, setPassState, drawPasses } = makeRenderer();
     const [scenePass, outputPass] = makePasses();
@@ -185,8 +148,6 @@ describe('createGpuTimer', () => {
     expect(onFrameTime.mock.calls[0]?.[0]).toBeCloseTo(5);
   });
 
-  // A component that unmounts takes its pre-pass with it. The pass three no
-  // longer begins must not hold up or skew the frames after.
   it('reads only the passes the latest draw began', async () => {
     const { renderer, setPassState, drawPasses } = makeRenderer();
     const [scenePass, outputPass] = makePasses();
@@ -212,16 +173,12 @@ describe('createGpuTimer', () => {
     expect(field.currentTimestampQueryBuffers?.resultBuffer.mapAsync).not.toHaveBeenCalled();
   });
 
-  // Metal writes no end timestamp for a pass that did no work, and an
-  // unwritten timestamp reads as 0.
   it('leaves out a pass whose end timestamp was never written', async () => {
     const onFrameTime = await frameTimeFor(timedPassState(10, 0), timedPassState(10.1, 10.3));
 
     expect(onFrameTime.mock.calls[0]?.[0]).toBeCloseTo(0.2);
   });
 
-  // three puts timestamp writes on every pass it begins while the flag is on,
-  // so a flag left on would time passes the timer never reads.
   it("turns on the backend's timestamp flag only inside the draw, until the last stop", () => {
     const { renderer, backend } = makeRenderer();
     const timer = createGpuTimer(renderer);
@@ -244,8 +201,6 @@ describe('createGpuTimer', () => {
     expect(flagInsideDraws).toEqual([true, true, false]);
   });
 
-  // App code can reach the renderer through the scene context and turn the
-  // flag on itself.
   it.each([false, true])(
     'puts back the flag it found (%s) and initTimestampQuery, even when the draw throws',
     (found) => {
@@ -286,8 +241,6 @@ describe('createGpuTimer', () => {
     expect(states[1]?.descriptor).not.toHaveProperty('timestampWrites');
   });
 
-  // three would not put the writes back, so app code timing its own passes
-  // would read stale timestamps from then on.
   it('keeps the timestamp writes after the last stop while app code has the flag on', () => {
     const { renderer, backend, setPassState, drawPasses } = makeRenderer();
     const passes = makePasses();
@@ -304,8 +257,6 @@ describe('createGpuTimer', () => {
     expect(state.descriptor).toHaveProperty('timestampWrites');
   });
 
-  // three adds the writes only when it creates a pass's query set, which a
-  // restart does not. An idle scene may draw only the one frame after it.
   it('puts the timestamp writes back when timing starts again, and times the next frame', async () => {
     const { renderer, setPassState, drawPasses } = makeRenderer();
     const passes = makePasses();
@@ -327,9 +278,6 @@ describe('createGpuTimer', () => {
     expect(onFrameTime.mock.calls[0]?.[0]).toBeCloseTo(2);
   });
 
-  // three skips the resolve into a buffer that is still mapped from an
-  // earlier read, so that buffer holds an older frame. Reading the other pass
-  // alone would pair two different frames.
   it('skips a frame while any pass is still being read', async () => {
     const { renderer, setPassState, drawPasses } = makeRenderer();
     const passes = makePasses();
@@ -349,8 +297,6 @@ describe('createGpuTimer', () => {
     expect(onFrameTime).not.toHaveBeenCalled();
   });
 
-  // The read finishes a frame or more after the draw, by which time a monitor
-  // may have stopped or a new one started.
   it('reports a frame only to the callers that were timing when it drew and still are', async () => {
     const { renderer, setPassState, drawPasses } = makeRenderer();
     const passes = makePasses();
@@ -374,9 +320,6 @@ describe('createGpuTimer', () => {
     expect(late).not.toHaveBeenCalled();
   });
 
-  // three attaches a pass's timestamp writes only when it creates the pass's
-  // query set. A resize rebuilds the descriptor without them, and a paused
-  // or idle scene draws only the one frame at its new size.
   it('puts the timestamp writes back on a rebuilt descriptor before its pass begins, and times that frame', async () => {
     const { renderer, setPassState, drawPasses } = makeRenderer();
     const passes = makePasses();
@@ -401,9 +344,6 @@ describe('createGpuTimer', () => {
     expect(onFrameTime).toHaveBeenCalledTimes(1);
   });
 
-  // three resolves a pass's timestamps into a buffer at the end of the
-  // first pass it draws with timing on. A pass that has none yet holds up
-  // the frame rather than leaving it out.
   it('skips a frame until three has drawn every pass with timing on', async () => {
     const { renderer, setPassState, drawPasses } = makeRenderer();
     const passes = makePasses();

@@ -1,20 +1,3 @@
-/* The docs search after the Figma mock (SHA-155): the trigger in the header
-   and the Base UI search panel it opens over the blurred page. The portaled
-   panel owns its gutter and shares overlay-backdrop.module.css with the site
-   nav. Names follow GLOSSARY.md: trigger and panel. */
-
-/* ---- The trigger ---- */
-
-/* The mock's box, which is the Copy React button's box: the site's boxed
-   text button's box (text-button.module.css), 32px tall with a hairline,
-   6px corners, and the 1px lime focus ring, here on the darkest gray. The
-   keyboard hint sits 8px in from the left and the label 16px in from the
-   right, 16px apart, so the box is as wide as its two texts. The press
-   scales it to 0.98 rather than the site's usual 0.97 for the reason the
-   Copy React button gives (page-actions.module.css): the box is wide, and
-   2% of it is the same pixel of give. Hidden under 40rem with the header's
-   link row, which site-header.module.css hides as one block, so no query
-   here. */
 .trigger {
   flex: none;
   gap: var(--spacing-4);
@@ -29,12 +12,6 @@
   transform: scale(0.98);
 }
 
-/* The hover is the Copy React button's: its faint white fill over the dark
-   gray, with the label and the hint stepped up to white. That button lays
-   white-a5 over its gray-900 box; this box is its own background, so the
-   same color is mixed rather than layered, which keeps the box opaque over
-   the banner's shader on the components routes. Gated to pointing devices,
-   because a touch tap fires :hover too and the fill would stick. */
 @media (hover: hover) and (pointer: fine) {
   .trigger:hover {
     background: color-mix(in srgb, var(--gray-900), var(--white) 5%);
@@ -46,10 +23,6 @@
   }
 }
 
-/* The keyboard hint: the literal "Cmd+k" in 12px mono on the faint white
-   box with 4px corners, 8px each side on a 20px line. No platform
-   detection: the listener takes Ctrl+k too, and the label stays one
-   string. */
 .hint {
   padding: 0 var(--spacing-2);
   background: var(--white-a5);
@@ -60,39 +33,14 @@
   transition: color var(--fade-xs) var(--ease-hover);
 }
 
-/* ---- The backdrop and the panel ---- */
-
-/* Both sit above the header. The header holds z-index: 1 at the root so
-   it, and its hamburger, paint over the site nav's overlay
-   (site-header.module.css); the mock blurs the header under the search
-   panel, so this one rule lifts the backdrop and the panel past it. That
-   is within the convention site-nav.module.css documents: only site chrome
-   takes a positive z-index at the root, and the panel is site chrome. */
 .backdrop,
 .panel {
   z-index: 2;
 }
 
-/* The panel: the 2xl container wide, capped at the viewport minus the site
-   gutter on each side, centered, with its top edge at 200px. That is the
-   height of the header block on the components routes, the 56px row plus
-   the 144px banner, and it is not on the spacing scale, so it is the rem
-   value below. Fixed, so its top never moves as the results change
-   height. The darkest gray with the hairline, 24px corners, and 16px of
-   padding; the 8px between the things inside is carried by each of them,
-   so a fresh panel with nothing under the input row is the row and the
-   padding alone.
-
-   It fades and scales in from 95% at its center, and leaves quicker than
-   it arrives: in on the md steps, out on the sm steps. One transition
-   carries both directions through Base UI's starting and ending
-   attributes, so a rapid reopen retargets instead of restarting. Opacity
-   rides a fade token and the scale a duration token, so Reduce Motion
-   keeps the fade and drops the scale with no media query here
-   (tokens.css). */
 .panel {
   position: fixed;
-  top: 12.5rem; /* 200px */
+  top: 12.5rem;
   right: 0;
   left: 0;
   box-sizing: border-box;
@@ -110,22 +58,12 @@
     transform var(--duration-md) var(--ease-out);
 }
 
-/* The phone gutter is 16px (globals.css). The panel is portaled outside the
-   `site` container, so this is a media query on the viewport, which
-   globals.css guarantees is that container's width. The trigger is hidden
-   here (SHA-126 decision 9); the shortcut still opens the panel, and it
-   has to fit. */
 @media (width < 40rem) {
   .panel {
     width: calc(100% - 2 * var(--spacing-4));
   }
 }
 
-/* A hardware keyboard can open the panel on a phone in landscape. Below
-   32rem of viewport height the normal 200px top edge would leave too little
-   room for a result, so the panel moves to the phone gutter. This is a fit
-   fallback, not a page-dependent position: every route still gets the same
-   top edge at a given viewport. */
 @media (height < 32rem) {
   .panel {
     top: var(--spacing-4);
@@ -142,13 +80,6 @@
   transition-duration: var(--fade-sm), var(--duration-sm);
 }
 
-/* ---- The input row ---- */
-
-/* The faint white fill with 8px corners and 20px by 12px of padding: the
-   input's 24px line and the 28px esc hint beside it make the mock's 52px
-   row. The input is bare, transparent with no border, and draws no focus
-   ring: it takes focus on every open, and a ring on every open would be
-   noise where the caret already says where focus is. */
 .inputRow {
   display: flex;
   align-items: center;
@@ -175,11 +106,6 @@
   color: var(--fg-muted);
 }
 
-/* The esc hint is the panel's close control: "esc" in 14px mono on the
-   faint white box with 6px corners and 4px by 12px of padding. A real
-   button, so it works by pointer and gives a screen reader a close that
-   needs no Escape key; its name is "Close search" and the visible text is
-   the key that does the same. */
 .close {
   flex: none;
   margin: 0;
@@ -209,14 +135,6 @@
   outline-offset: 1px;
 }
 
-/* ---- The status line ---- */
-
-/* Loading, unavailable, and no results each render as one 14px line in the
-   mock's lighter gray, flush with the panel's padding and no box, 10px
-   under the input row (Figma 796:1408). The status region around it is
-   always in the tree and empty most of the time, so a screen reader
-   announces the line when it lands; the region takes no space of its own,
-   so an empty one leaves the fresh panel as the input alone. */
 .message {
   margin-top: var(--spacing-2-5);
   color: var(--gray-200);
@@ -224,28 +142,10 @@
   line-height: var(--leading-5);
 }
 
-/* ---- The results ---- */
-
-/* The scroll area root, which the shared ScrollArea's two edge fades
-   position against (scroll-area.module.css). They start from the panel's
-   own color, since the panel is what sits behind the rows, and need no
-   corner radius: the list ends inside the panel's 16px of padding, so the
-   bottom fade runs into flat panel color and never meets the panel's
-   corners. Nothing pushes the top fade down, either. The input row sits
-   outside the scroll area, so the fade starts right under it and covers
-   only rows. */
 .resultsScroller {
   --scroll-fade-color: var(--gray-900);
 }
 
-/* The list scrolls inside the shared ScrollArea under a cap: half the
-   viewport, as before, or what is left under the panel when the viewport
-   is short, so the panel never runs past the bottom edge. The 20.25rem is
-   the sum above and below the list: the 200px top, 16px of panel padding,
-   the 52px input row, the 8px under it, 16px of padding below, and a 32px
-   gutter's worth of air to the edge, 324px in all. Two classes on purpose:
-   the ScrollArea's own viewport rule sets max-height to inherit, and at
-   equal specificity that module rule loads later and would win. */
 .panel .resultsViewport {
   max-height: min(50vh, calc(100dvh - 20.25rem));
 }
@@ -256,10 +156,6 @@
   }
 }
 
-/* The rows, 8px apart. The list carries its 8px top gap itself and only
-   while it has rows, so an empty list adds nothing to the fresh panel.
-   Nothing here transitions: results have to keep up with typing, and the
-   highlight with the arrow keys and the pointer, so both change at once. */
 .results {
   display: flex;
   flex-direction: column;
@@ -273,12 +169,6 @@
   padding-top: var(--spacing-2);
 }
 
-/* A row is the mock's card: the faint white fill with 8px corners and 16px
-   of padding, brighter while highlighted. The 64px scroll margin matches
-   the edge fades, so scrollIntoView keeps a keyboard-selected row out from
-   under either gradient. The highlight is the one index both the arrow keys
-   and pointer enter move, so aria-selected is its source of truth here as
-   well as for a screen reader. */
 .row {
   scroll-margin-block: var(--spacing-16);
   padding: var(--spacing-4);
@@ -291,11 +181,6 @@
   background: var(--white-a20);
 }
 
-/* The title in 16px semibold white on a 24px line, over the excerpt in
-   14px muted gray on a 20px line, clamped to two lines so one long match
-   cannot push the rows under it off screen. Pagefind wraps the matched
-   words in <mark>, which a browser paints yellow; here they read as plain
-   white text so the row stays on the dark palette. */
 .title {
   color: var(--fg);
   font-size: var(--font-size-base);

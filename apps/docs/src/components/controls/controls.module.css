@@ -1,14 +1,3 @@
-/* Styles for the demo control panel and everything inside it: the shell and
-   its groups, the slider, number, select, and color controls, the color
-   popover, and repeatable lists. Sizes follow the Figma controller mock: a
-   2xs panel with 16px padding, 24px-tall rows, and 12px text. The two-column
-   demo grid the panel sits in lives in demo-layout.module.css. */
-
-/* ---- Panel shell ---- */
-
-/* No border of its own: the hairline is an overlay on the scroll area
-   around the panel (demo-layout.module.css). A border here scrolled away
-   with the panel, and the title row's square corners painted over it. */
 .panel {
   display: flex;
   flex-direction: column;
@@ -20,15 +9,6 @@
   line-height: var(--leading-4);
 }
 
-/* The title row stays put while the controls scroll under it. It bleeds
-   into the panel's padding so it covers the panel edge to edge, carries the
-   rule the first group would otherwise draw, and is dark glass: 90% of the
-   panel's gray with the scrolled controls blurred behind it. The row's
-   corners are square; the viewport (demo-layout.module.css) has the panel's
-   corner radius and clips them to it, at rest and once scrolled. The
-   scroll area's top fade starts at this row's rule, at an inset the demo
-   layout writes out from this row's padding, the button's height, and the
-   border below, so a change to any of those goes there too. */
 .titleRow {
   position: sticky;
   top: 0;
@@ -43,9 +23,6 @@
   backdrop-filter: blur(12px);
 }
 
-/* The first group's rule now belongs to the title row above it. Pulling
-   the group up by the panel's gap leaves its own 12px of air between the
-   rule and its header, the mock's spacing. */
 .titleRow + .section {
   margin-top: calc(-1 * var(--spacing-4));
   border-top: 0;
@@ -59,10 +36,6 @@
   line-height: var(--leading-5);
 }
 
-/* ---- Icon buttons ---- */
-
-/* The 24px square behind Reset, Add, and Remove: a 16px glyph on a
-   transparent ground that only shows its box on hover and focus. */
 .iconButton {
   display: inline-flex;
   align-items: center;
@@ -97,11 +70,6 @@
   cursor: not-allowed;
 }
 
-/* ---- Groups ---- */
-
-/* Every group opens with a hairline rule and 12px of air, then a 24px header
-   row. The panel's own 16px gap sits above the rule, so group to group reads
-   as 16, rule, 12: the mock's rhythm. */
 .section {
   display: flex;
   flex-direction: column;
@@ -124,10 +92,6 @@
   font-weight: var(--font-weight-semibold);
 }
 
-/* ---- Rows (label beside control) ---- */
-
-/* One 24px row: the label takes whatever width is left and the control sits
-   against the right edge at the mock's fixed size. */
 .field {
   display: flex;
   align-items: center;
@@ -142,23 +106,10 @@
   overflow-wrap: anywhere;
 }
 
-/* ---- Slider ---- */
-
-/*
- * Slider.Root renders its own wrapper div around Label and Control. Without
- * this, that wrapper becomes .field's flex item instead of Label and Control
- * themselves, and the label could no longer push the control to the right
- * edge. `display: contents` removes the wrapper from layout so its children
- * take its place as direct flex items, same as SelectInput's label and
- * trigger pair.
- */
 .sliderRoot {
   display: contents;
 }
 
-/* The mock's slider is a 96px bar whose lime fill is the value, with no
-   thumb. The control is the whole hit area: press or drag anywhere on it and
-   Base UI moves the value there. */
 .sliderControl {
   position: relative;
   flex: none;
@@ -168,9 +119,6 @@
   cursor: grab;
 }
 
-/* Base UI sets data-dragging on every slider part while a drag is in
-   flight, which is what keeps the closed hand and the lit thumb on through
-   a drag that wanders off the 4px thumb or off the control entirely. */
 .sliderControl[data-dragging] {
   cursor: grabbing;
 }
@@ -185,18 +133,12 @@
   border-radius: var(--radius-sm);
 }
 
-/* Base UI sizes the indicator to the value as a percentage of the track.
-   Only its left corners are rounded: the right edge sits under the thumb. */
 .sliderIndicator {
   height: 100%;
   background: var(--accent);
   border-radius: var(--radius-sm) 0 0 var(--radius-sm);
 }
 
-/* The mock's thumb: a 4px lime-50 bar the full height of the track, sitting
-   on the fill's edge. Base UI positions it at the value and keeps the
-   keyboard focus inside it (on a hidden range input); the focus ring is
-   drawn on the track rather than on this sliver. */
 .sliderThumb {
   width: 4px;
   height: 100%;
@@ -208,15 +150,6 @@
     transform var(--duration-sm) var(--ease-out);
 }
 
-/* The thumb lights up to lime-25 and widens from 4px to 6px when the
-   pointer is anywhere on the control, not only on the thumb's own 4px,
-   since the whole bar is the hit area: the bar is saying it can be dragged.
-   Width only, because the track clips anything taller, and on a 4px thumb
-   a percent or two of scale would be invisible. Base UI positions the thumb
-   with `translate`, a separate property, so the scale composes with it.
-   Hover is gated to fine pointers so a tap on touch does not leave it lit;
-   the drag state below is not, so touch feels the grab too. The popover's
-   channel sliders keep their ring thumb out of both. */
 @media (hover: hover) and (pointer: fine) {
   .sliderControl:hover .sliderThumb:not(.channelThumb) {
     background: var(--lime-25);
@@ -234,12 +167,6 @@
   outline-offset: 1px;
 }
 
-/* ---- Number readout ---- */
-
-/* The box carries the chrome and the focus ring; the input inside is bare,
-   so a unit can sit beside the digits without breaking the box's edge. The
-   box is Base UI's scrub area too, hence the sideways-resize cursor: drag
-   to slide the value, click to type. */
 .numberBox {
   display: flex;
   flex: none;
@@ -257,8 +184,6 @@
   outline-offset: 1px;
 }
 
-/* The mock's percent field: 48px, digits on the left, the unit in gray.
-   6px of side padding rather than the mock's 8 so "100" and "%" both fit. */
 .numberBoxWithUnit {
   gap: var(--spacing-px);
   width: 3rem;
@@ -281,15 +206,10 @@
   outline: none;
 }
 
-/* Once the input has focus the reader is typing, so the caret cursor
-   returns; a drag from here still scrubs. */
 .numberInput:focus {
   cursor: text;
 }
 
-/* The stand-in pointer while the real one is locked during a scrub. Base UI
-   positions it with a transform; this only gives it a shape and keeps it
-   out of the way of hit-testing. */
 .scrubCursor {
   display: flex;
   align-items: center;
@@ -313,15 +233,6 @@
   color: var(--gray-200);
 }
 
-/* ---- Text boxes ---- */
-
-/* The panel's 24px text box, shared by the select trigger and the color
-   picker's text field: 8px of side padding on the field gray, a hairline,
-   4px corners, and the 1px lime focus ring. Each applies it beside its own
-   class, which adds the width and layout. `font: inherit` resets every
-   font property, so a class that sets one, as the text field's tabular
-   digits do, has to sit below this rule in this file: equal specificity,
-   so source order decides, and the order of names in className does not. */
 .textBox {
   height: var(--spacing-6);
   padding: 0 var(--spacing-2);
@@ -336,8 +247,6 @@
   outline: 1px solid var(--accent);
   outline-offset: 1px;
 }
-
-/* ---- Select ---- */
 
 .selectTrigger {
   display: flex;
@@ -363,14 +272,6 @@
   color: var(--gray-200);
 }
 
-/* Portaled to <body>, so it inherits none of the panel's type and sets its
-   own. Base UI opens the list with the selected item laid over the trigger,
-   shifting the popup so the item's text sits exactly on the trigger's text.
-   The popup has no padding of its own and takes the trigger's width from
-   --anchor-width, and each item is the trigger's shape (24px tall, 8px side
-   padding), so the selected item lands on the trigger box for box and the
-   whole list reads as the trigger unrolled. The hairline, the shadow, and
-   the scale-in are the site's popup pattern (popup.module.css). */
 .selectPopup {
   width: var(--anchor-width);
   padding: 0;
@@ -390,17 +291,11 @@
   outline: none;
 }
 
-/* The sidebar's active-row treatment, so "selected" means the same thing
-   across the site. */
 .selectItem[data-highlighted] {
   background: var(--lime-900);
   color: var(--lime-100);
 }
 
-/* ---- Color picker ---- */
-
-/* One button drawn as two boxes, the swatch and the printed value, so the
-   focus ring wraps both and either one opens the popover. */
 .swatchTrigger {
   display: flex;
   flex: none;
@@ -428,8 +323,6 @@
   border-radius: var(--radius-sm);
 }
 
-/* The oklch() string is longer than 80px allows, so it clips with an
-   ellipsis; the full value is in the popover's text field. */
 .swatchValue {
   display: block;
   width: 5rem;
@@ -446,12 +339,6 @@
   white-space: nowrap;
 }
 
-/* The picker. Its width is the list row minus the remove button, so it
-   spans the row's name, swatch, value, and position field exactly, and it
-   opens from the row's left edge (see ColorInput's anchor). Same gray-900
-   as the panel, so the hairline border and the shadow are what separate
-   the two. The hairline, the shadow, and the scale-in are the site's popup
-   pattern (popup.module.css). */
 .colorPopup {
   display: flex;
   flex-direction: column;
@@ -464,7 +351,6 @@
   line-height: var(--leading-4);
 }
 
-/* A label over its control, the picker's stacked layout. */
 .pickerField {
   display: flex;
   flex-direction: column;
@@ -482,9 +368,6 @@
   gap: var(--spacing-1);
 }
 
-/* The colour preview. Fixed height in every state: a box that appears and
-   disappears as the colour crosses a gamut edge would resize the panel under
-   a pointer that is mid-drag, which is exactly when it must not move. */
 .gamutPreview {
   display: grid;
   grid-template-columns: 1fr;
@@ -505,14 +388,12 @@
   border-radius: var(--radius-sm);
 }
 
-/* Unpainted: this colour has no honest rendering on this screen. */
 .gamutEmpty {
   align-items: center;
   color: var(--fg-muted);
   text-align: center;
 }
 
-/* Dark chip behind the caption so it stays readable on any swatch colour. */
 .gamutLabel {
   padding: var(--spacing-px) var(--spacing-1);
   background: var(--black-a70);
@@ -520,14 +401,10 @@
   border-radius: var(--radius-xs);
 }
 
-/* The channel tracks are the panel's slider track at full width: a picture
-   of the channel's reachable range painted onto the canvas inside. */
 .channelControl {
   width: 100%;
 }
 
-/* Unreachable stretches are painted transparent, so the track's own
-   background shows through there. */
 .channelCanvas {
   position: absolute;
   inset: 0;
@@ -536,10 +413,6 @@
   height: 100%;
 }
 
-/* The thumb: an 8px hollow bar the full height of the track, white ring
-   inside a dark ring, so it stays legible over any color on the track and
-   equally over the bare track where none is reachable. The mock draws it at
-   6px; 8 reads less like a hairline at the track's 24px height. */
 .channelThumb {
   width: 8px;
   background: transparent;
@@ -549,9 +422,6 @@
   transition: transform var(--duration-sm) var(--ease-out);
 }
 
-/* The same grab cue as the panel's sliders, at a gentler 1.25 (8px to
-   10px): a transform scales the ring's strokes along with it, and at 1.5
-   the thickened verticals start to read. */
 @media (hover: hover) and (pointer: fine) {
   .channelControl:hover .channelThumb {
     transform: scaleX(1.25);
@@ -572,8 +442,6 @@
   border-color: #d9534f;
 }
 
-/* The picker's copy button: a boxed sibling of the text field, unlike the
-   panel's bare icon buttons, because it sits in a row of boxes. */
 .copyButton {
   display: inline-flex;
   flex: none;
@@ -605,10 +473,6 @@
   color: var(--accent);
 }
 
-/* ---- Repeatable lists ---- */
-
-/* The mock sets list headers ("Stops", "Lines") in white where plain group
-   headers ("Motion") are gray-50. */
 .listTitle {
   color: var(--fg);
 }
@@ -622,8 +486,6 @@
   list-style: none;
 }
 
-/* One 24px line: the row's name takes the slack on the left, its controls
-   and the remove button sit against the right edge. */
 .listRow {
   display: flex;
   align-items: center;
@@ -638,10 +500,6 @@
   text-transform: capitalize;
 }
 
-/* ---- Collapsible rows ---- */
-
-/* Lines sit 4px apart where flat rows sit 8, the mock's rhythm for a list
-   whose rows are headings rather than controls. */
 .listCollapsible {
   gap: var(--spacing-1);
 }
@@ -660,9 +518,6 @@
   min-height: var(--spacing-6);
 }
 
-/* The row's name as a button: a caret pointing right when closed and down
-   when open, both from the icon set, then the name. Hover brightens the name
-   only. */
 .disclosureTrigger {
   display: flex;
   flex: 1;
@@ -703,11 +558,6 @@
   display: block;
 }
 
-/* Base UI measures the panel and exposes its height as a custom property,
-   so open and close animate as a height change, the same deliberate
-   exception to transform-and-opacity the props table's accordion makes;
-   see docs/development/animation.md. Under Reduce Motion the duration
-   token is zero and the panel simply appears. */
 .disclosurePanel {
   height: var(--collapsible-panel-height);
   overflow: hidden;
@@ -719,9 +569,6 @@
   height: 0;
 }
 
-/* 4px under the row's name, then the nested list. A list inside a
-   disclosure drops the rule and air a top-level group opens with: the
-   folded row is its heading already. */
 .disclosureContents {
   padding-top: var(--spacing-1);
 }

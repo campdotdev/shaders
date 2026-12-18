@@ -1,26 +1,10 @@
-/**
- * Prints JSX elements and their literal props in the repo's Prettier style,
- * without running Prettier. The composition generator (compositions/generate.ts)
- * prints a copied file's stack through it, and the page header's Copy React
- * (components/controls/copy.ts) prints a component page's demo through it,
- * so both copy the same prop value in the same shape.
- */
 import { isRecord } from './is-record';
 import { printString, roundNumber } from './print-literal';
 
-// Prettier's printWidth in the repo's .prettierrc.
 const PRINT_WIDTH = 100;
 
 export const INDENT = '  ';
 
-// ----------------------------------------------------------------------------
-// Elements
-// ----------------------------------------------------------------------------
-// Prettier keeps a JSX element on one line when it fits and no value in it
-// forces a break. Otherwise every attribute takes its own line, and each
-// attribute's value then gets the same choice at its own indent.
-
-/** A self-closing element at `indent`, such as `<Grain intensity={0.08} />`. */
 export function printElement(
   name: string,
   props: ReadonlyArray<readonly [string, unknown]>,
@@ -41,7 +25,6 @@ export function printElement(
   ].join('\n');
 }
 
-/** An opening tag at `indent` around attributes already printed, such as `{...props}`. */
 export function printOpeningTag(
   name: string,
   attributes: readonly string[],
@@ -58,12 +41,6 @@ export function printOpeningTag(
   ].join('\n');
 }
 
-/**
- * One attribute. Strings print as JSX strings and everything else in braces.
- * With an indent, the attribute starts its own line, and its value breaks
- * when that line would pass the print width. Without one, it prints flat for
- * a one-line element.
- */
 export function printAttribute(name: string, value: unknown, indent?: string): string {
   if (typeof value === 'string' && !value.includes('"')) return `${indent ?? ''}${name}="${value}"`;
 
@@ -72,15 +49,6 @@ export function printAttribute(name: string, value: unknown, indent?: string): s
   return `${indent}${name}={${printValue(value, indent, `${name}={`.length, '}'.length)}}`;
 }
 
-// ----------------------------------------------------------------------------
-// Values
-// ----------------------------------------------------------------------------
-
-/**
- * A value at a line's `indent`, after `before` characters and ahead of
- * `after` characters on the same line. It prints flat when the whole line
- * fits, and breaks otherwise.
- */
 function printValue(value: unknown, indent: string, before: number, after: number): string {
   const flat = printFlat(value);
 
@@ -95,7 +63,6 @@ function printValue(value: unknown, indent: string, before: number, after: numbe
 function printBrokenArray(items: readonly unknown[], indent: string): string {
   const inner = indent + INDENT;
 
-  // Prettier fills an array of plain numbers, packing as many per line as fit.
   if (items.length > 0 && items.every((item) => typeof item === 'number')) {
     const lines: string[] = [];
     let line = '';
@@ -134,12 +101,6 @@ function printBrokenObject(record: Readonly<Record<string, unknown>>, indent: st
   return `{\n${lines.join('\n')}\n${indent}}`;
 }
 
-/**
- * Prettier always breaks an array of two or more arrays, or of two or more
- * objects, when each of them holds more than one item. MeshGradient's two
- * palettes are the case in point. The break also breaks every object, array,
- * and element around it, so a value holding one anywhere inside breaks too.
- */
 function holdsForcedBreak(value: unknown): boolean {
   if (Array.isArray(value)) return forcesBreak(value) || value.some(holdsForcedBreak);
   if (isRecord(value)) return Object.values(value).some(holdsForcedBreak);
@@ -175,5 +136,4 @@ function printFlat(value: unknown): string {
 
 const printKey = (key: string) => (/^[A-Za-z_$][\w$]*$/.test(key) ? key : printString(key));
 
-/** Whether a line fits in Prettier's print width. */
 export const fits = (line: string) => line.length <= PRINT_WIDTH;

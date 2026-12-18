@@ -12,8 +12,6 @@ const E2E_ENABLED = process.env.SHADERS_E2E === '1';
 
 const FIXTURES = new URL('../test-fixtures/posters/', import.meta.url).pathname;
 
-// Invalid exports never produce a canvas. Read the error on the bundled
-// page before the screenshot stage would time out waiting for a frame.
 it.skipIf(!E2E_ENABLED)(
   'shows the invalid export name as literal text in Chromium',
   async () => {
@@ -65,7 +63,6 @@ const cases = [
     type: 'png',
     extra: { exportName: 'NamedExport' },
   },
-  // Exercises the default JPEG path and verifies the magic-byte header.
   {
     name: 'jpeg-default',
     file: 'single-linear-gradient.tsx',
@@ -105,8 +102,8 @@ describe.skipIf(!E2E_ENABLED)('runPoster — E2E (SHADERS_E2E=1)', () => {
       );
       const s = await stat(out);
 
-      expect(s.size).toBeGreaterThan(1024); // > 1 KB
-      expect(s.size).toBeLessThan(5 * 1024 * 1024); // < 5 MB
+      expect(s.size).toBeGreaterThan(1024);
+      expect(s.size).toBeLessThan(5 * 1024 * 1024);
 
       const { open } = await import('node:fs/promises');
       const fh = await open(out, 'r');
@@ -146,12 +143,6 @@ describe.skipIf(!E2E_ENABLED)('runPoster — E2E (SHADERS_E2E=1)', () => {
 
     const [bytesA, bytesB] = await Promise.all([readFile(outA), readFile(outB)]);
 
-    // Determinism regression guard: the grain overlay animates with elapsedTime,
-    // so if the harness ever stopped pinning the clock (paused -> scale 0), a run
-    // that rode a different warmup time could shift the grain and diverge. This
-    // asserts two runs stay byte-identical; it does not by itself prove the
-    // paused clock is load-bearing (warmup may coincide), only that determinism
-    // holds.
     expect(Buffer.compare(bytesA, bytesB)).toBe(0);
   }, 60_000);
 });

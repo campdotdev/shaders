@@ -1,8 +1,3 @@
-/**
- * Composition 1, Reeded glass (SHA-292): slow color drifting behind a pane of
- * fluted glass, with the pointer pulling the color. CursorSmudge sits under
- * FlutedGlass, so the glass bends the smeared color.
- */
 import { defineComposition } from '../define';
 
 export const reededGlass = defineComposition({
@@ -12,7 +7,6 @@ export const reededGlass = defineComposition({
     'Slow color drifting behind a pane of fluted glass. Drag across it to pull the color.',
   defaultPresetName: 'Dusk',
   stack: [
-    // Plum to rose to apricot: 60° of hue, with depth carried by lightness.
     {
       id: 'gradient',
       component: 'LiquidGradient',
@@ -27,11 +21,7 @@ export const reededGlass = defineComposition({
         swirl: 1.1,
       },
     },
-    // A slightly wider, weaker brush than the default, which eases back a
-    // little slower.
     { id: 'smudge', component: 'CursorSmudge', props: { decay: 0.35, radius: 0.2, strength: 0.1 } },
-    // Flutes widened from 30 to 44 CSS px for a hero-sized canvas, with a
-    // little more fringing, wall highlight, and groove shadow than the defaults.
     {
       id: 'glass',
       component: 'FlutedGlass',
@@ -42,7 +32,6 @@ export const reededGlass = defineComposition({
   ],
   presets: [
     {
-      // Cool, wide, soft panes: bottle glass worn smooth.
       name: 'Sea glass',
       props: {
         gradient: {
@@ -57,7 +46,6 @@ export const reededGlass = defineComposition({
       },
     },
     {
-      // Hot and sharp: narrow prism ribs that split the color hard.
       name: 'Ember',
       props: {
         gradient: {
@@ -74,7 +62,6 @@ export const reededGlass = defineComposition({
       },
     },
     {
-      // Near-neutral and slow: horizontal flat-topped ribs over smoke.
       name: 'Graphite',
       props: {
         gradient: {
@@ -121,7 +108,6 @@ export const reededGlass = defineComposition({
       max: 120,
       step: 1,
     },
-    // 0 is prism, 0.5 round, and 1 flat. The store seeds the names to these.
     {
       kind: 'slider',
       entry: 'glass',

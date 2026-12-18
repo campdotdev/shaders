@@ -1,19 +1,9 @@
-// Poster pipeline stage 3: drive a headless Chromium to the local harness
-// page, wait for the harness to flag its first stable frame (__matterReady,
-// set by harness/frameReady.ts), then screenshot the canvas element.
-// Playwright is deliberately NOT a dependency of this package — it's
-// resolved from the USER's project at runtime so the CLI stays light and
-// the browser build matches whatever the user already installed.
 import { access } from 'node:fs/promises';
 import { writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type * as Playwright from 'playwright';
 
-/**
- * Walk up the directory tree from `startDir` looking for a `playwright`
- * package directory. Avoids NODE_PATH leakage from the host process.
- */
 async function findPlaywrightDir(startDir: string): Promise<string | null> {
   let dir = startDir;
 
@@ -24,9 +14,7 @@ async function findPlaywrightDir(startDir: string): Promise<string | null> {
       await access(join(candidate, 'package.json'));
 
       return candidate;
-    } catch {
-      // not here; keep walking up
-    }
+    } catch {}
     const parent = dirname(dir);
 
     if (parent === dir) return null;
@@ -62,7 +50,6 @@ export async function resolvePlaywright(projectRoot: string): Promise<typeof Pla
       `Install playwright to use this command: pnpm add -D playwright && pnpm exec playwright install chromium`,
     );
   }
-  // Prefer ESM entry; fall back to CJS with .default unwrap.
   for (const entryFilename of ['index.mjs', 'index.js']) {
     const filePath = join(playwrightDir, entryFilename);
 
@@ -81,7 +68,6 @@ export async function resolvePlaywright(projectRoot: string): Promise<typeof Pla
       return playwrightNamespace;
     } catch (caughtError) {
       if (entryFilename === 'index.js') throw caughtError;
-      // else: try the next entry
     }
   }
   throw new Error(`Unable to import playwright from ${playwrightDir}`);
@@ -104,13 +90,6 @@ export interface ScreenshotOpts {
 export async function launchAndScreenshot(opts: ScreenshotOpts): Promise<{ bytes: number }> {
   const playwright = await resolvePlaywright(opts.projectRoot);
 
-  // Real browsers render Shaders on WebGPU, but headless Chromium silently
-  // falls back to WebGL2 unless WebGPU is requested explicitly — and
-  // hash-driven shaders (voronoi, blobs) lay out DIFFERENTLY per backend,
-  // so a fallback capture produces a poster that never matches what the
-  // live shader shows. On macOS the GPU path additionally needs ANGLE's
-  // Metal backend. Where WebGPU still can't initialize, Chromium falls
-  // back to WebGL2 exactly as before, so these flags are safe everywhere.
   const webgpuArgs = ['--enable-unsafe-webgpu', '--enable-features=WebGPU'];
 
   if (process.platform === 'darwin') webgpuArgs.push('--use-angle=metal');
@@ -150,11 +129,6 @@ export async function launchAndScreenshot(opts: ScreenshotOpts): Promise<{ bytes
       await page.waitForTimeout(opts.timeSeconds * 1000);
     }
     if (opts.background !== undefined) {
-      // This callback is serialized and run in the browser page, which has no
-      // DOM lib types in this Node-only package's tsconfig — go through
-      // `globalThis` (as in the __matterReady check above) instead of
-      // referencing `document` directly, and set the style property via
-      // `Reflect.set` to avoid asserting a DOM element shape.
       await page.evaluate((bg: string) => {
         function applyBackground(element: unknown): void {
           if (typeof element !== 'object' || element === null) return;
@@ -170,10 +144,6 @@ export async function launchAndScreenshot(opts: ScreenshotOpts): Promise<{ bytes
         const querySelector: unknown = Reflect.get(browserDocument, 'querySelector');
 
         if (typeof querySelector !== 'function') return;
-        // Set the background on the canvas element itself. A canvas element
-        // screenshot composites the transparent WebGPU content over the
-        // element's OWN CSS background, not the page body's, so targeting
-        // body/documentElement has no effect on the captured pixels.
         applyBackground(Reflect.apply(querySelector, browserDocument, ['canvas']));
       }, opts.background);
     }

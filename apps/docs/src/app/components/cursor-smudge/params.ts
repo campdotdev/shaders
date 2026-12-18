@@ -1,5 +1,3 @@
-// Defaults shared by the docs controls and the poster's scene.
-// Keep these aligned with CursorSmudge's public defaults.
 export interface CursorSmudgeParams {
   strength: number;
   radius: number;

@@ -88,8 +88,7 @@ describe('intersection watcher', () => {
     const secondWatcher = createIntersectionWatcher(canvas);
 
     secondWatcher.subscribe(listener);
-    // After firstWatcher disposal, only secondWatcher's observer should fire its callback
-    const observer = observers[1]!; // secondWatcher's observer (observers[0] was firstWatcher's)
+    const observer = observers[1]!;
 
     observer.callback(
       [{ isIntersecting: false } as IntersectionObserverEntry],
@@ -117,6 +116,5 @@ describe('intersection watcher — SSR fallback', () => {
 
     unsub();
     watcher.dispose();
-    // No throw — that's the contract.
   });
 });

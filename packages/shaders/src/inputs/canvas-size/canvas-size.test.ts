@@ -54,10 +54,6 @@ describe('createCanvasSize', () => {
     canvasSize.dispose();
   });
 
-  // There is no pixel-density event, only a media query pinned to the
-  // current density, which fires once when the density leaves it. The watch
-  // re-pins to each new density, so it keeps working across any number of
-  // changes.
   it('follows every pixel-density change', () => {
     const queries: Array<{ query: string; listener: () => void }> = [];
 

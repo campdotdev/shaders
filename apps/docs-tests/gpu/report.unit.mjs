@@ -1,5 +1,3 @@
-// Worked examples for the GPU benchmark. These run without a GPU in CI,
-// including the cases where throughput hides a slow frame.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 

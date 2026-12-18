@@ -10,11 +10,9 @@ export interface Params {
   cycleEase: number;
   colorSpace: ColorSpace;
   hueInterpolation: HueInterpolation;
-  /** Two four-color palettes; the component crossfades between them. */
   palettes: [string[], string[]];
 }
 
-/** Each palette is fixed at four colors — MeshGradient's prop shape, not a UI choice. */
 export const PALETTE_SIZE = 4;
 
 export const INITIAL: Params = {

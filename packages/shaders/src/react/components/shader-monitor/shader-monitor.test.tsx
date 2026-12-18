@@ -7,8 +7,6 @@ import { FrameScheduler } from '../../../engine.js';
 import { ShaderContext, type ShaderContextValue } from '../../context/shader-context.js';
 import { ShaderMonitor } from './shader-monitor.js';
 
-// A scene that cannot time its passes: the off switch exists, and no frame
-// time ever arrives.
 const untimedGpu: ShaderContextValue['timeGpu'] = () => () => undefined;
 
 const createContextWrapper = (
@@ -25,10 +23,6 @@ const createContextWrapper = (
     );
   };
 
-/**
- * A started scheduler on a stubbed requestAnimationFrame, and a `tickAt`
- * that runs one frame at a given time, in milliseconds.
- */
 function startScheduler() {
   let frameCallbacks: FrameRequestCallback[] = [];
 
@@ -86,8 +80,6 @@ describe('ShaderMonitor', () => {
     expect(screen.getByTestId('shaders-monitor-gpu').textContent).toBe('gpu: —');
   });
 
-  // The fps readout closes a window once 500ms have passed. The GPU readout
-  // averages the frame times that arrived in the same window.
   it('shows the GPU milliseconds per frame, averaged over the fps window', () => {
     const { scheduler, tickAt } = startScheduler();
     let reportFrameTime: (milliseconds: number) => void = () => undefined;
@@ -106,8 +98,6 @@ describe('ShaderMonitor', () => {
     expect(screen.getByTestId('shaders-monitor-gpu').textContent).toBe('gpu: 5.25 ms');
   });
 
-  // An idle scene stops ticking, so the frame times of its last draws arrive
-  // with no tick left to close their window.
   it('shows the GPU time of an idle scene once a window passes with no new frame time', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { scheduler, tickAt } = startScheduler();
@@ -141,7 +131,6 @@ describe('ShaderMonitor', () => {
   it('asks an idle scene for a frame when it mounts', () => {
     const { scheduler, tickAt } = startScheduler();
 
-    // The scene's own draw, which has run its last tick and parked.
     scheduler.add(() => undefined);
     scheduler.setIdle(true);
     tickAt(1000);
@@ -167,8 +156,6 @@ describe('ShaderMonitor', () => {
   });
 
   it('renders without context (graceful no-op)', () => {
-    // Outside a ShaderScene, the monitor should render a small "no scene" badge
-    // rather than throwing.
     expect(() => render(<ShaderMonitor />)).not.toThrow();
   });
 });

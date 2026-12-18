@@ -1,11 +1,3 @@
-/**
- * Maps a component slug to the pieces the shared components/[slug] template
- * cannot derive from the catalog (content/components.ts): the client demo island and
- * the Usage content. The template renders usageNotes above the snippet, so
- * notes read as guidance introducing the code. Paragraphs that merely
- * restated the catalog description were dropped when pages converted — the
- * template's header already shows it.
- */
 import type { ComponentType, ReactNode } from 'react';
 
 import { AuroraIsland } from './aurora/demo';
@@ -39,26 +31,9 @@ import { VoronoiIsland } from './voronoi/demo';
 import { WaveLinesIsland } from './wave-lines/demo';
 
 interface ComponentPageEntry {
-  /** Client island rendering the control store, shader demo, and control panel. */
   Island: ComponentType;
-  /**
-   * Code snippet for the Usage section, rendered through the shiki CodeBlock.
-   * The import line shown above it is derived from this snippet's JSX tags
-   * (lib/usage-import), so don't write import statements here — every
-   * component tag used in the snippet lands in the import automatically.
-   */
   usageSnippet: string;
-  /**
-   * Layers the demo scene renders under the component, as JSX, for pages
-   * whose scene composes a background. Copy React (page-actions/) emits them
-   * ahead of the component so the copied snippet reproduces the demo. Absent
-   * when the component fills the scene by itself.
-   */
   copySiblings?: readonly string[];
-  /**
-   * Optional prose above the snippet. Single-paragraph notes are bare
-   * content; multi-paragraph notes bring their own <p> tags.
-   */
   usageNotes?: ReactNode;
 }
 
@@ -548,8 +523,6 @@ export const COMPONENT_PAGES: Record<string, ComponentPageEntry> = {
   },
   'wave-lines': {
     Island: WaveLinesIsland,
-    // The legacy page showed a live snippet mirroring the control panel; see
-    // the note in wave-lines/demo.tsx for why it is static here for now.
     usageSnippet: `<ShaderScene>
   <WaveLines />
 </ShaderScene>`,

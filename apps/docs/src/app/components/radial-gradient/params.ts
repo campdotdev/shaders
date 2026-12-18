@@ -22,8 +22,6 @@ export interface Params {
 export const MIN_STOPS = 1;
 export const MAX_STOPS = 6;
 
-// Mirrors the component's own defaults exactly — see
-// registry/radial-gradient/radial-gradient.tsx.
 export const INITIAL: Params = {
   center: [0.5, 0.5],
   radius: 1,

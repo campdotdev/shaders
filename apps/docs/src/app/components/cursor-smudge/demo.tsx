@@ -1,7 +1,5 @@
 'use client';
 
-// The interactive part of the Cursor Smudge page owns its control store.
-// The scene loads in the browser because three's renderer cannot run in SSR.
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -21,8 +19,6 @@ import { type CursorSmudgeParams, INITIAL } from './params';
 
 const CursorSmudgeScene = dynamic(() => import('./scene'), { ssr: false });
 
-// ---- Live preview
-// Only this subscriber and the changed control rerender during a slider drag.
 function CursorSmudgeDemo() {
   const params = useSnapshot<CursorSmudgeParams>();
 
@@ -38,8 +34,6 @@ function CursorSmudgeDemo() {
   );
 }
 
-// ---- Controls and page layout
-/** The panel's controls without the panel around them. */
 function CursorSmudgeFields() {
   return (
     <>

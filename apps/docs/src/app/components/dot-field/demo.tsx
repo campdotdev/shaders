@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * DotField demo island: the interactive slice of the DotField page — control
- * store, shader preview, and control panel for the ripple's motion, grid,
- * and color. The shared components/[slug] template renders this between its
- * static header and prose sections.
- */
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -49,7 +43,6 @@ function DotFieldDemo() {
   );
 }
 
-/** The panel's controls without the panel around them. */
 function DotFieldFields() {
   return (
     <>

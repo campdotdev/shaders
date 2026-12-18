@@ -1,5 +1,3 @@
-// Defaults shared by the docs controls and the poster's scene.
-// Keep these aligned with CursorTrail's public defaults.
 export interface CursorTrailParams {
   radius: number;
   intensity: number;

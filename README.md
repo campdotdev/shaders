@@ -24,18 +24,13 @@ export function Hero() {
 
 ## Repository structure
 
-```
-apps/
-├── docs/           # @shaders/docs — Next.js docs site
-└── docs-tests/     # @shaders/docs-tests — Playwright visual and a11y suites
-
-packages/
-├── shaders/        # @camp-dev/shaders — components, React binding, TSL primitives, renderer
-└── shaders-cli/    # @camp-dev/shaders-cli — the poster command
-
-tooling/
-└── tsconfig/       # shared TypeScript configs
-```
+| Directory | Contents |
+| --- | --- |
+| `apps/docs` | `@shaders/docs`, the Next.js docs site |
+| `apps/docs-tests` | `@shaders/docs-tests`, the Playwright visual and accessibility suites |
+| `packages/shaders` | `@camp-dev/shaders`, the React components, TSL primitives, and renderer |
+| `packages/shaders-cli` | `@camp-dev/shaders-cli`, the `poster` command |
+| `tooling/tsconfig` | Shared TypeScript configs |
 
 ## Development
 
@@ -43,15 +38,15 @@ Requires Node 22 and pnpm 10. `.node-version` pins the exact Node release, and e
 
 ```bash
 pnpm install
-pnpm build       # build all packages and apps
+pnpm build
 pnpm typecheck
 pnpm lint
-pnpm test        # Vitest across the workspace
+pnpm test
 
-pnpm dev:docs    # docs site at http://localhost:3000
+pnpm dev:docs
 ```
 
-To run the docs site on another port, set `PORT`, as in `PORT=3001 pnpm dev:docs`.
+`pnpm dev:docs` serves the docs at http://localhost:3000. To use another port, set `PORT`, as in `PORT=3001 pnpm dev:docs`.
 
 ## Releasing
 

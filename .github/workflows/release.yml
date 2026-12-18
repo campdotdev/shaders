@@ -22,25 +22,12 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
 
-      # No registry-url here: setup-node would write an
-      # _authToken=${NODE_AUTH_TOKEN} line to .npmrc, and with no token set
-      # pnpm treats the empty value as configured auth and skips the OIDC
-      # exchange, publishing anonymously (E404).
-      # See https://github.com/actions/setup-node/issues/1551
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: pnpm
 
-      # pnpm publish always delegates the actual upload to `npm publish`
-      # (pack + spawn npm), so OIDC trusted publishing depends entirely on
-      # the npm version on PATH:
-      #   - npm 10.x (bundled with Node 22) has no OIDC support -> ENEEDAUTH
-      #   - npm 12 rejects the --git-checks flag pnpm forwards -> EUNKNOWNCONFIG
-      #   - npm 11 (>= 11.5.1) does the OIDC exchange and tolerates the flag
-      # Keep this pinned to 11 until pnpm stops forwarding unknown flags or
-      # npm 12+ accepts them.
       - name: Pin npm 11 for OIDC trusted publishing
         run: npm install -g npm@11
 
@@ -50,14 +37,6 @@ jobs:
       - name: Build packages
         run: pnpm build
 
-      # TODO: When user demand justifies it, add a parallel `canary` job that runs
-      # on the same push and does:
-      #   pnpm exec changeset version --snapshot canary
-      #   pnpm exec changeset publish --tag canary --no-git-tag
-      # That publishes a per-commit prerelease to the `canary` dist-tag without
-      # consuming the pending changeset files, so the next "Version Packages"
-      # PR still ships them as a stable release. Hold off pre-1.0 — every
-      # release is effectively a canary right now.
       - name: Create Release PR or publish to npm
         id: changesets
         uses: changesets/action@v1
@@ -80,10 +59,6 @@ jobs:
           VERSION=$(echo "$PUBLISHED_PACKAGES" | jq -r '.[0].version')
           TAG="v${VERSION}"
 
-          # The version-bump PR's merge commit may already be tagged from a
-          # prior partially-successful run (e.g., publish failed, tag pushed
-          # later). Reuse the existing remote tag instead of trying to retag
-          # HEAD — HEAD here may include extra commits past the bump.
           if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
             echo "Tag $TAG already exists on remote, reusing it for the release."
           else

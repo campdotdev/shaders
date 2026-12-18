@@ -74,24 +74,16 @@ The floating table of contents makes the same trade on `width`. Its rules grow f
 Naming follows the file's existing shapes: t-shirt sizes as in `--radius-xl` and `--font-size-sm`, and plain nouns as in `--font-mono`. Three families, one for movement durations, one for fade durations, and one for easing, plus a reduced-motion override.
 
 ```css
-/* ---- Motion ----
-   Durations in ms. UI animation stays under 300ms; the two larger steps
-   exist for surfaces that enter the screen, such as a toast or drawer. */
---duration-xs: 100ms; /* icon rotation */
---duration-sm: 150ms; /* panels, popups, button press */
---duration-md: 250ms; /* larger reveals, still under the 300ms ceiling */
---duration-lg: 400ms; /* toasts and drawers only */
+--duration-xs: 100ms;
+--duration-sm: 150ms;
+--duration-md: 250ms;
+--duration-lg: 400ms;
 
-/* The same steps again for opacity and color. Reduce Motion zeroes the
-   --duration-* family and leaves this one alone. */
---fade-xs: 100ms; /* hover color and opacity */
---fade-sm: 150ms; /* the opacity half of a popup or panel */
+--fade-xs: 100ms;
+--fade-sm: 150ms;
 --fade-md: 250ms;
 --fade-lg: 400ms;
 
-/* Easings. ease-out for anything entering or exiting, ease-in-out for
-   things that move while on screen, ease for hover color changes,
-   linear for constant motion. Never ease-in for UI. */
 --ease-out: cubic-bezier(0.32, 0.72, 0, 1);
 --ease-in-out: cubic-bezier(0.59, 0.02, 0.39, 1);
 --ease-hover: ease;

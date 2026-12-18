@@ -1,7 +1,5 @@
 'use client';
 
-// A dark blue-gray ramp, so the trail's added light shows at every point.
-// The poster captures this same scene before any pointer movement.
 import type { ReactNode } from 'react';
 
 import { CursorTrail, LinearGradient, ShaderScene } from '@camp-dev/shaders';

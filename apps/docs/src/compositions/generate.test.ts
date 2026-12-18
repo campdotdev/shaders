@@ -1,10 +1,3 @@
-// @vitest-environment node
-/**
- * The code generator on a fixture of its own, so art changes to a real
- * composition never break these. The last suite holds the generator's line
- * breaking to Prettier's: it prints every component with every default set
- * and checks that the repo's Prettier config leaves the file as it is.
- */
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { format, resolveConfig } from 'prettier';
@@ -139,9 +132,6 @@ export function GeneratorTest(props: Omit<ShaderSceneProps, 'children'>) {
 });
 
 describe('props with no library default', () => {
-  // FractalNoise's contrast follows its style, so the library has no
-  // default for it. The panel seeds one from the style, and the file prints
-  // it once it differs from the style's own.
   const noise = defineComposition({
     slug: 'no-default-test',
     title: 'No default',
@@ -196,8 +186,6 @@ describe('props with no library default', () => {
 });
 
 describe('seeded library defaults', () => {
-  // FlutedGlass's crossSection defaults to the name 'round', which the panel
-  // seeds as its dial value so the slider can edit it.
   it('leaves the seeded default out', () => {
     const glass = defineComposition({
       slug: 'seeded-default-test',
@@ -223,8 +211,6 @@ describe('seeded library defaults', () => {
 });
 
 describe('named cross-sections', () => {
-  // The store holds FlutedGlass's crossSection as a dial value, and the file
-  // prints the name for a value that sits on one of the named points.
   const glass = defineComposition({
     slug: 'named-cross-section-test',
     title: 'Named cross-section',
@@ -257,9 +243,6 @@ describe('named cross-sections', () => {
 });
 
 describe('stop positions', () => {
-  // The store writes out the positions the library would space a gradient's
-  // stops at, so its fields can show them. Untouched, they still match the
-  // library default.
   it('leaves untouched gradient stops out', () => {
     const gradient = defineComposition({
       slug: 'stops-test',
@@ -325,10 +308,6 @@ describe('names', () => {
   });
 });
 
-// ----------------------------------------------------------------------------
-// Prettier's line breaking
-// ----------------------------------------------------------------------------
-
 const COMPONENT_NAMES: ComponentName[] = [
   'Aurora',
   'Blobs',
@@ -356,8 +335,6 @@ const COMPONENT_NAMES: ComponentName[] = [
 ];
 
 async function prettierFormat(source: string): Promise<string> {
-  // A file name beside this one, so Prettier resolves the repo's config and
-  // parses as TSX. Nothing is written there.
   const filepath = join(fileURLToPath(new URL('.', import.meta.url)), 'prettier-check.tsx');
   const options = await resolveConfig(filepath);
 
@@ -365,8 +342,6 @@ async function prettierFormat(source: string): Promise<string> {
 }
 
 describe('Prettier style', () => {
-  // Setting every default prints each component's longest props: stop
-  // lists, palettes, WaveLines' nested color pairs, and position tuples.
   it.each(COMPONENT_NAMES)('leaves %s with every default set as it is', async (name) => {
     const slug = slugForComponentName(name);
 

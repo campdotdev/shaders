@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import { COMPONENTS } from './components';
+import { PROP_DESCRIPTIONS } from './prop-descriptions';
 import { extractProps, getComponentDefaults, getComponentProps, parseLiteral } from './props';
 
 describe('extractProps', () => {
+  const descriptions = {
+    intensity: 'Overlay strength toward the edges.',
+    color: 'Color blended in toward the edges.',
+    colors: 'Ray colors.',
+    stops: 'Colors along the glow.',
+  };
+
   it('extracts name, type text, and description for each interface member', async () => {
     const source = `
 export interface GlowProps {
-  /** Overlay strength toward the edges. */
   intensity?: number;
-  /** Color blended in toward the edges. */
   color?: string;
 }
 
@@ -18,7 +24,7 @@ export function Glow({ intensity = 0.3, color = 'red' }: GlowProps) {
 }
 `;
 
-    expect(await extractProps(source, 'Glow')).toEqual([
+    expect(await extractProps(source, 'Glow', descriptions)).toEqual([
       {
         name: 'intensity',
         type: 'number',
@@ -36,39 +42,9 @@ export function Glow({ intensity = 0.3, color = 'red' }: GlowProps) {
     ]);
   });
 
-  it('strips the default sentence and animatable boilerplate from descriptions', async () => {
-    const source = `
-export interface GlowProps {
-  /**
-   * Overlay strength toward the edges. 0 = no glow, 1 = full \`color\` at
-   * the edge. Defaults to 0.3. Accepts a static value or an animation
-   * signal.
-   */
-  intensity?: AnimatableProp<number>;
-  /**
-   * Glow center, 0..1 across the canvas. Defaults to \`[0.5, 0.5]\`. Accepts a
-   * static value or an animation signal.
-   */
-  center?: AnimatableProp<readonly [number, number]>;
-}
-
-export function Glow({ intensity = 0.3, center = [0.5, 0.5] }: GlowProps) {
-  return null;
-}
-`;
-
-    const [intensity, center] = await extractProps(source, 'Glow');
-
-    expect(intensity?.description).toBe(
-      'Overlay strength toward the edges. 0 = no glow, 1 = full `color` at the edge.',
-    );
-    expect(center?.description).toBe('Glow center, 0..1 across the canvas.');
-  });
-
   it('keys an aliased destructuring default on the prop name, not the local name', async () => {
     const source = `
 export interface GlowProps {
-  /** Overlay strength toward the edges. */
   intensity?: number;
 }
 
@@ -77,12 +53,12 @@ export function Glow({ intensity: localIntensity = 0.3 }: GlowProps) {
 }
 `;
 
-    const [intensity] = await extractProps(source, 'Glow');
+    const [intensity] = await extractProps(source, 'Glow', descriptions);
 
     expect(intensity?.defaultValue).toBe('0.3');
   });
 
-  it('throws when a prop has no JSDoc description', async () => {
+  it('throws when a prop has no description', async () => {
     const source = `
 export interface GlowProps {
   intensity?: number;
@@ -93,18 +69,17 @@ export function Glow({ intensity = 0.3 }: GlowProps) {
 }
 `;
 
-    await expect(extractProps(source, 'Glow')).rejects.toThrow(/intensity.*description/);
+    await expect(extractProps(source, 'Glow', {})).rejects.toThrow(/intensity.*description/);
   });
 
-  it('resolves a named constant default to its initializer, comments stripped and formatted', async () => {
+  it('formats the initializer of a named default', async () => {
     const source = `
 const DEFAULT_STOPS: ColorStop[] = [
-  { color: 'oklch(0.720 0.281 343.895)' }, // paletteOklch.magenta[9]
-  { color: 'oklch(0.460 0.211 320)' }, // paletteOklch.purple[6]
+  { color: 'oklch(0.720 0.281 343.895)' },
+  { color: 'oklch(0.460 0.211 320)' },
 ];
 
 export interface GlowProps {
-  /** Colors along the glow. */
   stops?: ColorStop[];
 }
 
@@ -113,7 +88,7 @@ export function Glow({ stops = DEFAULT_STOPS }: GlowProps) {
 }
 `;
 
-    const [stops] = await extractProps(source, 'Glow');
+    const [stops] = await extractProps(source, 'Glow', descriptions);
 
     expect(stops?.defaultValue).toBe(
       `[
@@ -128,11 +103,8 @@ export function Glow({ stops = DEFAULT_STOPS }: GlowProps) {
 const DEFAULT_COLORS = ['oklch(0.80 0.12 250)', 'oklch(0.70 0.16 300)', 'oklch(0.75 0.14 345)'];
 
 export interface GlowProps {
-  /** Overlay strength. */
   intensity?: number;
-  /** Edge color. */
   color?: string;
-  /** Ray colors. */
   colors?: string[];
 }
 
@@ -145,7 +117,7 @@ export function Glow({
 }
 `;
 
-    const [intensity, color, colors] = await extractProps(source, 'Glow');
+    const [intensity, color, colors] = await extractProps(source, 'Glow', descriptions);
 
     expect(intensity?.defaultSummary).toBe('0.3');
     expect(color?.defaultSummary).toBe("'oklch(0.05 0.022 0)'");
@@ -166,6 +138,14 @@ describe('getComponentProps', () => {
       defaultValue: '0.3',
     });
     expect(intensity.description).not.toMatch(/Defaults to|Accepts a static/);
+  });
+
+  it('keeps descriptions in sync with the wrapper props', async () => {
+    for (const [slug, descriptions] of Object.entries(PROP_DESCRIPTIONS)) {
+      const rows = await getComponentProps(slug);
+
+      expect(Object.keys(descriptions).sort(), slug).toEqual(rows.map((row) => row.name).sort());
+    }
   });
 
   it('pascal-cases multi-word slugs to find the props interface', async () => {
@@ -190,8 +170,6 @@ describe('parseLiteral', () => {
   });
 });
 
-// A composition's store starts from these values, so a default that isn't a
-// literal would leave its control with nothing to show.
 describe('getComponentDefaults', () => {
   const isLiteral = (value: unknown): boolean => {
     if (['number', 'string', 'boolean'].includes(typeof value)) return true;

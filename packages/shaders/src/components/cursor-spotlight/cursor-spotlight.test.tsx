@@ -14,9 +14,6 @@ import { createSignal } from '../../react/internal/create-signal.js';
 import type { SchedulerClient } from '../../runtime/frame-scheduler/frame-scheduler.js';
 import { CursorSpotlight } from './cursor-spotlight.js';
 
-// What the Effect asks of the scene, never what the light looks like. The
-// look is the demo page and its visual spec. A fake context counts what the
-// spotlight registers on the output stage and how it votes.
 beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', () => 0);
   vi.stubGlobal('cancelAnimationFrame', () => {});
@@ -74,7 +71,6 @@ function makeScene() {
   return { Wrapper, scheduler, overlays, unregisters };
 }
 
-/** A hand-driven animation signal, the shape a MotionValue has. */
 function makeSignal(initial: number) {
   let value = initial;
   const channel = createSignal<number>(() => value);
@@ -99,8 +95,6 @@ describe('CursorSpotlight', () => {
     expect(scene.unregisters.overlay).toBe(1);
   });
 
-  // The cursor wakes the scene on its own, so the spotlight never needs to
-  // hold the frame loop open.
   it('votes the scene static and never animated', () => {
     const scene = makeScene();
 
@@ -123,8 +117,6 @@ describe('CursorSpotlight', () => {
     expect(scene.overlays.length - scene.unregisters.overlay).toBe(1);
   });
 
-  // Both dials ride stable uniforms, so a new value is a uniform write and
-  // a repaint, never a recompile of the output chain.
   it('changes radius and intensity without re-registering the overlay', () => {
     const scene = makeScene();
     const { rerender } = render(<CursorSpotlight intensity={0.5} radius={0.3} />, {
@@ -158,8 +150,6 @@ describe('CursorSpotlight', () => {
     expect(scene.unregisters.overlay).toBe(0);
   });
 
-  // Mode 1 only: outside a scene there is no output stage to light, so the
-  // component must not start a cursor of its own either.
   it('does nothing outside a ShaderScene', () => {
     const addListener = vi.spyOn(window, 'addEventListener');
 

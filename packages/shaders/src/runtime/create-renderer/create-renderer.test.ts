@@ -3,9 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createRenderer } from './create-renderer.js';
 
-// init() is the one step that needs a GPU device. The rest of what
-// createRenderer asks of three runs on the renderer object alone, so the
-// tests skip init and read the settings three resolved from the options.
 beforeEach(() => {
   vi.spyOn(WebGPURenderer.prototype, 'init').mockResolvedValue(undefined);
 });
@@ -60,10 +57,6 @@ describe('createRenderer', () => {
     expect(canvas.width).toBe(800);
   });
 
-  // A window dragged to a display with another scale, or a page zoom,
-  // changes devicePixelRatio after the renderer exists. A renderer that kept
-  // its first ratio would draw a 2x display at 1x, and the canvas would look
-  // soft.
   it('takes up a new display pixel ratio on resize', async () => {
     vi.stubGlobal('devicePixelRatio', 1);
     const { three, resize } = await createRenderer(canvasOfSize(800, 400));

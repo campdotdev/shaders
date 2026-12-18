@@ -107,10 +107,6 @@ describe('useAnimatablePoint', () => {
     expect(result.current).toBe(first);
   });
 
-  // screenOrigin converts a screen-style point (y grows down, [0,0] top-left)
-  // into uv space (v grows up). The initial read is a separate code path from
-  // the subscription, so it gets its own test: missing it renders a static
-  // off-center value inverted, and on a parked scene nothing ever corrects it.
   describe('screenOrigin conversion', () => {
     it('converts the initial read', () => {
       const { result } = renderHook(() => useAnimatablePoint([0.25, 0.2], { screenOrigin: true }));
@@ -174,10 +170,6 @@ describe('useAnimatablePoint', () => {
       expect(requestRender).toHaveBeenCalledTimes(2);
     });
 
-    // The array-props gotcha in docs/agents/tsl.md: a wrapper's
-    // `center = [0.5, 0.5]` default allocates a fresh array every render, so
-    // depending on tuple identity would re-run the effect - and poke an idle
-    // scheduler - on every unrelated re-render.
     it('does not poke the scheduler when a re-render passes an equal tuple', () => {
       const scheduler = new FrameScheduler();
 
@@ -204,10 +196,6 @@ describe('useAnimatablePoint', () => {
     });
   });
 
-  // The 'cursor' shorthand resolves to the scene's shared cursor through
-  // useCursor. The fake scene mirrors what ShaderScene puts on the context:
-  // a real scheduler and a lazily created shared input over a 1000 by 1000
-  // canvas at the viewport origin, so a move to (250, 750) is [0.25, 0.75].
   describe("the 'cursor' shorthand", () => {
     const CANVAS_SIZE = 1000;
     let frames: FrameRequestCallback[];
@@ -254,8 +242,6 @@ describe('useAnimatablePoint', () => {
         return <ShaderContext.Provider value={shaderContext}>{children}</ShaderContext.Provider>;
       }
 
-      // A static scene parks once the cursor's smoothing settles, which is
-      // what lets settle() below run frames until the queue drains.
       scheduler.setIdle(true);
       scheduler.start();
 
@@ -307,10 +293,6 @@ describe('useAnimatablePoint', () => {
       scene.dispose();
     });
 
-    // A component that wants the pointer's absence to read as "no
-    // reaction", such as LedWall's swell, parks the point off the canvas.
-    // The very first value has to be the parked one: a single frame drawn
-    // at the canvas center would flash the reaction there.
     it('sits at cursorInitial before the first move, from the very first value', () => {
       const scene = makeScene();
       const seen: number[] = [];
@@ -331,8 +313,6 @@ describe('useAnimatablePoint', () => {
       scene.dispose();
     });
 
-    // cursorInitial is documented as read once, at mount. A later value must
-    // not move the start, even when the point switches to 'cursor' after it.
     it('keeps the mount-time cursorInitial when the option changes later', () => {
       const scene = makeScene();
       const { result, rerender } = renderHook(
@@ -348,10 +328,6 @@ describe('useAnimatablePoint', () => {
       scene.dispose();
     });
 
-    // A position prop fed 'cursor' reacts only while the pointer is over the
-    // canvas. CursorInput keeps extrapolating its target past the canvas
-    // edges, so without this the point would follow a pointer anywhere on
-    // the page.
     it('settles at its rest point when the pointer leaves the canvas', () => {
       const scene = makeScene();
       const { result } = renderHook(() => useAnimatablePoint('cursor'), {
@@ -369,8 +345,6 @@ describe('useAnimatablePoint', () => {
       scene.dispose();
     });
 
-    // Runs frames until the scene parks, recording x after each one. The cap
-    // turns a scene that never parks into a failure rather than a hang.
     const recordUntilParked = (node: unknown) => {
       const xs: number[] = [];
 
@@ -386,9 +360,6 @@ describe('useAnimatablePoint', () => {
       return xs;
     };
 
-    // Leaving glides from the edge the pointer left by to the rest point, and
-    // coming back glides out again, rather than either jumping. A jump would
-    // read as a snap at the canvas edge.
     it('eases out to its rest point on a leave and back on a return', () => {
       const scene = makeScene();
       const { result } = renderHook(() => useAnimatablePoint('cursor'), {
@@ -415,8 +386,6 @@ describe('useAnimatablePoint', () => {
       scene.dispose();
     });
 
-    // A position prop keeps the cursor's idle behaviour: once the pointer
-    // stops off the canvas, the easing settles and the scene parks.
     it('lets the scene park while the pointer rests off the canvas', () => {
       const scene = makeScene();
       const { result } = renderHook(() => useAnimatablePoint('cursor'), {
@@ -432,8 +401,6 @@ describe('useAnimatablePoint', () => {
       scene.dispose();
     });
 
-    // LedWall parks its swell center off the canvas. The clamp applies to the
-    // pointer only, so that rest point is still where a leave settles.
     it('settles at an off-canvas cursorInitial when the pointer leaves', () => {
       const scene = makeScene();
       const { result } = renderHook(
@@ -483,8 +450,6 @@ describe('useAnimatablePoint', () => {
       expect(countPointerListeners()).toBe(0);
     });
 
-    // Outside a scene a Mode 1 component has nowhere to draw, so a 'cursor'
-    // point would track the pointer for nothing. It holds its start instead.
     it("holds a 'cursor' point at cursorInitial outside a ShaderScene, listening to nothing", () => {
       const { result } = renderHook(() =>
         useAnimatablePoint('cursor', { cursorInitial: [0.5, 2] }),

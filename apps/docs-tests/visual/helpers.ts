@@ -1,13 +1,5 @@
 import type { Page } from '@playwright/test';
 
-/**
- * Waits for the shader to finish its first deterministic frame and settle.
- * Pages set `window.__shadersTestReady = true` via VisualTestPause after the
- * second frame. The extra 50ms absorbs any micro-jitter before the screenshot.
- * The timeout budgets for SwiftShader on 2-core CI runners, where a heavy
- * raymarch (aurora: 60 slices, each reading a field texture) needs several
- * seconds per frame.
- */
 export async function waitForShader(page: Page): Promise<void> {
   await page.waitForFunction(
     () => (window as unknown as { __shadersTestReady?: boolean }).__shadersTestReady === true,
@@ -17,19 +9,12 @@ export async function waitForShader(page: Page): Promise<void> {
   await page.waitForTimeout(50);
 }
 
-/** A canvas read back from a screenshot, three bytes per pixel. */
 export interface CanvasPixels {
   width: number;
   height: number;
-  /** Red, green, and blue from 0 to 255 at a pixel. */
   rgb: (x: number, y: number) => [number, number, number];
 }
 
-/**
- * Reads the page's first canvas pixel by pixel. The screenshot decodes in the
- * page, which has the browser's PNG decoder, and comes back as three bytes
- * per pixel: red, green, and blue.
- */
 export async function readCanvasPixels(page: Page): Promise<CanvasPixels> {
   const shot = await page.locator('canvas').first().screenshot();
   const { width, height, bytes } = await page.evaluate(async (pngBase64) => {
@@ -62,12 +47,6 @@ export async function readCanvasPixels(page: Page): Promise<CanvasPixels> {
   };
 }
 
-/**
- * How many pixels differ between two screenshots of the same canvas, by more
- * than 3 levels summed over red, green, and blue. Decodes in the page, which
- * has the browser's PNG decoder. Throws when the two differ in size, because
- * their pixels don't line up.
- */
 export async function changedPixels(page: Page, before: Buffer, after: Buffer) {
   return page.evaluate(
     async ([first, second]) => {

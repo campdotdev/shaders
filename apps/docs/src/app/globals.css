@@ -1,25 +1,7 @@
-/* Site-wide styles. tokens.css holds the primitive design tokens mirrored
-   from the Figma file; this file maps them to the semantic names components
-   consume, then styles the shared chrome. The site is dark-only by design,
-   so there is a single semantic mapping and no theme switching. */
 @import './tokens.css';
 
-/* Two cascade layers. `reset` neutralizes browser defaults and `base`
-   carries the site's own element defaults, such as prose spacing. Rules in
-   either layer lose to any unlayered rule, whatever its specificity, so
-   CSS modules and inline styles override both without effort. That matters
-   for the margin reset below: `:not(dialog)` gives it class-level
-   specificity, and an element selector like `article p` would lose to it
-   outside a layer. */
 @layer reset, base;
 
-/* ---- Reset ---- */
-
-/* After Josh Comeau's reset. Two departures: `svg` keeps its inline
-   display, because the site's icons sit inside text and links, and the
-   root stacking context rule is dropped, because the App Router has no
-   `#__next` wrapper. Font smoothing lives here because it is a browser
-   correction rather than a site choice. */
 @layer reset {
   *,
   *::before,
@@ -27,31 +9,22 @@
     box-sizing: border-box;
   }
 
-  /* `dialog` keeps `margin: auto`, which is what centers it. */
   *:not(dialog) {
     margin: 0;
   }
 
-  /* Lets `height` and similar animate to and from `auto`. Chrome-only for
-     now; other browsers ignore it. */
   @media (prefers-reduced-motion: no-preference) {
     html {
       interpolate-size: allow-keywords;
     }
   }
 
-  /* Grayscale antialiasing instead of subpixel rendering. Light text on the
-     dark ground otherwise picks up colored fringes and reads heavier than
-     the Figma mock, which renders with grayscale smoothing. Only macOS and
-     iOS browsers honor these; everywhere else they are ignored. */
   body {
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  /* Block display removes the baseline gap under inline media. The shader
-     canvas already sets this inline, so nothing changes there. */
   img,
   picture,
   video,
@@ -95,13 +68,6 @@
   }
 }
 
-/* ---- Prose ---- */
-
-/* MDX content renders bare elements, and the reset above zeroed the
-   browser margins that used to space them. `.prose` gives that spacing
-   back on the site's scale: one step between blocks, a larger step above
-   a heading so sections read as sections. Only direct children are spaced,
-   because nested lists and list paragraphs are close enough already. */
 @layer base {
   .prose {
     line-height: 1.65;
@@ -125,10 +91,6 @@
   --link: var(--lime-100);
   --border: var(--gray-800);
 
-  /* Code blocks and inline code. One hue stepped by lightness: the language
-     itself at full lime, names you call one step lighter, literal values
-     palest, prop names in white, and the structure in gray. Which TextMate
-     scope lands on which role is decided in src/lib/code-theme.ts. */
   --code-bg: var(--white-a5);
   --code-plain: var(--gray-50);
   --code-keyword: var(--lime-100);
@@ -139,11 +101,6 @@
   --code-comment: var(--gray-200);
 }
 
-/* The window's scroll bar, in the same thin grey the inner scroll areas
-   draw (components/scroll-area): a gray-600 thumb on a transparent track.
-   These two properties are the whole styling, since a browser that honors
-   them ignores the ::-webkit-scrollbar pseudo-elements, and macOS overlay
-   bars on a trackpad hide themselves regardless. */
 html {
   color-scheme: dark;
   scrollbar-width: thin;
@@ -157,8 +114,6 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Code elements otherwise fall through to the browser's default monospace;
-   this is the one place the mono token is applied. */
 code,
 pre {
   font-family: var(--font-mono);
@@ -172,69 +127,19 @@ a:hover {
   text-decoration: underline;
 }
 
-/* A link in guide text keeps its underline. Lime on the body's white is
-   1.68:1, under the 3:1 that axe's link-in-text-block rule (WCAG 1.4.1) asks
-   of a link told apart by color alone, so the underline is the cue. The
-   article's own navs, the breadcrumbs and the prev/next nav, keep their
-   styles. This sits outside @layer base because the bare `a` rule above is
-   unlayered and would beat it there. */
 .prose a:not(nav a) {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 
-/* ---- Containers ---- */
-
-/* The site's width rules are container queries, not media queries, and they
-   query one of two named containers. `site` wraps the header and main in
-   layout.tsx, so its content box is the viewport width and
-   `@container site (width < 40rem)` means a viewport under 640px. It is a
-   wrapper rather than <body> because Base UI portals render into <body>: a
-   fixed popup inside a size container is a question that never comes up
-   when the popup sits outside it. The second container, `docs-main`, is the
-   docs shell's main column (docs-shell.module.css). Five rules change at
-   53.5rem of that column, so the page narrows in one step: the demo grid
-   stacks (demo-layout.module.css), the page TOC hides
-   (page-toc.module.css), the column's 40px inset drops
-   (docs-shell.module.css), and the breadcrumbs go on both page types
-   (app/components/[slug]/page.module.css and
-   app/(docs-content)/[...slug]/page.module.css). That second page module
-   holds the one query at another width: under 48rem of the column a guide
-   drops its on-page list.
-
-   `.site` is not a stacking context, because container-type applies no
-   layout containment, and the site nav's overlay depends on it staying
-   that way (site-nav.module.css). */
 .site {
   container: site / inline-size;
 }
 
-/* ---- Page layout ---- */
-
-/* The mock builds every page in three levels. A full-bleed parent carries
-   the page gutter and any edge-to-edge background such as the banner glow:
-   32px on a wide viewport, and 16px under 40rem, per the rule beneath this
-   one. A 9xl container inside it caps and centers the content: 32 plus 1664
-   plus 32 is exactly the 1728px artboard. Each child then owns its own
-   inset and its own vertical rhythm, which on a wide viewport is 16px for
-   the nav row and the banner title, the sidebar's own padding in the shell,
-   and 40px of left inset on the shell's main column, which the content
-   wrapper carries (.content in docs-shell.module.css). The nav row drops
-   its 16px under 40rem, so the gutter is the whole inset there. The
-   container carries no padding of its own because the shell's sidebar sits
-   flush at its edge. */
 .site-gutter {
   padding-inline: var(--spacing-8);
 }
 
-/* The phone gutter is 16px in total, and it is all here: a child that nests
-   inside it drops its own inset on the same query rather than adding to it,
-   so content sits 16px from the edge as in the mock. The header row is the
-   first to do that (site-header.module.css), and the banner's inner box
-   follows (section-banner.module.css). The shell's main column needs no
-   rule here: its 40px inset drops on its own query, under 53.5rem of the
-   column rather than 40rem of the site, and at this width that column is at
-   most 608px, so the inset went long before. */
 @container site (width < 40rem) {
   .site-gutter {
     padding-inline: var(--spacing-4);
@@ -247,17 +152,12 @@ a:hover {
 }
 
 [data-shader-demo] {
-  /* Anchors the absolutely-positioned poster and scene layers every demo
-     stacks inside this wrapper. */
   position: relative;
-  /* The controls column beside this wrapper caps its own height to match,
-     from the same ratio; see .controls in demo-layout.module.css. */
+
   aspect-ratio: 3 / 2;
   overflow: hidden;
   isolation: isolate;
-  /* The mock's frame: the panel's corner radius, with the hairline drawn by
-     the overlay below rather than a border, so the canvas keeps the full
-     box and the renderer's size never depends on the chrome around it. */
+
   border-radius: var(--radius-xl);
 }
 
@@ -271,14 +171,6 @@ a:hover {
   pointer-events: none;
 }
 
-/* Under Playwright the visual fixture stamps data-visual-test on <html>
-   (apps/docs-tests/visual/fixtures.ts) and the demo wrapper takes the width
-   every baseline was captured at. The suite screenshots the canvas alone, so
-   its size must not depend on the chrome around it: without this, a change
-   to the shell, sidebar, or gutters re-rolls all fifteen baselines. 560px is
-   what the 1280px test viewport produced before the pin existed. The frame
-   chrome comes off too, so the canvas shot holds the same pixels it always
-   has: square corners and no hairline over the edge. */
 :root[data-visual-test] [data-shader-demo] {
   width: 560px;
   border-radius: 0;

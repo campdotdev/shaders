@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * A composition's Customize panel: the preset picker and the curated controls.
- * Every control writes `<entry>.<path>` in the composition's store and
- * subscribes to its own leaf, per the demo-store gotcha in
- * docs/agents/docs-site.md.
- */
 import { useMemo, useSyncExternalStore } from 'react';
 
 import {
@@ -49,12 +43,6 @@ export function CustomizePanel({
   );
 }
 
-// ----------------------------------------------------------------------------
-// The preset picker
-// ----------------------------------------------------------------------------
-// It shows the loaded preset, not whether the props still match it: after an
-// edit it keeps the preset's name, and Reset goes back to that preset.
-
 function PresetPicker({
   composition,
   store,
@@ -73,17 +61,6 @@ function PresetPicker({
   );
 }
 
-// ----------------------------------------------------------------------------
-// Curated controls
-// ----------------------------------------------------------------------------
-
-/**
- * One curated control, under its entry's id as a single path segment, so an
- * id with a dot in it stays one key. It mounts only while its target exists:
- * a preset can load fewer stops than a control edits, a position set to
- * `'cursor'` has no coordinates to read, and a control that reads a missing
- * path throws.
- */
 function CuratedControl({
   control,
   store,

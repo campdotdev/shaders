@@ -15,11 +15,6 @@ import { ShaderContext, type ShaderContextValue } from '../../react/context/shad
 import type { ResizeValue } from '../../react/hooks/use-resize/use-resize.js';
 import { Aurora } from './aurora.js';
 
-// What Aurora asks of the scene for its field pass, never what the curtains
-// look like. The look is the demo page and apps/docs-tests/visual/aurora.spec.ts.
-// A stub renderer stands in for three's, the way the cursor-ripple tests do:
-// the texture passes only bind targets and draw a quad into them, and read
-// the backend to learn which float targets the renderer can draw into.
 beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', () => 0);
   vi.stubGlobal('cancelAnimationFrame', () => {});
@@ -30,16 +25,9 @@ afterEach(() => {
 });
 
 interface StubOptions {
-  /** WebGL2: whether EXT_color_buffer_float lets the renderer draw into float targets. */
   floatTargets?: boolean;
 }
 
-/**
- * A WebGL2 renderer at pixel ratio 2, on a device that allows textures 4096
- * texels a side. Its drawing buffer stays at its first size: a browser zoom
- * tells the scene's size signal before the renderer has resized, so a
- * listener that reads the drawing buffer then reads a stale one.
- */
 function makeRenderer({ floatTargets = true }: StubOptions = {}) {
   let boundTarget: RenderTarget | null = null;
 
@@ -60,11 +48,6 @@ function makeRenderer({ floatTargets = true }: StubOptions = {}) {
   } as unknown as WebGPURenderer;
 }
 
-/**
- * A scene context whose canvas starts at 800 by 400 CSS pixels and can be
- * resized by hand, and whose registerPrePass records what Aurora draws
- * before the scene.
- */
 function makeScene(renderer: WebGPURenderer) {
   const scene = new Scene();
   const prePasses: PrePass[] = [];
@@ -119,13 +102,11 @@ function makeScene(renderer: WebGPURenderer) {
     for (const listener of sizeListeners) listener(next);
   };
 
-  /** The pre-passes still registered: added and not yet removed. */
   const livePrePasses = () => prePasses.filter((prePass) => !removedPrePasses.includes(prePass));
 
   return { Wrapper, scene, scheduler, livePrePasses, resizeCanvas };
 }
 
-/** Run a pre-pass and return the texture it drew into. */
 function drawPrePass(renderer: WebGPURenderer, prePass: PrePass) {
   vi.mocked(renderer.setRenderTarget).mockClear();
   prePass();
@@ -140,8 +121,6 @@ const texelCount = (texture: { image: { width: number; height: number } }) =>
   texture.image.width * texture.image.height;
 
 describe('Aurora with a field pass', () => {
-  // Strict Mode mounts, unmounts, and mounts again, so a leaked
-  // registration from the first mount would draw a second field each frame.
   it('draws its field in one pre-pass, into a one-channel half-float texture', () => {
     const renderer = makeRenderer();
     const scene = makeScene(renderer);
@@ -160,9 +139,6 @@ describe('Aurora with a field pass', () => {
     expect(scene.scene.children).toHaveLength(0);
   });
 
-  // The canvas's CSS size and the renderer's pixel ratio give the drawing
-  // buffer the scene is about to have. The drawing buffer itself lags on a
-  // zoom, and a texture sized from it would keep the old density.
   it('sizes the field texture from the canvas size and the pixel ratio on every resize', () => {
     const renderer = makeRenderer();
     const scene = makeScene(renderer);
@@ -177,8 +153,6 @@ describe('Aurora with a field pass', () => {
     expect(after / before).toBeCloseTo(4, 1);
   });
 
-  // A resize while the scene is parked would otherwise leave the old field
-  // on screen (the bare-uniform-write gotcha in docs/agents/tsl.md).
   it('asks for a frame after it refits the field', () => {
     const renderer = makeRenderer();
     const scene = makeScene(renderer);
@@ -191,8 +165,6 @@ describe('Aurora with a field pass', () => {
   });
 });
 
-// Aurora draws its own image, so unlike CursorRipple it never goes quiet
-// without float targets: the march works out the field at every step.
 describe('Aurora without half-float targets', () => {
   it('registers no pre-pass and still draws its mesh', () => {
     const renderer = makeRenderer({ floatTargets: false });

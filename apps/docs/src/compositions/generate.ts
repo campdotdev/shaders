@@ -1,10 +1,3 @@
-/**
- * Turns a composition and its Customize panel's state into the component
- * file Copy React hands out, already in the repo's Prettier style. Pure and
- * three-free, so golden.test.ts commits its output for every preset, and its
- * own tests hold its line breaking to Prettier's. The elements print through
- * lib/print-jsx.ts, which the component pages' Copy React shares.
- */
 import { isRecord } from '@/lib/is-record';
 import { fits, INDENT, printAttribute, printElement, printOpeningTag } from '@/lib/print-jsx';
 import { roundNumber } from '@/lib/print-literal';
@@ -19,32 +12,14 @@ import {
   withStopPositions,
 } from './store';
 
-/** What the generator reads from the panel: the loaded preset and the props as they stand. */
 interface GenerateInput {
   composition: Composition;
-  /** The picker's loaded preset. Its props print even where they match a library default. */
   preset: string;
-  /** Each entry's props, keyed by entry id, as the panel's store holds them. */
   state: CompositionState;
-  /** The library defaults for each entry's component, keyed by entry id. */
   defaults: CompositionDefaults;
-  /**
-   * What the panel's store runs on each entry's props when it loads them.
-   * The file runs it too, so a prop prints only where it differs from what
-   * the component renders without it. Defaults to leaving props as they are.
-   */
   seed?: SeedFields;
-  /**
-   * What the file runs on the props it prints, such as turning FlutedGlass's
-   * dial value back into the name it sits on. Defaults to leaving props as
-   * they are.
-   */
   print?: PrintFields;
 }
-
-// ----------------------------------------------------------------------------
-// The file
-// ----------------------------------------------------------------------------
 
 export function generateComposition({
   composition,
@@ -65,17 +40,12 @@ export function generateComposition({
     .filter(([, value]) => value !== undefined)
     .sort(([a], [b]) => (a < b ? -1 : 1));
 
-  // The stack sits two levels inside the function: under `return (` and
-  // then under <ShaderScene>.
   const elementIndent = INDENT.repeat(3);
   const elements = composition.stack.map((entry) => {
     const props: EntryProps = state[entry.id] ?? entry.props;
     const setBy = { ...entry.props, ...presetOverride?.[entry.id] };
-    // The defaults in the shape the store holds, so stops the library spaces
-    // evenly compare equal to the positions the store wrote out for them.
     const entryDefaults = withStopPositions(entry.component, defaults[entry.id] ?? {});
     const baseline = renderedWithout(entry, props, entryDefaults, seed);
-    // Sorted, as the repo's jsx-sort-props rule sorts hand-written JSX.
     const printed = Object.keys(props)
       .filter((name) => shouldPrint(name, props, setBy, baseline))
       .sort();
@@ -111,10 +81,6 @@ export function generateComposition({
   ].join('\n');
 }
 
-/**
- * The file for the panel as it stands: its loaded preset and its current
- * props, run through the printer seed-fields.ts holds.
- */
 export function generateFromStore(
   composition: Composition,
   defaults: CompositionDefaults,
@@ -130,14 +96,6 @@ export function generateFromStore(
   });
 }
 
-/**
- * What the component renders for each prop the file leaves out. A prop with
- * a library default gets that default, seeded into the shape the store holds,
- * so FlutedGlass's `'round'` reads as its dial value. A prop with none, such
- * as FractalNoise's contrast, gets what the seed picks for the props that
- * have one, so a contrast that matches the old style prints once the style
- * changes.
- */
 function renderedWithout(
   entry: StackEntry,
   props: EntryProps,
@@ -156,10 +114,6 @@ function renderedWithout(
   };
 }
 
-/**
- * Whether a prop belongs in the file: the document or the loaded preset sets
- * it, or its value differs from what the component renders without it.
- */
 function shouldPrint(
   name: string,
   props: EntryProps,
@@ -187,7 +141,6 @@ function sameValue(a: unknown, b: unknown): boolean {
   return a === b;
 }
 
-/** "Reeded glass" → ReededGlass, "Late summer haze" → LateSummerHaze. */
 export function pascalCase(title: string): string {
   return title
     .split(/[^A-Za-z0-9]+/)
@@ -196,18 +149,12 @@ export function pascalCase(title: string): string {
     .join('');
 }
 
-/**
- * The copied component's name: the title in PascalCase, with `Composition`
- * after it when that would repeat a name the file imports, such as a
- * "Mesh Gradient" title over a MeshGradient entry.
- */
 function exportName(title: string, imported: readonly string[]): string {
   const name = pascalCase(title);
 
   return imported.includes(name) ? `${name}Composition` : name;
 }
 
-/** The file name a preset's golden file takes: "Late Summer" → late-summer. */
 export function kebabCase(name: string): string {
   return name
     .split(/[^A-Za-z0-9]+/)
@@ -215,13 +162,6 @@ export function kebabCase(name: string): string {
     .map((word) => word.toLowerCase())
     .join('-');
 }
-
-// ----------------------------------------------------------------------------
-// The import line
-// ----------------------------------------------------------------------------
-// The repo's import-sorting Prettier plugin orders specifiers
-// case-insensitively, ignoring `type`, and Prettier breaks the braces one
-// specifier per line once the line passes the print width.
 
 function printImport(specifiers: readonly string[]): string {
   const sorted = [...specifiers].sort((a, b) =>

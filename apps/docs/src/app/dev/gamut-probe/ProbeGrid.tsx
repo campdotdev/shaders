@@ -9,10 +9,6 @@ import { vec3, vec4 } from 'three/tsl';
 import { addPlaneMesh } from '@/lib/meshUtils';
 import { VisualTestPause } from '@/lib/visualTestHooks';
 
-// A vivid green well outside sRGB: chroma 0.34 exceeds sRGB green's ~0.295 max at
-// this hue, so its linear-sRGB channels fall outside [0,1]. On a P3 output it
-// renders as a saturated P3 green; on an sRGB output it clamps to the duller
-// sRGB-gamut edge.
 const VIVID_GREEN = oklchToLinearSrgb(0.87, 0.34, 142);
 
 function ProbeMesh() {

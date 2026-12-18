@@ -1,22 +1,3 @@
-/* Site navigation after the Figma mock: one 56px row, logo mark at the left
-   edge, links at the right, no divider underneath. The header element is the
-   page gutter and the row is the 9xl container (both in globals.css), so on
-   a wide viewport the 32px comes from the gutter and the 16px here, and the
-   banner title below lines up because it nests the same way. Under 40rem the
-   gutter is 16px and this row's inset drops to 0, so the logo box sits 16px
-   from the edge. */
-
-/* The header has no background: on the components routes the banner's
-   shader reaches up behind it. That shader is a positioned layer painted
-   after this element in tree order, so the header lifts itself above it, or
-   the dots would sit on top of the links. The same z-index is also what
-   keeps the header, and its hamburger, above the site nav's overlay while
-   the nav is open: nothing in that portal has a z-index, and the hamburger
-   is the nav's visible Close (site-nav.module.css), so a change here breaks
-   that close. Escape, a backdrop press, and the sr-only Close survive it.
-   The search panel is the one overlay that sits above this row on purpose,
-   at z-index 2 (search.module.css), so the header blurs under it with the
-   rest of the page. */
 .header {
   position: relative;
   z-index: 1;
@@ -30,8 +11,6 @@
   padding: 0 var(--spacing-4);
 }
 
-/* A 36px box around the 24px mark, so the home link has a comfortable
-   target. The mark is lime in the mock. */
 .logo {
   display: inline-flex;
   align-items: center;
@@ -48,10 +27,6 @@
   gap: var(--spacing-6);
 }
 
-/* Under 40rem of the site the link row and search give way to the
-   hamburger, which site-nav.module.css shows on the same query, and the
-   row drops its 16px inset: the phone gutter is 16px in total, and
-   globals.css puts all of it on .site-gutter. */
 @container site (width < 40rem) {
   .actions {
     display: none;
@@ -68,8 +43,6 @@
   gap: var(--spacing-6);
 }
 
-/* Links are full white at rest in the mock; the mock draws no hover state,
-   so the hover borrows the sidebar's lime for the active item. */
 .link {
   color: var(--fg);
   font-size: var(--font-size-sm);
@@ -84,8 +57,6 @@
   transition: color var(--fade-xs) var(--ease-hover);
 }
 
-/* Hover styles are gated to pointing devices: a touch tap fires :hover too,
-   and the lime would then stick on the tapped link. */
 @media (hover: hover) and (pointer: fine) {
   .link:hover,
   .iconLink:hover {

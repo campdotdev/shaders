@@ -1,10 +1,3 @@
-// The framework-free half of @camp-dev/shaders: TSL primitives, the renderer,
-// the scheduler, and CPU color math. src/react and src/components import this
-// barrel rather than the root index, which keeps the dependency direction one
-// way (root -> react -> engine, root -> components -> react -> engine) and
-// leaves this half extractable into its own package if a second framework
-// binding ever becomes real.
-
 export { createRenderer } from './runtime/create-renderer/create-renderer.js';
 export type {
   GpuRenderer,
@@ -26,10 +19,6 @@ export type { ColorRampStop, TSLNode } from './primitives/color-ramp/color-ramp.
 export { mixColor } from './primitives/color-space/index.js';
 export type { ColorSpace, HueInterpolation } from './primitives/color-space/index.js';
 
-// Re-exported from the ./color subpath, which is where these actually live.
-// Keeping them here means no existing import breaks; new call sites in the docs
-// site are pushed to the subpath by a lint rule in the root eslint config,
-// because reaching color math through this barrel drags in three/webgpu.
 export {
   linearChannelToSrgb,
   linearSrgbToLinearDisplayP3,
@@ -83,9 +72,6 @@ export type {
   MarchHeightMapResult,
 } from './primitives/march-height-map/march-height-map.js';
 
-// The strand primitives. createStrandGeometry is the first primitive that is
-// geometry, and extrudeStrand the first that runs in the vertex stage (ADR
-// 0008).
 export { createStrandGeometry } from './primitives/strand/create-strand-geometry.js';
 export type { StrandGeometryOptions } from './primitives/strand/create-strand-geometry.js';
 export { strandAttributes } from './primitives/strand/strand-attributes.js';

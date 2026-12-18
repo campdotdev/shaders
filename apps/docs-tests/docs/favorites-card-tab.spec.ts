@@ -1,22 +1,8 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
-/**
- * A favorite's card tab (SHA-184) shows on hover or focus and hides when the
- * card is let go, never on touch, and in place under reduced motion. Checks
- * read what shows and where it sits, never the slide's duration or curve,
- * so tuning the motion cannot break this file.
- */
-
-// No check here needs a scene, so this file turns WebGL off, as
-// hero-demo.spec.ts does. The hero keeps its poster rather than drawing
-// full-width Aurora on CI's CPU renderer. Headless Chromium hands out no
-// WebGPU adapter either, so the favorites stay posters too, and their card
-// tabs never wait on a scene. A launch option forces a new browser, so it
-// has to be set for the whole file.
 test.use({ launchOptions: { args: ['--disable-webgl'] } });
 
-// Each favorite's short name, in the grid's order.
 const SHORT_NAMES = ['Simplex', 'Mesh', 'Waves', 'Voronoi', 'Dither', 'God Rays', 'LED Wall'];
 
 const favoritesList = (page: Page) =>
@@ -28,14 +14,8 @@ const heading = (page: Page) => page.getByRole('heading', { name: 'Add some fun 
 
 const cardTab = (favorite: Locator) => favorite.locator('[data-card-tab]');
 
-// The card's window, which clips the card tab while it is out past the
-// edge: the poster's parent.
 const cardWindow = (favorite: Locator) => favorite.getByRole('img').locator('xpath=..');
 
-// Scrolls the favorites' section to the top of the viewport, twice, for the
-// reason favorites-hover.spec.ts gives: the section rides in the hero's
-// sticky pin, and the hero finishes its change a frame after the first
-// scroll, which moves the section again.
 async function open(page: Page): Promise<void> {
   await page.goto('/');
   await page.waitForLoadState('networkidle');
@@ -50,7 +30,6 @@ async function open(page: Page): Promise<void> {
   });
 }
 
-/** Waits for the favorite's card tab to come to rest on the window's right edge. */
 async function expectOnTheEdge(favorite: Locator): Promise<void> {
   await expect
     .poll(async () => {
@@ -66,13 +45,8 @@ async function expectOnTheEdge(favorite: Locator): Promise<void> {
     .toBe(0);
 }
 
-// The longest short name, in CSS pixels, that the card tab's swell holds
-// (favorites.module.css). A longer one would run past the outline.
 const LONGEST_SHORT_NAME = 60;
 
-// The distinct transforms the favorite's card tab has had, read on every
-// DOM change from the moment this is called, so the spec sees every frame
-// Motion writes rather than only where the card tab ends up.
 async function recordCardTabTransforms(favorite: Locator): Promise<() => Promise<string[]>> {
   await favorite.evaluate((link) => {
     const seen = new Set<string>();
@@ -93,10 +67,6 @@ async function recordCardTabTransforms(favorite: Locator): Promise<() => Promise
       ]);
 }
 
-// ---------------------------------------------
-// Hover and focus
-// ---------------------------------------------
-
 test('hovering a favorite slides its card tab in with its short name, and leaving hides it', async ({
   page,
 }) => {
@@ -113,20 +83,13 @@ test('hovering a favorite slides its card tab in with its short name, and leavin
   await expect(cardTab(favorite)).toBeVisible();
   await expect(cardTab(favorite)).toHaveText('Simplex');
   await expectOnTheEdge(favorite);
-  // It slid in, so it moved on its way to the edge.
   expect((await readTransforms()).length).toBeGreaterThan(1);
-  // The card tab is hidden from screen readers, so the link keeps the full
-  // label as its name.
   await expect(favorite).toHaveAccessibleName('Simplex Noise');
 
-  // The heading sits outside every card.
   await heading(page).hover();
   await expect(cardTab(favorite)).toBeHidden();
 });
 
-// The first favorite is focused from script only to start the Tab order
-// there. The second gets its focus from a Tab press, the way a keyboard
-// visitor reaches it, and loses it to the next one.
 test('tabbing to a favorite shows its card tab, and tabbing on hides it', async ({ page }) => {
   await open(page);
 
@@ -160,21 +123,12 @@ test('each favorite shows its own short name, one at a time, inside the swell', 
     await expect(favoritesList(page).locator('[data-card-tab]:visible')).toHaveCount(1);
     await expect(cardTab(link)).toBeVisible();
 
-    // The name reads bottom to top, so its box's height is its length.
     const nameBox = await cardTab(link).locator('span').boundingBox();
 
     expect(nameBox!.height).toBeLessThanOrEqual(LONGEST_SHORT_NAME);
   }
 });
 
-// ---------------------------------------------
-// A narrow desktop
-// ---------------------------------------------
-
-// At 1024px the grid still has four columns, and each card's window is about
-// 143px tall, shorter than the outline's 168px plus its 16px foot. The card
-// tab shortens to fit rather than running out past the window's top, where
-// the window would clip the card tab's head.
 test.describe('on a narrow desktop', () => {
   test.use({ viewport: { width: 1024, height: 768 } });
 
@@ -197,14 +151,6 @@ test.describe('on a narrow desktop', () => {
   });
 });
 
-// ---------------------------------------------
-// Touch
-// ---------------------------------------------
-
-// A touch browser still fires mouse and focus events around a tap, so the
-// spec tries a hover and a focus as well as the tap itself. The click that
-// follows the tap is stopped before it navigates, so the spec can watch the
-// favorites after it.
 test.describe('on a touch device', () => {
   test.use({ hasTouch: true, isMobile: true });
 
@@ -219,17 +165,11 @@ test.describe('on a touch device', () => {
     await favorite.hover();
     await favorite.focus();
     await favorite.tap();
-    // Nothing to wait on when nothing should happen, so the spec gives the
-    // page a second, as favorites-hover.spec.ts does for its scenes.
     await page.waitForTimeout(1_000);
 
     await expect(favoritesList(page).locator('[data-card-tab]:visible')).toHaveCount(0);
   });
 });
-
-// ---------------------------------------------
-// Reduced motion
-// ---------------------------------------------
 
 test.describe('under reduced motion', () => {
   test('the card tab appears and leaves in place, with no change to its transform', async ({

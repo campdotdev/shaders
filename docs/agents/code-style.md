@@ -8,26 +8,17 @@ Read this before you write or edit code in `packages/` or `apps/`. ESLint, Prett
 - Name props with everyday words, not GPU jargon: `waviness` over `turbulence`, `coverage` or `radius` over `falloff`, and `balance` over `bias`. When two components share a concept, they share the name. `GLOSSARY.md` defines the names for position props and reactions, such as `center` and `swellCenter`.
 - Add only what the task needs. A prop that does nothing on a component, added so its API matches another's, is still a prop to document and maintain. Grain and Dither take no `colorSpace`, because neither computes a midpoint between colors.
 - Use clear names over abbreviations such as `u`, `cfg`, `ctx`, or `cb`. Loop counters and math or shader locals that mirror the math, such as `x` and `y`, are the exceptions.
-- Use no emojis in code, comments, or strings.
+- Use no emojis in code or strings.
 
-## JSDoc on every user-facing prop
+## Keep code free of comments
 
-`apps/docs/src/content/props.ts` fails the docs build when a prop on a `*Props` interface has no JSDoc. Write it on the wrapper's `*Props`, the `*ShaderProps` mirror, and nested types such as `WaveLine` and `ColorStop`.
+Do not add comments or JSDoc to source code, tests, configuration, scripts, generated files, or code examples. Put explanations in the docs. Keep required tool directives on their own or beside the code they control, without extra prose.
 
-Each comment says what the prop controls, what 0 and 1 mean for a normalized prop, and the units. Only the wrapper states the default, in a sentence that starts "Defaults to". The mirror leaves that sentence out. Every `AnimatableProp<T>` prop ends with the sentence "Accepts a static value or an animation signal." Plain props do not. `props.ts` strips both sentences from the API table, which shows them in their own columns, so keep each one a separate sentence.
+## Document component props
 
-## Comments
+Add each public prop to `apps/docs/src/content/prop-descriptions.ts` under the component slug. Describe what the prop controls and give its units. For a normalized prop, explain what 0 and 1 mean.
 
-Comments explain the code, not the stack. The reader knows React and TypeScript, but not this codebase or GPU work. Every substantive file gets:
-
-- A file-top summary of 2 to 5 lines: what the file is, why it exists, and how it connects to its neighbors. In a client component, put `'use client'` on line 1 and the summary under it.
-- Section titles as a `// ----` divider plus a short plain-language title. In a shader they follow the pixel's journey. In an infrastructure file they follow the lifecycle.
-- TSL math worked through, not labeled: the inputs, what the expression computes, how it behaves at 0, at 1, and at the extremes, and each trick named, such as aspect correction, a `oneMinus()` dial flip, or an epsilon.
-- The job of each non-trivial effect or memo, never how the hook itself works.
-- A short plain-words gloss the first time a GPU term appears in a file, so every file reads on its own.
-- Each constant's units, and what turning it up or down does.
-
-`packages/shaders/src/components/wave-lines/shader.tsx` and `packages/shaders/src/components/vignette/shader.tsx` are the models. Comment only what the code does not already say, and state only what you have checked against the code. To cite a gotcha, use its name and the file that holds it, as in "the vec-uniform gotcha in `docs/agents/tsl.md`".
+The API table reads types and defaults from the wrapper. It marks props that accept animation signals. Leave those details out of the description. A missing description fails the docs build.
 
 ## Tests
 

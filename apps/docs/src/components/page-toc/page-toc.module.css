@@ -1,65 +1,16 @@
-/* The floating table of contents beside the shader preview: the dock that
-   pins it, the lines in the gutter, and the menu they open. Everything here
-   sits outside the canvas, so none of it can move the visual baselines. */
-
-/* ---- The dock ---- */
-
-/* A zero-height sticky block in the page flow, right after the demo grid,
-   whose one job is to give the lines a place that starts beside the shader
-   and then follows the page. Sticky lets a box ride with the page until it
-   would cross `top` from the viewport's edge, and holds it there from then
-   on, for as long as its parent (the page's root element) is on screen. The lines
-   hang above this block by the distance to the shader's center, so they
-   rest on the shader at load and pin to the middle of the viewport once the
-   page scrolls that far.
-   The block is an inline-size container so the lines can size against its
-   width, which is the demo grid's width. */
 .dock {
-  /* The shader column's width, mirroring --stage-width on .layout in
-     demo-layout.module.css: the 4xl cap, or what the grid has left after
-     the controls column and the gap. */
   --stage-width: min(var(--container-4xl), calc(100cqw - var(--spacing-4) - var(--container-2xs)));
 
-  /* How far the shader's vertical center sits above this block: the grid's
-     bottom padding plus half the shader's height, which is 3:2 of the
-     column ([data-shader-demo] in globals.css). */
   --shader-center: calc(var(--spacing-6) + var(--stage-width) / 3);
 
   position: sticky;
-  /* The pin: this block stops --shader-center below the viewport's middle,
-     which puts the lines exactly at the middle, because they hang above the
-     block by that same distance. The two cancel only because both copies of
-     --shader-center come out the same width. Neither custom property is
-     registered, so the 100cqw inside them resolves wherever each is used:
-     the lines' copy measures this block, and this one measures the nearest
-     container above it, the docs shell's inset wrapper (.content in
-     docs-shell.module.css), which is a container for exactly this reason.
-     This block is a plain block box filling that wrapper, so the two agree.
-     Before the docs shell was a container this one measured the viewport
-     instead, which is wider, and the lines pinned about 100px below the
-     middle.
-     Whether the pin is reached at load is a question of height. On a
-     viewport whose middle already sits below the shader's center, sticky
-     holds the block here from the first paint and the lines rest a little
-     under that center instead. The crossover is twice the distance from the
-     top of the page to that center: the site header and the section banner,
-     the breadcrumbs, the page title and its description, the grid's own top
-     padding, and half the shader's height. So it differs by component, a
-     description that wraps to another line pushing the grid down, and by
-     window width, the shader's height following --stage-width. */
+
   top: calc(50vh + var(--shader-center));
   z-index: 1;
   height: 0;
   container-type: inline-size;
 }
 
-/* ---- The lines ---- */
-
-/* One button drawn as a stack of rules, hung off the dock's left edge into
-   the 40px gutter the docs shell insets its content by, so it sits flush
-   against the sidebar. The box is the mock's: 24px wide, 4px of vertical
-   padding, and the rules 12px apart. translateY(-50%) centers the stack on
-   the shader's center whatever the section count. */
 .trigger {
   position: absolute;
   top: calc(-1 * var(--shader-center));
@@ -78,9 +29,6 @@
   transition: transform var(--duration-sm) var(--ease-out);
 }
 
-/* Press feedback, felt rather than seen, and outside the hover gate so a tap
-   gets it too. The translate is the stack's resting position and rides
-   along. */
 .trigger:active {
   transform: translateY(-50%) scale(0.97);
 }
@@ -90,17 +38,6 @@
   outline-offset: var(--spacing-1);
 }
 
-/* A 2px rule in the mock's resting gray, 18px of the stack's 24px. The
-   current section's rule is lime and runs the full 24px, and both changes
-   ease as the reader scrolls from one section into the next, at the same
-   100ms step so they read as one event. The color rides a fade token and the
-   width a duration token, so Reduce Motion snaps the width and keeps the
-   fade. Animating width runs layout, which the site otherwise avoids, but
-   the stack is three 2px rules in a fixed-width column that nothing else
-   depends on, the same trade the props table's panel makes on height
-   (docs/development/animation.md). An explicit width on a flex-column item
-   sits at the column's left edge, so the rule grows rightward from the
-   sidebar side without a transform. */
 .line {
   display: block;
   width: calc(var(--spacing-6) * 0.75);
@@ -117,10 +54,6 @@
   background: var(--accent);
 }
 
-/* The resting rules lift to the muted text gray while the pointer is on
-   the stack or the menu is open, so the stack reads as something to hover.
-   Gated to pointing devices: a touch tap fires :hover too, and the lift
-   would then stick after the tap. */
 @media (hover: hover) and (pointer: fine) {
   .trigger:hover .line:not([data-active]),
   .trigger[data-popup-open] .line:not([data-active]) {
@@ -128,11 +61,6 @@
   }
 }
 
-/* ---- The menu ---- */
-
-/* The mock's menu panel, shared with the header's copy menu
-   (page-actions/) through popup.module.css, which also scales it in from
-   the edge nearest the lines: 256px wide, 6px from the lines. */
 .popup {
   width: var(--container-3xs);
 }
@@ -146,12 +74,6 @@
   list-style: none;
 }
 
-/* A row is the header button's shape: 14px muted text in a 32px box with
-   12px on the left and 8px on the right, 6px corners. The muted text, the
-   hover, and the focus ring are the sidebar's link row
-   (nav-row.module.css). The current section is the mock's darker gray fill
-   under full-white text, rather than the sidebar's lime, because it marks
-   where the reader is on the page and not a page they chose. */
 .row {
   display: flex;
   align-items: center;
@@ -166,24 +88,6 @@
   color: var(--fg);
 }
 
-/* Once the demo grid stacks the controls under the shader, the grid's
-   bottom edge is no longer a fixed distance from the shader's center and
-   the dock's arithmetic no longer holds, so the TOC goes. This repeats the
-   grid's own query from demo-layout.module.css, the same container at the
-   same width. Nothing ties the two literals together, so an edit to one
-   still has to be copied here, but as written they flip at one width and no
-   window can catch a stacked grid with the TOC still showing.
-
-   This rule also holds up a z-index that has no guard of its own. .dock
-   takes z-index: 1 without isolating, so that 1 lands in the root stacking
-   context, where the site nav's overlay sits at no z-index at all: nothing
-   in its portal sets one (site-nav.module.css). The dock would paint over
-   that overlay on the 1 alone, the way the site header's own z-index: 1 is
-   meant to, and it would come out over the header too, being later in tree
-   order at the same level. Neither happens today, only because the nav
-   opens under 40rem of the site, where this column is at most 608px and the
-   rule below has already hidden the dock. Widen this query, or give the
-   dock a narrow layout of its own, and both do. */
 @container docs-main (width < 53.5rem) {
   .dock {
     display: none;

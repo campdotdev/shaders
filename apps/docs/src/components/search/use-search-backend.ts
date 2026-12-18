@@ -1,14 +1,8 @@
-/**
- * The data half of the docs search. It loads Pagefind lazily when the panel
- * first opens, falls back to /api/search when no index exists, and exposes
- * backend state, query state, and results to search.tsx.
- */
 import { useEffect, useRef, useState } from 'react';
 
 export interface SearchResult {
   url: string;
   title: string;
-  /** HTML: Pagefind's excerpt with its <mark> tags, or the fallback's description. */
   excerpt: string;
 }
 
@@ -59,10 +53,6 @@ function isSearchDoc(value: unknown): value is SearchDoc {
     isStringArray(value.tags)
   );
 }
-
-// ---------------------------------------------
-// The two backends
-// ---------------------------------------------
 
 async function createPagefindBackend(): Promise<SearchBackend | null> {
   try {
@@ -124,12 +114,6 @@ async function createFallbackBackend(): Promise<SearchBackend | null> {
   }
 }
 
-// ---------------------------------------------
-// The hook
-// ---------------------------------------------
-
-// One stable empty list, so an empty query hands back the same reference
-// every render rather than a fresh array.
 const NO_RESULTS: SearchResult[] = [];
 
 export function useSearchBackend(open: boolean, query: string) {
@@ -144,11 +128,6 @@ export function useSearchBackend(open: boolean, query: string) {
   }>({ query: '', state: 'idle' });
   const backendRef = useRef<SearchBackend | null>(null);
 
-  // One-time lazy init of the search backend, deliberately in an effect: the
-  // site is a static export, so Pagefind's index only exists as client-side
-  // assets — there is no server or data layer to move this into. The abort
-  // guard drops the write from a stale run, and the ref caches the backend
-  // across open/close cycles.
   // react-doctor-disable-next-line react-doctor/no-fetch-in-effect, react-doctor/no-set-state-after-await-in-effect
   useEffect(() => {
     if (!open || backendRef.current) return;
@@ -167,12 +146,6 @@ export function useSearchBackend(open: boolean, query: string) {
     };
   }, [open]);
 
-  // Re-query on every keystroke once the backend is ready. Results and status
-  // carry the query that produced them, so old rows and messages disappear
-  // immediately when the reader types again rather than staying actionable
-  // while the next request runs. Nothing clears when close starts: the panel
-  // fades out over the rows it was showing, then resetSearch clears them once
-  // that exit has finished.
   useEffect(() => {
     if (!open || query.trim() === '' || backendState !== 'ready' || !backendRef.current) return;
     const backend = backendRef.current;

@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * Dissolve demo island: the interactive slice of the Dissolve page, holding
- * the control store, the shader preview, and the control panel. The shared
- * components/[slug] template renders this between its static header and
- * prose sections.
- */
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -25,11 +19,6 @@ import { type DissolveParams, INITIAL } from './params';
 
 const DissolveScene = dynamic(() => import('./scene'), { ssr: false });
 
-/**
- * Reads the live params and renders the scene. Split out from the island so
- * it subscribes to the store on its own: the island never re-renders during
- * a drag, only this and the moved control do.
- */
 function DissolveDemo() {
   const params = useSnapshot<DissolveParams>();
 
@@ -45,7 +34,6 @@ function DissolveDemo() {
   );
 }
 
-/** The panel's controls without the panel around them. */
 function DissolveFields() {
   return (
     <>

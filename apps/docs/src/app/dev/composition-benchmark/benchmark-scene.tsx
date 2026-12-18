@@ -1,8 +1,5 @@
 'use client';
 
-// Measure one composition at a time. A manual visit shows ShaderMonitor
-// and preset links. The GPU runner hides the links and uses the full
-// viewport for the requested canvas size. See docs/development/gpu.md.
 import { useEffect, useState } from 'react';
 
 import { ShaderMonitor, useStaticSceneHint } from '@camp-dev/shaders';
@@ -17,7 +14,6 @@ const HEIGHT = 696;
 
 interface Settings {
   slug: string;
-  /** A preset's name in kebab case. Unset loads the default preset. */
   preset: string | undefined;
   pixelRatio: number;
   run: string | null;
@@ -34,10 +30,6 @@ const readSettings = (): Settings => {
   };
 };
 
-/**
- * Votes the scene animated, so a still scene keeps drawing frames and the GPU
- * readout averages many frames instead of settling on one.
- */
 function KeepDrawing() {
   useStaticSceneHint(false);
 
@@ -54,16 +46,12 @@ function benchmarkMode(run: string | null) {
   return undefined;
 }
 
-// Time each reading with no other scene drawing, since a second scene
-// inflates it (the skewed-readout gotcha in docs/agents/tsl.md). The links
-// are full page loads, so each measurement starts from a fresh renderer.
 export default function BenchmarkScene() {
   const [settings] = useState(readSettings);
   const composition = COMPOSITIONS.find(({ slug }) => slug === settings.slug);
   const [paused, setPaused] = useState(false);
   const benchmark = benchmarkMode(settings.run);
 
-  // Let the runner measure the same page at rest after the intro.
   useEffect(() => {
     const pause = () => setPaused(true);
 
@@ -72,7 +60,6 @@ export default function BenchmarkScene() {
     return () => window.removeEventListener('pause-benchmark', pause);
   }, []);
 
-  // presetNames lists the default first, so an unset preset finds it.
   const presetName =
     composition === undefined
       ? undefined

@@ -1,7 +1,3 @@
-/**
- * The seeds that put a prop a control can't edit as written into a shape it
- * can, without changing what the component renders.
- */
 import { describe, expect, it } from 'vitest';
 
 import { printFields, seedFields } from '@/compositions/seed-fields';

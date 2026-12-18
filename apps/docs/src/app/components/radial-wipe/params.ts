@@ -1,6 +1,5 @@
 export interface RadialWipeParams {
   progress: number;
-  /** The wipe's origin, as the component's `center` prop takes it. */
   center: [number, number];
   feather: number;
 }

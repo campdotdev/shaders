@@ -1,16 +1,5 @@
 'use client';
 
-// Benchmark for LiquidGradient with ShaderMonitor's GPU readout (SHA-223).
-// `?size=card` renders it in the Reactive card's 312 by 309 CSS-pixel
-// window, where it must stay under 0.4 ms at 2x; `?size=full` renders it at
-// 1440 by 900. `?dpr=2` caps the canvas at two pixels per CSS pixel, and
-// anything else at one. `?still` sets speed to 0, the Reactive card's
-// parked case, while the scene keeps drawing. `?baseline` renders a
-// LinearGradient instead: it reads about 0.12 ms in the card window at 2x
-// on the M1 Max, so a higher reading means another tab or app is sharing
-// the GPU and every reading beside it is inflated (the skewed-readout
-// gotcha in docs/agents/tsl.md). The links are full page loads, so each
-// measurement starts from a fresh renderer.
 import { useState } from 'react';
 
 import {
@@ -46,10 +35,6 @@ const readSettings = (): Settings => {
   };
 };
 
-/**
- * Votes the scene animated, so a still gradient keeps drawing frames and the
- * GPU readout averages many frames instead of settling on one.
- */
 function KeepDrawing() {
   useStaticSceneHint(false);
 

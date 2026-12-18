@@ -20,10 +20,6 @@ export interface Params {
 export const MIN_STOPS = 1;
 export const MAX_STOPS = 6;
 
-// Mirrors the component's own defaults exactly — see
-// registry/conic-gradient/conic-gradient.tsx. The fourth stop repeats the
-// first color to close the loop; positions are explicit thirds because the
-// panel's Stop type requires them, matching what auto-spacing would compute.
 export const INITIAL: Params = {
   center: [0.5, 0.5],
   angle: 0,

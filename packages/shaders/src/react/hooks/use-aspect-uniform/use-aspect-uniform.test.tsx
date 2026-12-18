@@ -8,8 +8,6 @@ import { type CanvasSize, createCanvasSize } from '../../../inputs/canvas-size/c
 import { ShaderContext } from '../../context/shader-context.js';
 import { useAspectUniform } from './use-aspect-uniform.js';
 
-// A canvas whose CSS box the test controls. happy-dom lays nothing out, so
-// clientWidth and clientHeight are defined by hand and read live from `size`.
 function makeCanvas(width: number, height: number) {
   const canvas = document.createElement('canvas');
   const size = { width, height };
@@ -20,8 +18,6 @@ function makeCanvas(width: number, height: number) {
   return { canvas, size };
 }
 
-// The scene's size signal for that canvas. The test calls `update` by hand
-// where ShaderScene's resize observer would.
 const makeWrapper = (scheduler: FrameScheduler, canvasSize: CanvasSize) => {
   function Wrapper({ children }: { children: ReactNode }) {
     return (
@@ -58,9 +54,6 @@ describe('useAspectUniform', () => {
     expect(valueOf(result.current)).toBeCloseTo(16 / 9);
   });
 
-  // A static scene may have drawn its last frame before this hook's effect
-  // runs, so the ratio it writes has to arrive with a render request or it
-  // never shows.
   it('reads the canvas ratio, and requests a render', () => {
     const scheduler = new FrameScheduler();
 

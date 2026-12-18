@@ -1,17 +1,5 @@
 'use client';
 
-// Custom-mark probe for DotField, three static-or-rippling scenes. The top
-// scene ripples a white triangle field over a red circle field at the same
-// settings, so the triangle must stay centered in its circle if the two
-// ride the wave alike. The middle scene is the edge cases at a legible
-// size: a 2:1 ellipse that must come out twice as wide as tall, a square
-// sized by width and height with no viewBox, a bare <svg> with no box, and
-// malformed markup. The last two must each warn once and leave their cells
-// empty while the others draw. The bottom scene is confetti at the default
-// `dotSize` of 3, which reads the atlas at mip level 4 on a 2x display and
-// at the shader's level-5 clamp on a 1x display, where a missing gutter
-// would show as a sliver of a neighbor. The magenta fill is deliberate:
-// only alpha is read.
 import { DotField, ShaderScene } from '@camp-dev/shaders';
 
 const TRIANGLE =
@@ -33,9 +21,6 @@ const EDGE_CASES = [
 ] as const;
 const CONFETTI = ['cross', { svg: STAR }, { svg: TRIANGLE }, { svg: TRIANGLE }] as const;
 
-// Each scene wrapper is positioned, so each canvas fills its own band
-// rather than the nearest positioned ancestor. Without this the canvases
-// stack on the viewport and draw over each other.
 const band = { position: 'relative', height: '33.33%' } as const;
 
 export default function ProbeScene() {

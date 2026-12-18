@@ -1,10 +1,3 @@
-/**
- * Composition 2, Bit comet (SHA-313): a slow heat field on a wall of square
- * cells, mapped onto a few flat colors with scattered cells at each band's
- * edge. The pointer heats the cells under it and leaves a tail that cools
- * back through the palette. CursorTrail and PaletteMap are resamples, so they
- * nest inside LedWall's cell snap and each samples at the cell's center.
- */
 import { defineComposition } from '../define';
 
 export const bitComet = defineComposition({
@@ -14,15 +7,6 @@ export const bitComet = defineComposition({
     'A heat map on a wall of square pixels. Move across it and a comet of hot cells trails the pointer.',
   defaultPresetName: 'Risograph',
   stack: [
-    // The heat field, as a gray value that PaletteMap turns into color.
-    // contrast spreads the noise wide enough to reach every palette color.
-    // The ramp stops at the edge of the hottest color's band, so the dither
-    // gives the field at most half its cells in that color, scattered, and a
-    // solid patch of it is always the pointer. The edge sits at
-    // (n - 1.5) / (n - 1) for n colors: 0.833 for
-    // these four, and the six-color presets set their own. angle and stretch
-    // draw the patches out a little, up to the right at 45°. speed 0.05 is a
-    // slow drift, a quarter of the default.
     {
       id: 'field',
       component: 'FractalNoise',
@@ -42,22 +26,11 @@ export const bitComet = defineComposition({
         stretch: 1.5,
       },
     },
-    // The pointer's heat, added to the field's value before the palette map,
-    // so the spot and its tail take the same palette and dither. intensity
-    // 1.2 pushes the comet's center past the hottest band's edge, so it draws
-    // a solid core of the hottest color, ringed by every color between it
-    // and the cells beneath. radius 0.1 of the hero's 696 px reaches about
-    // 70 px. decay 0.2 keeps the tail short, so the comet reads as one spot,
-    // and a still pointer holds it.
     {
       id: 'trail',
       component: 'CursorTrail',
       props: { decay: 0.2, hold: true, intensity: 1.2, radius: 0.1 },
     },
-    // Risograph inks, cold to hot: off-white paper, blue, fluorescent pink,
-    // then yellow. One color per 8 CSS px cell, matched to the wall's
-    // spacing, so each dot takes one color. spread 1 scatters the two colors
-    // at each band edge across the whole step between them.
     {
       id: 'palette',
       component: 'PaletteMap',
@@ -72,9 +45,6 @@ export const bitComet = defineComposition({
         spread: 1,
       },
     },
-    // Square 7 px dots on an 8 px pitch, with white 1 px gutters and none of
-    // LedWall's motion or per-dot variation. bleed 0.3 lets a little of each
-    // cell's color into the gutters around it.
     {
       id: 'wall',
       component: 'LedWall',
@@ -91,10 +61,6 @@ export const bitComet = defineComposition({
   ],
   presets: [
     {
-      // The reference's six colors, cold to hot: white, navy, blue, amber,
-      // lime, then a red core. The cold end is a near-white beside the white
-      // gutters.
-      // Six colors put the hottest band's edge at 0.9.
       name: 'Thermal',
       props: {
         field: {
@@ -117,8 +83,6 @@ export const bitComet = defineComposition({
       },
     },
     {
-      // A thermal camera at night: black cold, through violet and magenta,
-      // to a yellow-white core, on black gutters.
       name: 'Infrared',
       props: {
         field: {
@@ -142,9 +106,6 @@ export const bitComet = defineComposition({
       },
     },
     {
-      // Four grays of ink and no color at all, on finer 6 px cells. The
-      // palette's cells shrink with the wall's spacing, so each dot still
-      // takes one color.
       name: 'Newsprint',
       props: {
         palette: {
@@ -155,8 +116,6 @@ export const bitComet = defineComposition({
       },
     },
   ],
-  // Color 5 and 6 mount only on the six-color presets, since a control whose
-  // path a preset lacks stays hidden.
   controls: [
     { kind: 'color', entry: 'palette', path: 'colors.0', label: 'Color 1' },
     { kind: 'color', entry: 'palette', path: 'colors.1', label: 'Color 2' },
@@ -182,7 +141,6 @@ export const bitComet = defineComposition({
       max: 10,
       step: 0.1,
     },
-    // 180° turns the patches back onto the same line, so the range stops there.
     {
       kind: 'slider',
       entry: 'field',
@@ -201,8 +159,6 @@ export const bitComet = defineComposition({
       max: 0.3,
       step: 0.01,
     },
-    // decay is in seconds. A moving pointer trails about as far as it
-    // travels in that time, so a longer decay draws a longer tail.
     {
       kind: 'slider',
       entry: 'trail',

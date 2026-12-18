@@ -5,8 +5,6 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  # The merge queue tests each queued pull request on top of main and the
-  # pull requests ahead of it, and waits for the required checks below.
   merge_group:
 
 concurrency:
@@ -43,11 +41,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
 
-  # Reports the dead code, complexity, and duplication a pull request adds, as
-  # annotations on the diff and a job summary, without failing the job. Exit 0
-  # is a clean audit and 1 means findings. Any other code means fallow itself
-  # broke, such as a bad .fallowrc.json, so that fails the job. To make the
-  # audit a blocking gate, fail on exit 1 as well.
   fallow-audit:
     name: Fallow audit
     if: github.event_name == 'pull_request'
@@ -55,7 +48,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # The audit diffs against the merge base, so it needs history.
           fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -78,12 +70,6 @@ jobs:
             fi
           done
 
-  # Visual shards must render in the exact container snap.sh bakes the Linux
-  # baselines in. A bare ubuntu runner ships a different font set, so fontconfig
-  # resolves the `monospace` fallback to a different font (the image lands on
-  # WenQuanYi Zen Hei Mono) and every DOM baseline that contains text drifts.
-  # Resolve the image tag from the apps/docs-tests entry in the lockfile so a
-  # @playwright/test bump can never drift from the container version.
   playwright-version:
     name: Resolve Playwright container
     runs-on: ubuntu-latest
@@ -113,21 +99,14 @@ jobs:
           fi
           echo "version=$versions" >> "$GITHUB_OUTPUT"
 
-  # Playwright runs the suite on one worker, so the matrix splits it across
-  # runners instead. Each shard builds the docs site itself: Playwright's
-  # webServer rebuilds it with INCLUDE_DEV_ROUTES and --force, regardless of
-  # what ran before, so a separate build step, or a wait on the build job,
-  # would only add time.
   visual-regression-shard:
     name: Visual regression (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     needs: playwright-version
     strategy:
-      # Let every shard finish, so the other shards still report when one fails.
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-    # The docs tests use the browsers in the same amd64 image as scripts/snap.sh.
     container:
       image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-jammy
     steps:
@@ -151,19 +130,12 @@ jobs:
         env:
           SHADERS_E2E: '1'
         run: |
-          # The CLI can use a different Playwright version from the docs tests.
           pnpm --filter @camp-dev/shaders-cli exec playwright install --only-shell chromium
           pnpm --filter @camp-dev/shaders-cli exec vitest run src/poster/e2e.test.ts \
             -t '^shows the invalid export name as literal text in Chromium$' \
             --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/poster.json"
-          # Vitest exits successfully when the name filter skips every test.
           node -e "require('node:assert/strict').equal(require(process.argv[1]).numPassedTests, 1)" "$RUNNER_TEMP/poster.json"
 
-  # The ruleset requires a check named "Visual regression", and the matrix
-  # reports one check per shard, so this job reports one result for all of
-  # them. GitHub reads a skipped required check as a pass, so the job runs on
-  # every outcome, a cancelled run included, and fails unless every shard
-  # succeeded.
   visual-regression-gate:
     name: Visual regression
     if: always()

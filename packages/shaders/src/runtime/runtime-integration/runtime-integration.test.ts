@@ -90,36 +90,30 @@ describe('runtime integration', () => {
     tickFrame(0);
     expect(client).toHaveBeenCalledTimes(1);
 
-    // Tab hidden → pause
     visibilityState = 'hidden';
     visibilityListeners.forEach((visibilityListener) => visibilityListener());
     tickFrame(16);
     expect(client).toHaveBeenCalledTimes(1);
 
-    // Tab visible again → resume
     visibilityState = 'visible';
     visibilityListeners.forEach((visibilityListener) => visibilityListener());
     tickFrame(32);
     expect(client).toHaveBeenCalledTimes(2);
 
-    // Canvas offscreen → pause
     observerCallback!([{ isIntersecting: false } as IntersectionObserverEntry], null as never);
     tickFrame(48);
     expect(client).toHaveBeenCalledTimes(2);
 
-    // Canvas back in view → resume
     observerCallback!([{ isIntersecting: true } as IntersectionObserverEntry], null as never);
     tickFrame(64);
     expect(client).toHaveBeenCalledTimes(3);
 
-    // Idle → final flush, then halt
     scheduler.setIdle(true);
-    tickFrame(80); // flush
+    tickFrame(80);
     expect(client).toHaveBeenCalledTimes(4);
-    tickFrame(96); // no tick
+    tickFrame(96);
     expect(client).toHaveBeenCalledTimes(4);
 
-    // Wake via requestRender
     scheduler.requestRender();
     tickFrame(112);
     expect(client).toHaveBeenCalledTimes(5);
@@ -141,20 +135,17 @@ describe('runtime integration', () => {
       else scheduler.pause();
     });
 
-    // A 60 Hz display under a 30 cap ticks on every other frame.
     tickFrame(1000);
     tickFrame(1016.7);
     tickFrame(1033.3);
     expect(client).toHaveBeenCalledTimes(2);
 
-    // Canvas offscreen → pause, and a new cap does not resume it
     observerCallback!([{ isIntersecting: false } as IntersectionObserverEntry], null as never);
     scheduler.setMaxFPS(60);
     tickFrame(1050);
     tickFrame(1066.7);
     expect(client).toHaveBeenCalledTimes(2);
 
-    // Canvas back in view → resume under the new cap, on every frame
     observerCallback!([{ isIntersecting: true } as IntersectionObserverEntry], null as never);
     tickFrame(5000);
     tickFrame(5016.7);

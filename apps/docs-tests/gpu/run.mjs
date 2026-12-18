@@ -1,6 +1,3 @@
-// Run one preset per browser, against the local composition benchmark.
-// Keep the frame cap and telemetry out of the uncapped timestamp capture.
-// See docs/development/gpu.md for the procedure and Drift baseline.
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -11,8 +8,6 @@ import { installProbe } from './browser.mjs';
 import { installReplay, verifyCopies } from './replay.mjs';
 import { delivery, timing } from './report.mjs';
 import { installTiming } from './timestamps.mjs';
-
-// ---- One preset and one drawing buffer per invocation
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -51,9 +46,7 @@ assert(
     (mode !== 'time' || values.seconds === undefined),
   'Use 1 to 900 seconds for capped runs only',
 );
-// ---- Sample after warmup
 
-// Match the 192 consecutive GPU frames in the approved Drift captures.
 const frameCount = 192;
 
 async function capture(page) {
@@ -107,7 +100,6 @@ async function power(page) {
 
 async function stress(page) {
   const passes = await page.evaluate(verifyCopies, copies);
-  // Give the clock 650 ms to adjust to the extra passes after verification.
   await wait(650);
   const begin = await page.evaluate(() => {
     window.replay.record = true;
@@ -127,8 +119,6 @@ async function stress(page) {
   return { seconds, copies, passes, frames: frames.length, ...delivery(frames, begin, end) };
 }
 
-// ---- Browser setup and capture checks
-
 async function measure(page) {
   await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
   await page.addInitScript(installProbe, mode);
@@ -147,7 +137,6 @@ async function measure(page) {
     await page.evaluate(() => window.gpu?.count > 0),
     'WebGPU unavailable. Use full Chromium on a supported GPU.',
   );
-  // Drift's three-second intro starts at the first draw. Let the GPU settle.
   await wait(5000);
   const adapter = await page.evaluate(() => window.gpu.adapter);
   assert(adapter && !adapter.isFallbackAdapter, 'Expected hardware WebGPU');

@@ -1,6 +1,5 @@
 export interface GodRaysParams {
   colors: string[];
-  /** The rays' origin, as the component's `center` prop takes it. */
   center: [number, number];
   angle: number;
   spread: number;
@@ -17,8 +16,6 @@ export interface GodRaysParams {
 export const MIN_COLORS = 2;
 export const MAX_COLORS = 5;
 
-// Approved by eye at the MAT-76 defaults gate; keep in sync with the
-// GodRays defaults.
 export const INITIAL: GodRaysParams = {
   colors: ['oklch(0.80 0.12 250)', 'oklch(0.70 0.16 300)', 'oklch(0.75 0.14 345)'],
   center: [0.5, -0.05],

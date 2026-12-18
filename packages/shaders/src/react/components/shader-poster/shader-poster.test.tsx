@@ -6,8 +6,6 @@ import { describe, expect, it } from 'vitest';
 import { PosterContext, type PosterContextValue } from './poster-context.js';
 import { ShaderPoster } from './shader-poster.js';
 
-// Stands in for ShaderScene: grabs the poster controls off context so the
-// test can drive the paint signal the way a real scene would.
 function SceneStub({ onControls }: { onControls: (controls: PosterContextValue) => void }) {
   const posterControls = useContext(PosterContext);
 

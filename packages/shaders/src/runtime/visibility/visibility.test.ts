@@ -70,7 +70,6 @@ describe('visibility watcher', () => {
 
     secondWatcher.subscribe(listener);
     expect(listeners.length).toBe(1);
-    // After firstWatcher disposal, only secondWatcher's callback should fire
     visibilityState = 'hidden';
     listeners.forEach((documentListener) => documentListener());
     expect(listener).toHaveBeenCalledTimes(1);
@@ -89,7 +88,6 @@ describe('visibility watcher — SSR fallback', () => {
 
       unsub();
       w.dispose();
-      // No throw — that's the contract.
     } finally {
       vi.unstubAllGlobals();
     }

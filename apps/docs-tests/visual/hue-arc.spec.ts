@@ -3,14 +3,9 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { waitForShader } from './helpers';
 
-// Row order MUST match the probe's MODES array (row 0 = bottom, uv().y bottom-up).
 const MODES = ['shorter', 'longer', 'increasing', 'decreasing'] as const;
 const ROWS = MODES.length;
 
-// For the blue->yellow pair the wheel splits cleanly in two: shorter/decreasing
-// run the midpoint through cyan/green (G > R); longer/increasing run it through
-// magenta/orange (R > G). That R-vs-G flip is the non-circular check that each
-// keyword resolves to the correct arc direction.
 const EXPECT_GREEN_SIDE: Record<(typeof MODES)[number], boolean> = {
   shorter: true,
   decreasing: true,
@@ -18,12 +13,10 @@ const EXPECT_GREEN_SIDE: Record<(typeof MODES)[number], boolean> = {
   increasing: false,
 };
 
-/** Top-down y fraction of the vertical center of row `index` (uv().y is bottom-up). */
 function rowYFraction(index: number): number {
   return 1 - (index + 0.5) / ROWS;
 }
 
-/** Sample one pixel of the probe canvas at fractional (x, y) coordinates (0..1, top-down). */
 async function samplePixel(
   page: Page,
   xFraction: number,
@@ -67,14 +60,12 @@ test('blue->yellow OKLch midpoint lands on the arc each hueInterpolation mode se
   for (const [rowIndex, mode] of MODES.entries()) {
     const y = rowYFraction(rowIndex);
 
-    // Endpoints hold regardless of arc: left ~ blue, right ~ yellow.
     const [, , leftB] = await samplePixel(page, 0.01, y);
     const [rightR, rightG] = await samplePixel(page, 0.99, y);
 
     expect(leftB, `${mode} left edge should be blue`).toBeGreaterThan(180);
     expect(Math.min(rightR, rightG), `${mode} right edge should be yellow`).toBeGreaterThan(140);
 
-    // The midpoint hue is what the arc direction decides.
     const [midR, midG, midB] = await samplePixel(page, 0.5, y);
     const detail = `${mode} midpoint (${midR}, ${midG}, ${midB})`;
 

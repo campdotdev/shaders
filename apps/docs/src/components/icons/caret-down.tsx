@@ -1,10 +1,3 @@
-/**
- * Pixel-style filled triangle pointing down, from the Figma icon set
- * (component "icons"). It is the open state of a collapsible list row, whose
- * closed state is `CaretRightIcon`. The viewBox is the 24-unit grid the export
- * uses, drawn at 16px. The fill is swapped for currentColor so the icon takes
- * its color from the surrounding text.
- */
 import type { SVGProps } from 'react';
 
 export function CaretDownIcon(props: SVGProps<SVGSVGElement>) {

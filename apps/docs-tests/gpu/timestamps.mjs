@@ -1,6 +1,3 @@
-// Playwright installs this before three loads. Copy each pair of GPU timestamps
-// before three reuses the query set. One readback after the last frame avoids
-// waiting for the GPU between draws. Never install this in a power run.
 export function installTiming(frameCount) {
   const begin = GPUCommandEncoder.prototype.beginRenderPass;
   const end = GPURenderPassEncoder.prototype.end;
@@ -11,8 +8,6 @@ export function installTiming(frameCount) {
   let passCount = 0;
   let batch;
 
-  // A WebGPU query resolve starts on a 256-byte boundary. The first two
-  // 64-bit words in each slot hold the start and end in nanoseconds.
   const stride = 256;
 
   function allocate(device) {
@@ -27,8 +22,6 @@ export function installTiming(frameCount) {
     };
   }
 
-  // Three writes each pair at indices 0 and 1 in its own query set.
-  // Resolving those two slots after a backend change could read stale data.
   function passQuery(writes) {
     if (!writes) return undefined;
     if (writes.beginningOfPassWriteIndex !== 0 || writes.endOfPassWriteIndex !== 1) {
@@ -47,8 +40,6 @@ export function installTiming(frameCount) {
     passes.set(pass, { encoder: this, query, output });
     return pass;
   };
-
-  // ---- Capture in pass completion order
 
   function capturePass(encoder, query) {
     if (!ids.has(query)) ids.set(query, ids.size);
@@ -82,8 +73,6 @@ export function installTiming(frameCount) {
     completeFrame(encoder);
     current = [];
   };
-
-  // ---- Arm the next frame and read back the completed batch
 
   window.startTiming = () => {
     if (!passCount) throw Error('WebGPU did not supply timestamps. Check timestamp-query support.');

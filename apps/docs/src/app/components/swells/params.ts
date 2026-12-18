@@ -33,13 +33,10 @@ export interface SwellsParams {
   swellSpeed: number;
   billow: number;
   billowSpeed: number;
-  /** The scene always passes `parallaxCenter="cursor"`, so the sway follows the pointer. */
   parallax: number;
   intro: boolean;
 }
 
-// Values mirror the component defaults in
-// packages/shaders/src/components/swells. Keep the two in step.
 export const INITIAL: SwellsParams = {
   altitude: 1.5,
   tilt: 12,
@@ -54,19 +51,19 @@ export const INITIAL: SwellsParams = {
   gather: 0,
   lightAngle: 265,
   lightHeight: 15,
-  color: 'oklch(0.720 0.250 320)', // paletteOklch.purple[9]
-  shadowColor: 'oklch(0.303 0.152 265.847)', // paletteOklch.blue[3]
+  color: 'oklch(0.720 0.250 320)',
+  shadowColor: 'oklch(0.303 0.152 265.847)',
   sheen: 0.5,
   sheenFocus: 12,
   sheenStretch: 1,
-  sheenColor: 'oklch(0.932 0.047 343.895)', // paletteOklch.magenta[11]
+  sheenColor: 'oklch(0.932 0.047 343.895)',
   shadows: 1,
   skylight: 0.5,
   rimGlow: 0.5,
   glints: 0.8,
   glintSize: 0.02,
   haze: 0.05,
-  hazeColor: 'oklch(0.460 0.248 293.328)', // paletteOklch.violet[6]
+  hazeColor: 'oklch(0.460 0.248 293.328)',
   colorSpace: 'oklab',
   hueInterpolation: 'shorter',
   glideSpeed: 0.3,

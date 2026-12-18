@@ -1,18 +1,5 @@
 'use client';
 
-/**
- * WaveLines demo island: the interactive slice of the WaveLines page —
- * control store, shader preview, and control panel for motion, shape, and
- * light, plus a nested list of lines, each with its own color stops. The
- * shared components/[slug] template renders this between its static header
- * and prose sections.
- *
- * The legacy page rendered a live usage snippet (formatJsx over the store's
- * params) in its prose section. The template's Usage section is a server
- * component outside this island's store, so that snippet is a static string
- * for now; the Usage-section issue (SHA-114) decides whether a live one
- * comes back.
- */
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -47,7 +34,6 @@ const WaveLinesScene = dynamic(() => import('./scene'), { ssr: false });
 
 const FALLBACK_COLOR = 'oklch(0.6 0.15 250)';
 
-/** New lines and new stops clone the last one so the addition is visible. */
 const createLine = (lines: readonly WaveLineParams[]): WaveLineParams => {
   const last = lines[lines.length - 1];
 
@@ -72,7 +58,6 @@ function WaveLinesDemo() {
   );
 }
 
-/** The panel's controls without the panel around them. */
 function WaveLinesFields() {
   return (
     <>

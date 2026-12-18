@@ -1,10 +1,3 @@
-/**
- * Composition 4, Slipstream (SHA-358): one ribbon of glowing strands that
- * crosses a near-black field on a shallow diagonal. Its knots burn almost
- * white, and Bloom spreads them into haze. Bloom sits directly above the
- * Ribbon, so it catches the knots before Grain adds its noise. SHA-332 holds
- * the direction brief.
- */
 import { defineComposition } from '../define';
 
 export const slipstream = defineComposition({
@@ -14,8 +7,6 @@ export const slipstream = defineComposition({
     'Sweep across the ribbon to light up the strands. Hold anywhere on the canvas to charge an orb, then release to send a pulse in both directions.',
   defaultPresetName: 'Ultraviolet',
   stack: [
-    // The field: near-black at the top, lifted a little toward violet at the
-    // bottom. angle 270 runs the stops from top to bottom.
     {
       id: 'field',
       component: 'LinearGradient',
@@ -24,17 +15,6 @@ export const slipstream = defineComposition({
         stops: [{ color: 'oklch(0.07 0.02 285)' }, { color: 'oklch(0.17 0.06 280)' }],
       },
     },
-    // Violet and electric blue, 45° of hue apart. Every prop that shapes the
-    // look is set here, the ones that equal the Ribbon's defaults included,
-    // because those defaults are first guesses that SHA-337 will change. The
-    // motion numbers assume the page's 3:2 canvas, which is 1.5 canvas
-    // heights wide.
-    //   - twist 1.3 turns the ribbon over 1.3 times per canvas height, which
-    //     puts two knots in frame.
-    //   - A knot travels twistRoll / twist canvas heights per second, so
-    //     0.2 carries one across the canvas in about 10 s.
-    //   - speed 1 is the Ribbon's own slow drift: a glance sees a still
-    //     ribbon, and about 10 s of watching sees its waves change shape.
     {
       id: 'ribbon',
       component: 'Ribbon',
@@ -59,16 +39,11 @@ export const slipstream = defineComposition({
         width: 0.25,
       },
     },
-    // The knots pass 1, so they clear the threshold and spread into haze.
     { id: 'bloom', component: 'Bloom', props: { radius: 0.5, strength: 0.7 } },
-    // A dark gradient shows bands on an 8-bit display. A little grain breaks
-    // them up.
     { id: 'grain', component: 'Grain', props: { intensity: 0.03 } },
   ],
   presets: [
     {
-      // A hot filament in a bulb: amber and gold on a warm black, with the
-      // knots rolling slower, about 11 s across, under a stronger Bloom.
       name: 'Ember',
       props: {
         field: {
@@ -82,9 +57,6 @@ export const slipstream = defineComposition({
       },
     },
     {
-      // An oscilloscope trace: one cyan-green on black, in fewer and wider
-      // strands, under a tighter Bloom. Both colors are the same, so the
-      // stripes are that color and its deep shade.
       name: 'Signal',
       props: {
         field: {
@@ -99,9 +71,6 @@ export const slipstream = defineComposition({
       },
     },
     {
-      // Ink on paper: deep blue and indigo strands over an off-white sheet.
-      // Ink covers what is beneath instead of adding light, so Bloom is off,
-      // which also skips its GPU work, and Grain rises to read as paper.
       name: 'Blueprint',
       props: {
         field: {
@@ -116,7 +85,6 @@ export const slipstream = defineComposition({
       },
     },
   ],
-  // The colors stay with the presets.
   controls: [
     {
       kind: 'slider',
@@ -127,8 +95,6 @@ export const slipstream = defineComposition({
       max: 3,
       step: 0.01,
     },
-    // Each step rebuilds the strands' mesh. The slider writes on every
-    // change, as it does on the Ribbon's own page.
     {
       kind: 'slider',
       entry: 'ribbon',
@@ -138,9 +104,6 @@ export const slipstream = defineComposition({
       max: 128,
       step: 1,
     },
-    // At the canvas's left and right edges the 12° tilt already carries the
-    // ribbon's center 0.16 canvas heights off the middle, and half its width
-    // is 0.125, so past a swing of about 0.2 an edge can leave the canvas.
     {
       kind: 'slider',
       entry: 'ribbon',

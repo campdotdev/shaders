@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * RadialGradient demo island: the interactive slice of the RadialGradient
- * page — control store, shader preview, and control panel for the gradient's
- * shape, mixing, and its list of color stops. The shared components/[slug]
- * template renders this between its static header and prose sections.
- */
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -48,7 +42,6 @@ function RadialGradientDemo() {
   );
 }
 
-/** The panel's controls without the panel around them. */
 function RadialGradientFields() {
   return (
     <>

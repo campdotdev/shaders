@@ -18,8 +18,6 @@ export default function FlutedGlassScene({
   params?: FlutedGlassParams;
   children?: ReactNode;
 } = {}) {
-  // The scene mounts once the photo has decoded. Until then DemoPoster keeps
-  // showing the poster, which it drops at the scene's first frame.
   const photo = usePhoto(anthurium);
 
   if (!photo) return null;

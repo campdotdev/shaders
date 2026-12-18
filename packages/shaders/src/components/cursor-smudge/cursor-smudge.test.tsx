@@ -1,6 +1,3 @@
-// Exercises CursorSmudge through its mounted component, with the real
-// scheduler and shared Input. Only the browser frame clock and three's
-// renderer are substitutes; the dev probe checks the actual GPU image.
 import { type ReactNode, StrictMode } from 'react';
 
 import { cleanup, render } from '@testing-library/react';
@@ -21,7 +18,6 @@ import {
 } from '../../react/context/shader-context.js';
 import { CursorSmudge } from './cursor-smudge.js';
 
-// ---- Mounted scene and browser input
 const disposers: Array<() => void> = [];
 
 afterEach(() => {
@@ -32,11 +28,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// A still Source supplies its idle vote. The host draws pre-passes before
-// ticking the shared cursor, in the same order as ShaderScene, and wakes
-// when a `strokeAt` point moves, as ShaderScene does. A resize restarts the
-// scripted stroke, then redraws the pre-passes without ticking any client,
-// as ShaderScene's canvas watcher does.
 function makeScene({
   scrollPush = false,
   floatTargets = true,
@@ -170,8 +161,6 @@ function move(x: number, y = 500) {
   );
 }
 
-// A point code moves, shaped like an animation signal such as Motion's
-// MotionValue.
 function createPoint(initial: readonly [number, number]) {
   let value = initial;
   const listeners = new Set<(next: readonly [number, number]) => void>();
@@ -197,7 +186,6 @@ function stroke(scene: ReturnType<typeof makeScene>) {
   scene.advance(3);
 }
 
-// ---- Persistence, recovery, and scene lifecycle
 it('parks a persistent smudge and wakes for another stroke', () => {
   const scene = makeScene();
 
@@ -216,8 +204,6 @@ it('parks a persistent smudge and wakes for another stroke', () => {
 
 it('pulls a fast swipe as hard after the scene parks as before', () => {
   const scene = makeScene();
-  // Frames until the pull recovers and the scene parks. A stronger pull
-  // takes longer to fall under the settle threshold.
   const settle = () => {
     let frames = 0;
 
@@ -414,7 +400,6 @@ it.each([true, false])(
   },
 );
 
-// ---- Scripted strokes
 it('smudges along a scripted stroke, with no pointer and no scrollPush', () => {
   const point = createPoint([0.1, 0.5]);
   const scene = makeScene({ strokeAt: point });
@@ -430,8 +415,6 @@ it('smudges along a scripted stroke, with no pointer and no scrollPush', () => {
   expect(scene.parked).toBe(true);
 });
 
-// The segment is gathered on one frame and drawn on the next, so these
-// events land between the two.
 it.each(['blur', 'pointerleave', 'pointercancel'])(
   'draws a gathered scripted segment after %s',
   (event) => {

@@ -82,7 +82,6 @@ describe('createPauseWatcher', () => {
     expect(pause).toHaveBeenCalledTimes(1);
     expect(resume).not.toHaveBeenCalled();
 
-    // A visibility vote while paused must not wake the scene.
     fireIntersection(true);
     expect(resume).not.toHaveBeenCalled();
 

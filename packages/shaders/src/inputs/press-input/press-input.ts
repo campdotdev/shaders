@@ -1,15 +1,8 @@
-// A press is an event, so two presses at one point must both reach every
-// reader. Only the scene holds history. A controller can send to several
-// scenes without carrying old presses into a newly mounted one.
 export interface PressPoint {
-  /** Fraction of the canvas width from the left edge. */
   readonly x: number;
-  /** Fraction of the canvas height from the top edge. */
   readonly y: number;
 }
 
-// A reader that draws a hold needs the whole gesture. Keep this internal
-// so usePress still reports a mouse down or a confirmed tap exactly once.
 export type PressGesture =
   | { type: 'start' | 'move' | 'release' | 'scripted'; point: PressPoint }
   | { type: 'cancel' };
@@ -17,25 +10,18 @@ export type PressGesture =
 export type GestureListener = (gesture: PressGesture) => void;
 
 export interface Press extends PressPoint {
-  /** Seconds since the press. */
   readonly age: number;
 }
 
 export interface PressSignal {
-  /** Up to 32 presses from the last three seconds, oldest first. */
   get(): readonly Press[];
-  /** Subscribe to new presses only. Returns the unsubscribe function. */
   on(event: 'press', listener: (press: Press) => void): () => void;
 }
 
 export interface PressController {
-  /** Send a press at a point on the canvas. Defaults to the center. */
   press(point?: PressPoint): void;
-  /** Connect a scene to future scripted presses. */
   on(event: 'press', listener: (point: PressPoint) => void): () => void;
 }
-
-// ---- Send scripted presses
 
 export function createPressController(): PressController {
   const listeners = new Set<(point: PressPoint) => void>();
@@ -54,10 +40,6 @@ export function createPressController(): PressController {
   };
 }
 
-// ---- Track a scene's recent presses
-
-// Keep a short history for frame readers. The cap bounds storage even
-// when an app sends a burst of scripted presses between frames.
 const HISTORY_MS = 3000;
 const MAX_PRESSES = 32;
 
@@ -85,8 +67,6 @@ export class PressInput implements PressSignal {
     this.sync();
   }
 
-  // The first reader starts tracking. The last one takes its history with
-  // it, so a later mount never inherits presses from a previous component.
   readonly retain = () => {
     this.readers += 1;
     if (this.readers === 1) this.sync();
@@ -140,8 +120,6 @@ export class PressInput implements PressSignal {
   }
 
   on(_event: 'press', listener: (press: Press) => void) {
-    // Two components may pass the same callback. Each subscription owns
-    // its cleanup, even when their callbacks have the same identity.
     const notify = (press: Press) => listener(press);
 
     this.listeners.add(notify);

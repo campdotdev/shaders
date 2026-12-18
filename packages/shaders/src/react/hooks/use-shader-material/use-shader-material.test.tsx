@@ -33,10 +33,6 @@ describe('useShaderMaterial', () => {
   });
 
   it('returns a material that is not disposed after a Strict Mode remount', () => {
-    // Strict Mode mounts, cleans up, and mounts the effects again while it
-    // keeps the memoized material. The material the hook hands back after
-    // that cycle must still be live, or the user's mesh draws with a
-    // disposed one.
     const disposeSpy = vi.spyOn(MeshBasicNodeMaterial.prototype, 'dispose');
     const { result } = renderHook(() => useShaderMaterial(() => vec3(1, 0, 0)), {
       reactStrictMode: true,

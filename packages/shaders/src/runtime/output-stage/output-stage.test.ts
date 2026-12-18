@@ -18,8 +18,6 @@ import {
   type UvTransform,
 } from './output-stage.js';
 
-// The stage only reads and writes the renderer's tone mapping and output
-// color space, and asks it to draw one object, so a plain object stands in.
 function makeRenderer() {
   return { render: vi.fn(), toneMapping: 3, outputColorSpace: 'srgb' } as unknown as WebGPURenderer;
 }
@@ -27,29 +25,19 @@ function makeRenderer() {
 const drawnQuad = (renderer: WebGPURenderer) =>
   vi.mocked(renderer.render).mock.calls.at(-1)?.[0] as QuadMesh | undefined;
 
-// A UV warp as the stage sees it: a resample that samples the image beneath
-// it once, at a moved coordinate. useBasePassUv registers the same shape.
 const warpResample =
   (warp: UvTransform): Resample =>
   (sampleBeneath) =>
   (coordinate) =>
     sampleBeneath(warp(coordinate));
 
-// A resample that samples the image beneath it twice, the way a color split
-// samples it three times.
 const sampleTwice: Resample = (sampleBeneath) => (coordinate) =>
   sampleBeneath(coordinate).add(sampleBeneath(coordinate.add(vec2(0.1, 0))));
 
-// uv(), the output quad's 0..1 screen position, is three's attribute node
-// for the quad's uv attribute.
 const isScreenCoordinate = (node: ShaderNodeObject<Node> | undefined) =>
   (node as unknown as { getAttributeName?: () => string } | undefined)?.getAttributeName?.() ===
   'uv';
 
-// Every read of the scene's texture in the material's current graph. A read
-// is a pass texture node with a coordinate. Each read also points back at
-// the bare pass texture it was cloned from, which has none. The graph can
-// reach one node along more than one path, so the map keeps each read once.
 function sceneReads(material: NodeMaterial): TextureNode[] {
   const reads = new Map<number, TextureNode>();
 
@@ -85,9 +73,6 @@ describe('createOutputStage', () => {
     expect(renderer.outputColorSpace).toBe('srgb');
   });
 
-  // The draw switches tone mapping and the output color space off for one
-  // quad. A throw inside it must not leave them off, or the next rebuild
-  // would bake the wrong settings into the quad's material.
   it('restores the renderer settings when the draw throws', () => {
     const renderer = makeRenderer();
     const stage = createOutputStage(renderer, new Scene(), new OrthographicCamera());
@@ -101,8 +86,6 @@ describe('createOutputStage', () => {
     expect(renderer.outputColorSpace).toBe('srgb');
   });
 
-  // three 0.170's PostProcessing shares one quad and one material across
-  // every instance, which is why this module exists.
   it('gives every stage its own quad and material', () => {
     const first = makeRenderer();
     const second = makeRenderer();
@@ -140,8 +123,6 @@ describe('createOutputStage', () => {
     expect(material.version).toBeGreaterThan(versionWithOverlay);
   });
 
-  // With no resample, the base pass is the scene pass node itself, read with
-  // no coordinate math.
   it('reads the scene through resamples only while one is registered', () => {
     const { stage, material } = renderedMaterial();
     const versionBefore = material.version;
@@ -160,10 +141,6 @@ describe('createOutputStage', () => {
     expect(sceneReads(material)).toHaveLength(0);
   });
 
-  // The last-registered Effect wraps the samplers of every Effect beneath
-  // it, so its UV warp moves the screen coordinate first and acts as the top
-  // layer. <Dither /><CursorRipple /> then pixelates the image under the
-  // water, not the water itself (docs/adr/0004).
   it('moves the screen coordinate through the last-registered UV warp first', () => {
     const { stage, material } = renderedMaterial();
     const calls: Array<{ warp: string; coordinate: ShaderNodeObject<Node> }> = [];
@@ -192,9 +169,6 @@ describe('createOutputStage', () => {
     expect(sceneReads(material).map((read) => read.uvNode)).toEqual([firstOutput]);
   });
 
-  // An Effect registers again, under the slot it first registered with,
-  // whenever one of its dependencies changes. It keeps its place in the
-  // stack rather than landing on top of the Effects mounted after it.
   it('puts a resample registered again under its slot back in its place', () => {
     const { stage } = renderedMaterial();
     const calls: string[] = [];
@@ -236,8 +210,6 @@ describe('createOutputStage', () => {
     expect(calls).toEqual(['first again', 'second']);
   });
 
-  // A caller that registers under a slot directly could run an old remover
-  // after registering again. The old remover must leave the new entry.
   it('leaves a newer entry under the same slot when an old remover runs', () => {
     const { stage, material } = renderedMaterial();
     const slot = {};
@@ -250,9 +222,6 @@ describe('createOutputStage', () => {
     expect(sceneReads(material)).toHaveLength(1);
   });
 
-  // FlutedGlass's color split takes three samples of the image beneath it.
-  // Each sample reruns every UV warp beneath the resample, so a CursorRipple
-  // under the glass bends all three.
   it('lets a resample sample the image beneath it more than once', () => {
     const { stage, material } = renderedMaterial();
     let warpRuns = 0;
@@ -271,11 +240,6 @@ describe('createOutputStage', () => {
     expect(sceneReads(material)).toHaveLength(2);
   });
 
-  // A texture node can run its coordinate through the texture's
-  // offset-and-repeat matrix, a 3x3 multiply on every read (the
-  // texture-matrix gotcha in docs/agents/tsl.md). three's pass texture
-  // turns the matrix off, and so does each read cloned from it, which
-  // matters once stacked resamples read the scene dozens of times a pixel.
   it('reads the scene texture without the texture matrix', () => {
     const { stage, material } = renderedMaterial();
 
@@ -287,9 +251,6 @@ describe('createOutputStage', () => {
     expect(reads.map((read) => read.updateMatrix)).toEqual([false, false]);
   });
 
-  // A pre-pass draws something the scene's meshes read, such as Aurora's
-  // field texture, so it has to land before the scene pass on every frame
-  // and on the redraw after a resize, both of which call render().
   it('draws every pre-pass before the scene, in the order they registered, until removed', () => {
     const renderer = makeRenderer();
     const stage = createOutputStage(renderer, new Scene(), new OrthographicCamera());
@@ -310,16 +271,12 @@ describe('createOutputStage', () => {
     expect(draws).toEqual(['first', 'second', 'scene', 'first', 'scene']);
   });
 
-  // Every component draws a full-screen quad at the same depth, so a depth
-  // buffer behind the scene pass would never reject a pixel.
   it('renders the scene pass without a depth buffer', () => {
     const renderer = makeRenderer();
     const stage = createOutputStage(renderer, new Scene(), new OrthographicCamera());
 
     stage.render();
     const material = drawnQuad(renderer)?.material as NodeMaterial;
-    // The output graph can reach one node along more than one path, so the
-    // set keeps each pass once.
     const scenePasses = new Set<PassNode>();
 
     material.fragmentNode?.traverse((node) => {
@@ -330,12 +287,6 @@ describe('createOutputStage', () => {
     expect([...scenePasses][0]?.renderTarget.depthBuffer).toBe(false);
   });
 
-  // Bloom draws the image beneath it into a texture of its own, with its
-  // own material (ADR 0010). three draws a pass before any material whose
-  // graph holds the pass's node, once a frame. So a read through
-  // sampleBeneath has to carry the scene's pass node, with the type that
-  // three updates once a frame, or Bloom's texture would hold the scene from
-  // the frame before.
   it('hands a resample a sampler whose reads carry the scene pass', () => {
     const { stage } = renderedMaterial();
     let read: ShaderNodeObject<Node> | undefined;

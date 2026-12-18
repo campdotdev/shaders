@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { computeLayout, scrubAt } from './geometry';
 
-// A 1440 by 900 window: the container is 1440 less the two 32px gutters.
 const WIDE = { width: 1376, canPin: true };
 
 describe('computeLayout', () => {
@@ -52,8 +51,6 @@ describe('scrubAt', () => {
     });
   });
 
-  // The pin releases at 1, and the favorites reach their place under it
-  // then, so the panel lands as they do rather than before.
   it('keeps changing until the pin releases', () => {
     expect(scrubAt(layout, 0.99).panelX).toBeGreaterThan(layout.panel.x);
   });
@@ -68,8 +65,6 @@ describe('scrubAt', () => {
     expect(scrubAt(layout, 0).panelX).toBeGreaterThan(1376);
   });
 
-  // The panel's outline shares the frame's top and bottom the whole way:
-  // the frame's height is its scene plus the inset above and below.
   it('keeps the panel as tall as the frame through the change', () => {
     for (const progress of [0, 0.3, 0.6, 1]) {
       const frame = scrubAt(layout, progress);

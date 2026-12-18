@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * GodRays demo island: the interactive slice of the GodRays page — control
- * store, shader preview, and control panel for the ray origin and cone,
- * motion, shape dials, and layer colors. The shared components/[slug]
- * template renders this between its static header and prose sections.
- */
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -28,7 +22,6 @@ import { type GodRaysParams, INITIAL, MAX_COLORS, MIN_COLORS } from './params';
 
 const GodRaysScene = dynamic(() => import('./scene'), { ssr: false });
 
-/** A new color clones the last one in the list so the addition is visible. */
 const createColor = (colors: readonly string[]): string =>
   colors[colors.length - 1] ?? 'oklch(0.8 0.1 80)';
 
@@ -47,7 +40,6 @@ function GodRaysDemo() {
   );
 }
 
-/** The panel's controls without the panel around them. */
 function GodRaysFields() {
   return (
     <>
