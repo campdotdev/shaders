@@ -1,11 +1,4 @@
-// Guards the brand palette against the two mistakes that produced the 2026-07-26
-// correction: colors no display can show, and neutral scales drifting off their
-// intended tint. Reads L/C/h back through @camp-dev/shaders's own conversions rather
-// than parsing strings, so the assertions use the same math the renderer does.
 import { linearSrgbToOklch, oklchInGamut, parseColorString } from '@camp-dev/shaders/color';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { INITIAL as auroraParams } from '../app/components/aurora/params';
@@ -15,9 +8,9 @@ import { INITIAL as meshGradientParams } from '../app/components/mesh-gradient/p
 import { INITIAL as simplexNoiseParams } from '../app/components/simplex-noise/params';
 import { INITIAL as vignetteParams } from '../app/components/vignette/params';
 import { INITIAL as waveLinesParams } from '../app/components/wave-lines/params';
+import { getComponentDefaults } from '../content/props';
 import { palette, paletteOklch } from './palette';
 
-/** Every color in the palette as a flat list, labelled by where it lives. */
 function flattenPalette(
   colors: Record<string, string | readonly string[]>,
 ): Array<{ label: string; value: string }> {
@@ -34,24 +27,12 @@ function flattenPalette(
   return entries;
 }
 
-/**
- * OKLch components of a palette string. The round trip through linear-sRGB is
- * exact for real colors, but chroma 0 leaves hue undefined — atan2(0, 0) returns
- * floating-point noise (about 89.88), so callers must not assert hue on a
- * neutral.
- */
 function componentsOf(value: string): { lightness: number; chroma: number; hue: number } {
   const [lightness, chroma, hue] = linearSrgbToOklch(...parseColorString(value));
 
   return { lightness, chroma, hue };
 }
 
-/**
- * Every color a demo params module hand-authors, flattened and labelled by
- * where it lives. These never flow through `palette.ts`, so `flattenPalette`
- * above can't see them — this is the walk that would have caught the three
- * wave-lines colors that started this hardening effort.
- */
 function flattenDemoColors(): Array<{ label: string; value: string }> {
   const entries: Array<{ label: string; value: string }> = [];
 
@@ -89,10 +70,6 @@ function flattenDemoColors(): Array<{ label: string; value: string }> {
   return entries;
 }
 
-/**
- * The twelve accent hues. Every one is a twelve-step scale on the same ladder
- * the neutrals use, so they can all be walked the same way.
- */
 const ACCENT_NAMES = [
   'red',
   'orange',
@@ -108,7 +85,6 @@ const ACCENT_NAMES = [
   'magenta',
 ] as const;
 
-/** Each accent's declared hue angle, matched 1:1 with `ACCENT_NAMES`. */
 const ACCENT_HUES: Record<(typeof ACCENT_NAMES)[number], number> = {
   red: 25,
   orange: 55,
@@ -123,65 +99,6 @@ const ACCENT_HUES: Record<(typeof ACCENT_NAMES)[number], number> = {
   purple: 320,
   magenta: 343.895,
 };
-
-/** One `// paletteOklch.name[index]` citation matched against the literal it names. */
-interface RegistryAnnotation {
-  name: string;
-  index: number;
-  literal: string;
-}
-
-/**
- * Walks a registry file's source for `paletteOklch.name[index]` citations and
- * pairs each with the `oklch(...)` literal it names. Two shapes appear in the
- * registry: most files trail the citation on the same line as the literal
- * (`'oklch(...)', // paletteOklch.red[8]`); `wave-lines` instead puts a
- * two-color citation on its own comment line, naming both literals of a
- * gradient stop array on the line below (`// paletteOklch.sky[10],
- * paletteOklch.cyan[10]` followed by `{ color: ['oklch(...)', 'oklch(...)'] }`).
- * Both shapes are walked the same way: read the citations on a line, then
- * look for that many literals on the same line first and the next line
- * second.
- */
-function parseComponentAnnotations(fileContent: string): RegistryAnnotation[] {
-  const lines = fileContent.split('\n');
-  const annotations: RegistryAnnotation[] = [];
-
-  for (const [lineIndex, line] of lines.entries()) {
-    const citations = [...line.matchAll(/paletteOklch\.([a-zA-Z]+)\[(\d+)\]/g)];
-
-    if (citations.length === 0) {
-      continue;
-    }
-
-    const literalsOnLine = [...line.matchAll(/oklch\([^)]*\)/g)].map((match) => match[0]);
-    const literalsBelow = [...(lines[lineIndex + 1] ?? '').matchAll(/oklch\([^)]*\)/g)].map(
-      (match) => match[0],
-    );
-
-    // Same-line trailing form: one literal per citation, in reading order.
-    // Line-above form: no literal beside the citation, so pull from the next
-    // line instead. Either way this only pairs up when the counts match --
-    // a citation with nothing to pair against is left unmatched rather than
-    // guessed at.
-    const literals = literalsOnLine.length === citations.length ? literalsOnLine : literalsBelow;
-
-    if (literals.length !== citations.length) {
-      continue;
-    }
-
-    citations.forEach((citation, citationIndex) => {
-      const [, name, indexText] = citation;
-      const literal = literals[citationIndex];
-
-      if (name !== undefined && indexText !== undefined && literal !== undefined) {
-        annotations.push({ name, index: Number(indexText), literal });
-      }
-    });
-  }
-
-  return annotations;
-}
 
 describe('brand palette', () => {
   it('keeps every color inside Display-P3', () => {
@@ -205,11 +122,6 @@ describe('brand palette', () => {
   });
 
   it('keeps each hex form on the same lightness and hue as its oklch form', () => {
-    // The hex is the sRGB-fitted twin of the oklch: it may shed chroma, but
-    // lightness and hue must survive. Channel clipping, the thing this guards
-    // against, moves hue instead — it once put sky.dark 14.7 degrees off.
-    // The real worst case today (see the tolerance comments below) is 8-bit
-    // quantization, not drift.
     const drifted: string[] = [];
     const wideGamut = new Map(
       flattenPalette(paletteOklch).map(({ label, value }) => [label, value]),
@@ -226,19 +138,8 @@ describe('brand palette', () => {
         drifted.push(`${label} lightness`);
       }
 
-      // Hue is meaningless without chroma, so near-neutrals are exempt. This
-      // floor sits exactly on moss[9]'s chroma (0.015), so that step is
-      // currently exempt by a hair too — nudging its chroma up would pull it
-      // into the checked set, where 8-bit quantization noise, not real
-      // drift, could fail it.
       if (fromHex.chroma > 0.015 && fromOklch.chroma > 0.015) {
         const gap = Math.abs(fromHex.hue - fromOklch.hue);
-        // Near black, one 8-bit step is a large slice of a low-chroma color,
-        // so quantization alone swings hue further than it does higher up the
-        // ladder — the worst accent entry at L=0.196 lands 3.79 degrees off,
-        // and nothing at L>=0.303 exceeds 1.75. Loosening the dark end beats
-        // exempting it. Channel clipping, the failure this guards against,
-        // once moved an accent 14.7 degrees, so 5 still catches it.
         const tolerance = fromOklch.lightness <= 0.3 ? 5 : 3;
 
         if (Math.min(gap, 360 - gap) > tolerance) {
@@ -257,7 +158,6 @@ describe('brand palette', () => {
   });
 
   it('holds moss on the brand hue wherever it carries tint', () => {
-    // Chroma 0 leaves hue undefined, so the lightest step is exempt by design.
     const offHue = paletteOklch.moss.filter((value) => {
       const { chroma, hue } = componentsOf(value);
 
@@ -268,22 +168,6 @@ describe('brand palette', () => {
   });
 
   it("holds every accent step on its scale's declared hue", () => {
-    // A hand-typed hue that regenerates its chroma and hex consistently
-    // passes every other check in this file (P3, the shared ladder, monotonic
-    // chroma, hex agreeing with oklch) while still landing on the wrong hue —
-    // nothing else here reads the angle back against the design's twelve
-    // fixed values, so this is the only guard that would catch it.
-    //
-    // Tolerance: the darkest step of every accent still carries chroma well
-    // above where hue turns noisy (0.014 at minimum, versus the 0.0005 floor
-    // `holds moss on the brand hue` uses for its exemption), so this keeps
-    // that same exemption for consistency but nothing in today's data relies
-    // on it. With every step's hue read straight back off its own oklch()
-    // literal, the round trip through linear-sRGB is not fitting anything to
-    // a different gamut, so the only error is floating-point noise — measured
-    // at up to 0.00005 degrees across all 144 steps. 0.01 degrees leaves
-    // roughly 200x headroom over that measured noise while still catching a
-    // mistyped hue, which would be off by whole degrees at least.
     const offHue: string[] = [];
 
     for (const name of ACCENT_NAMES) {
@@ -314,9 +198,6 @@ describe('brand palette', () => {
   });
 
   it('puts every accent on the shared neutral ladder', () => {
-    // The whole point of the twelve-step rework: red[8] and gray[8] are the
-    // same brightness, so swapping one for the other never shifts a layout's
-    // weight. Comparing at 3 decimals matches how the values are authored.
     const lightnessOf = (value: string) => componentsOf(value).lightness.toFixed(3);
     const ladder = paletteOklch.gray.map(lightnessOf);
 
@@ -326,10 +207,6 @@ describe('brand palette', () => {
   });
 
   it('raises each accent chroma monotonically to its peak rung', () => {
-    // Each hue reaches the most saturated version of itself that P3 can show
-    // at one rung, and climbs to it without wobbling. Past the peak the curve
-    // is allowed to fall steeply — that is the gamut ceiling collapsing toward
-    // white, not a mistake, so nothing is asserted about the descent.
     const breaks: string[] = [];
 
     for (const name of ACCENT_NAMES) {
@@ -346,63 +223,45 @@ describe('brand palette', () => {
     expect(breaks).toEqual([]);
   });
 
-  it('keeps component oklch literals in sync with the palette steps they cite', () => {
-    // The package cannot import the docs' palette.ts, so its components
-    // hand-copy oklch() literals the same way globals.css hand-copies hex,
-    // and cite their source with a trailing `// paletteOklch.name[index]`
-    // comment. This is the same guard as `keeps globals.css hex literals in
-    // sync`, aimed at that second surface.
-    const componentsRoot = join(
-      dirname(fileURLToPath(import.meta.url)),
-      '../../../../packages/shaders/src/components',
-    );
-    const componentFiles = [
-      'aurora/aurora.tsx',
-      'linear-gradient/linear-gradient.tsx',
-      'mesh-gradient/mesh-gradient.tsx',
-      'simplex-noise/simplex-noise.tsx',
-      'wave-lines/wave-lines.tsx',
-    ];
+  it('keeps component defaults in sync with the brand palette', async () => {
+    const { green, teal, sky, magenta, violet, purple, blue, red, orange, amber, cyan } =
+      paletteOklch;
+    const noise = [sky[1], blue[4], violet[6], purple[9], magenta[11]];
+    const radial = [magenta[9], purple[6], blue[3]];
+    const stops = {
+      aurora: [green[10], teal[9], sky[9], magenta[8]],
+      blobs: [blue[2], blue[4], violet[6], purple[9]],
+      'conic-gradient': [...radial, magenta[9]],
+      'fractal-noise': noise,
+      'linear-gradient': [violet[8], purple[6], magenta[4]],
+      'liquid-gradient': [blue[3], violet[6], purple[9]],
+      'radial-gradient': radial,
+      'simplex-noise': noise,
+      voronoi: noise.slice(0, 4),
+    };
 
-    const mismatches: string[] = [];
-    let annotationCount = 0;
+    for (const [slug, colors] of Object.entries(stops)) {
+      const defaults = await getComponentDefaults(slug);
 
-    for (const relativePath of componentFiles) {
-      const fileContent = readFileSync(join(componentsRoot, relativePath), 'utf-8');
-
-      for (const { name, index, literal } of parseComponentAnnotations(fileContent)) {
-        annotationCount += 1;
-
-        const scale = paletteOklch[name as keyof typeof paletteOklch];
-
-        if (!Array.isArray(scale)) {
-          mismatches.push(`${relativePath}: ${name}[${index}] does not name a known accent scale`);
-          continue;
-        }
-
-        const step: string | undefined = scale[index];
-
-        if (step === undefined || step !== literal) {
-          mismatches.push(
-            `${relativePath}: ${name}[${index}] is ${literal} in the component but ${step ?? 'undefined'} in the palette`,
-          );
-        }
-      }
+      expect(defaults.stops, slug).toMatchObject(colors.map((color) => ({ color })));
     }
 
-    // Same reasoning as the globals.css floor: a regex or line-pairing bug
-    // that stops matching would otherwise pass silently on zero citations.
-    // But 20, not "well under 36", is the floor that actually matters here:
-    // aurora + linear-gradient + mesh-gradient + simplex-noise cite 20
-    // literals through the same-line form alone (4 + 3 + 8 + 5), and
-    // wave-lines supplies the other 16 only through the line-above fallback
-    // (its 8 two-color citations x 2 literals each). A floor at or below 20
-    // would keep passing even if that fallback path silently broke and
-    // wave-lines stopped being walked at all -- the one shape this test was
-    // written to cover. 30 sits above what the same-line files can reach on
-    // their own and comfortably below the real count of 36, so it proves
-    // wave-lines is still being read without tripping on ordinary palette edits.
-    expect(annotationCount).toBeGreaterThanOrEqual(30);
-    expect(mismatches).toEqual([]);
+    const mesh = await getComponentDefaults('mesh-gradient');
+    const waves = await getComponentDefaults('wave-lines');
+
+    expect(mesh.palettes).toEqual([
+      [teal[10], green[8], sky[6], blue[4]],
+      [amber[10], orange[9], red[7], magenta[5]],
+    ]);
+    expect(waves.lines).toMatchObject([
+      { color: [sky[10], cyan[10]] },
+      { color: [blue[9], sky[9]] },
+      { color: [blue[8], sky[8]] },
+      { color: [violet[7], blue[7]] },
+      { color: [violet[6], blue[6]] },
+      { color: [purple[5], violet[5]] },
+      { color: [purple[4], violet[4]] },
+      { color: [magenta[3], purple[3]] },
+    ]);
   });
 });
