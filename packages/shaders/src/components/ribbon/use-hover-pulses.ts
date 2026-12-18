@@ -343,6 +343,20 @@ export function useHoverPulses({
       releaseVote ??= scheduler.setIdle(false);
     };
 
+    let lastSource: 'mouse' | 'script' | null = null;
+    const trackSource = (stroke: PushStroke | null) => {
+      if (!input || !stroke) return;
+      if (stroke === input.getPush()) {
+        lastSource = null;
+
+        return;
+      }
+      const source = input.isScripting() ? 'script' : 'mouse';
+
+      if (lastSource !== null && source !== lastSource) sweep.letGo();
+      lastSource = source;
+    };
+
     const gather = () => {
       const now = pulses.clock.value;
 
@@ -358,6 +372,8 @@ export function useHoverPulses({
       previous = current;
       // Dragging positions the charge. Resume hover from the new position.
       if (press.held) return;
+
+      trackSource(stroke);
       advanceSweep(stroke, now);
     };
 
