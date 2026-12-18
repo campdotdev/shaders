@@ -53,8 +53,6 @@ Pass the hook a builder, a function that returns a TSL color, and the hook retur
 import { fractalNoise, useShaderMaterial } from '@camp-dev/shaders'
 import { uv } from 'three/tsl'
 
-// Hoisted so its reference is stable: an inline arrow would recompile the
-// material on every render.
 const buildColor = () => fractalNoise(uv())
 
 function Plane() {
@@ -102,7 +100,6 @@ import { useAnimatableUniform, type AnimatableProp } from '@camp-dev/shaders'
 
 function Inner({ reach }: { reach: AnimatableProp<number> }) {
   const reachUniform = useAnimatableUniform(reach)
-  // reachUniform.value updates on every signal change — no React re-render
 }
 ```
 
@@ -117,7 +114,6 @@ import { useAnimatablePoint, type PositionProp } from '@camp-dev/shaders'
 
 function Inner({ center }: { center: PositionProp }) {
   const centerUniform = useAnimatablePoint(center, { screenOrigin: true })
-  // centerUniform.value is a Vector2, mutated in place on every change
 }
 ```
 
@@ -134,7 +130,6 @@ import { useAnimatableSpeed, type AnimatableProp } from '@camp-dev/shaders'
 
 function Inner({ speed }: { speed: AnimatableProp<number> }) {
   const phaseUniform = useAnimatableSpeed(speed)
-  // phaseUniform.value grows by speed x min(delta, 0.1) each frame, scaled by reduced motion
 }
 ```
 
@@ -179,7 +174,7 @@ Resolves a gamut preference to what the display can actually show. Pass `'srgb'`
 ```tsx
 import { useDisplayGamut } from '@camp-dev/shaders/gamut'
 
-const gamut = useDisplayGamut('auto') // 'srgb' | 'p3'
+const gamut = useDisplayGamut('auto')
 ```
 
 Also on its own three-free entry point — the hook only asks `matchMedia` a question, and returns `'srgb'` when there's no `window`, so it is safe during a server render. See [SSR and fallbacks](/react/guides/ssr-and-fallbacks#the-three-free-subpaths).

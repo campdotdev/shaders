@@ -16,7 +16,7 @@ Read the lockfile diff before you commit it. Any resolution step, such as `pnpm 
 
 CI runs Prettier over the whole repo through `pnpm format:check`, separately from lint. Its import-sort plugin reorders imports, so run `prettier --write` on the files you changed. Markdown and MDX are in `.prettierignore`.
 
-In a client component, put `'use client'` on line 1 and any comment below it. With a comment above the directive, the plugin inserts a second copy of the directive on every run, so `--write` never converges and `format:check` keeps failing.
+In a client component, put `'use client'` on line 1.
 
 ## The docs site compiles the package from source
 

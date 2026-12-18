@@ -1,6 +1,6 @@
 # Writing TSL in the shaders package
 
-Read this before you write or change TSL, uniforms, materials, shader hooks, the renderer, or the output stage in `packages/shaders`. The first section is the process for building a shader with the author. The rest are gotchas, grouped by where they bite. Each gotcha heading starts with its name, such as "the vec-uniform gotcha", and code comments cite it by that name. Keep the name when you edit a heading.
+Read this before you write or change TSL, uniforms, materials, shader hooks, the renderer, or the output stage in `packages/shaders`. The first section is the process for building a shader with the author. The rest are gotchas, grouped by where they bite. Each gotcha heading starts with its name, such as "the vec-uniform gotcha". Keep the name when you edit a heading.
 
 ## Build a shader in gated phases
 

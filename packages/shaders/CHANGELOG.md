@@ -287,12 +287,16 @@
 
   **Migration:** one-pass find-and-replace.
 
+  Before
+
   ```ts
-  // Before
   import { filmGrain } from '@camp-dev/shaders';
   const g = filmGrain(0.08);
+  ```
 
-  // After
+  After
+
+  ```ts
   import { grain } from '@camp-dev/shaders';
   const g = grain(0.08);
   ```
@@ -354,16 +358,14 @@
   import { grain, time } from "@camp-dev/shaders";
   import { uv } from "three/tsl";
 
-  // Static grain:
-  const grainValue = grain(uv(), 0.08);
+  const staticGrain = grain(uv(), 0.08);
 
-  // Twinkling grain. The caller controls the shutter rate. floor() quantizes
-  // time to a discrete cadence, because the hash is so sensitive that a
-  // continuous time input gives no perceptible speed control.
-  const grainValue = grain(uv(), 0.08, time.mul(speed).mul(60).floor());
+  const twinklingGrain = grain(uv(), 0.08, time.mul(speed).mul(60).floor());
 
-  material.colorNode = vec4(color.add(grainValue), 1);
+  material.colorNode = vec4(color.add(twinklingGrain), 1);
   ```
+
+  For static grain, pass `staticGrain` to `color.add`. For animated grain, `floor()` sets how often the pattern changes.
 
   Output is centered around zero, so the grain acts as a brightness-preserving texture
   overlay. The mean of `length(vec2(u, v))` for uniform `u, v ∈ [0, 1)` is about 0.765,
@@ -380,13 +382,17 @@
 
   `uv`, `vec2`, `vec3`, `vec4`, `uniform`, `mix`, `smoothstep`, `mod`, `sin`, `cos`, `length`, `dot`, `normalize`, `max`, `min`
 
-  ```ts
-  // Before (0.1.x)
-  import { vec3, uv, time } from "@camp-dev/shaders";
+  In 0.1.x
 
-  // After (0.2.0)
+  ```ts
+  import { vec3, uv, time } from "@camp-dev/shaders";
+  ```
+
+  In 0.2.0
+
+  ```ts
   import { vec3, uv } from "three/tsl";
-  import { time } from "@camp-dev/shaders"; // still here, reduced-motion-gated
+  import { time } from "@camp-dev/shaders";
   ```
 
   `time` stays exported from `@camp-dev/shaders` unchanged, because this package owns its reduced-motion gating. For raw uncapped time, import from `three/tsl` directly.

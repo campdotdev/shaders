@@ -27,15 +27,15 @@ pnpm exec react-doctor --yes --verbose --scope changed
 ## Commands
 
 ```bash
-pnpm exec react-doctor rules list                         # every rule + its effective severity
-pnpm exec react-doctor rules list --configured            # only what your config changed
-pnpm exec react-doctor rules list --category Performance   # filter by category
-pnpm exec react-doctor rules explain <rule>               # why it matters + how to configure
-pnpm exec react-doctor rules disable <rule>               # rule never runs
-pnpm exec react-doctor rules enable <rule>                # turn back on at its recommended severity
-pnpm exec react-doctor rules set <rule> warn              # off | warn | error
-pnpm exec react-doctor rules category "React Native" off   # whole category
-pnpm exec react-doctor rules ignore-tag design            # skip a rule family (design, test-noise, …)
+pnpm exec react-doctor rules list
+pnpm exec react-doctor rules list --configured
+pnpm exec react-doctor rules list --category Performance
+pnpm exec react-doctor rules explain <rule>
+pnpm exec react-doctor rules disable <rule>
+pnpm exec react-doctor rules enable <rule>
+pnpm exec react-doctor rules set <rule> warn
+pnpm exec react-doctor rules category "React Native" off
+pnpm exec react-doctor rules ignore-tag design
 pnpm exec react-doctor rules unignore-tag design
 ```
 
@@ -60,7 +60,6 @@ How the layers combine: `ignore.tags` disables every rule carrying that tag **be
 Config lives in `doctor.config.ts` (or `.js`/`.mjs`/`.cjs`/`.json`/`.jsonc`), or the `reactDoctor` key in `package.json`. The `rules` commands edit whichever exists — TS/JS edits preserve formatting (via magicast) — and create `doctor.config.json` when none does, stamping `$schema`:
 
 ```ts
-// doctor.config.ts
 export default {
   rules: { "react-doctor/no-array-index-as-key": "off" },
   categories: { "React Native": "warn" },

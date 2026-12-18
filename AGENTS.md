@@ -31,7 +31,7 @@ Before you start one of these tasks, read the doc beside it:
 | Finish a branch: run the reviews, write the PR body, or resolve bot findings                 | `docs/agents/pull-requests.md`          |
 | Commit, branch, push, open a PR, or work beside another agent                                | `docs/agents/version-control.md`        |
 
-Code comments cite gotchas by name, such as "the vec-uniform gotcha". To find one, search `docs/agents/` for the name.
+Do not add code comments or JSDoc. Keep explanations in the docs and prop descriptions in `apps/docs/src/content/prop-descriptions.ts`. Preserve required tool directives.
 
 ## Check a change
 

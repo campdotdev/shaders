@@ -58,7 +58,6 @@ Whatever the gamut, every scene quietly dithers its final output: noise smaller 
 This is the part that needs no props at all. Write a color in `oklch()` or `oklab()` and Shaders decodes it to unclamped linear-sRGB, so a color outside the sRGB cube stays outside it, all the way to the framebuffer:
 
 ```tsx
-// Greener than sRGB can express. Survives if the output gamut allows it.
 <LinearGradient colors={['oklch(0.86 0.28 142)', 'oklch(0.55 0.2 265)']} />
 ```
 

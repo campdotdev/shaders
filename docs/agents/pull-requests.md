@@ -17,7 +17,7 @@ Frame each change by why it matters. Use bullets only where the items really are
 The body you write has a ceiling of 400 words, and a typical feature PR wants about 250. A review bot's summary comment doesn't count. The ceiling is not a target and 250 is not a floor: a one-line doc fix can take forty words. Past 400, something in the body is not for the reviewer. Two cuts keep it under:
 
 - Mention a rejected alternative only when a reviewer would otherwise propose it. Dead ends from the session are debrief, not review material.
-- When the reasoning is already in the diff, in a code comment, a doc, or a changeset, write "documented in X" and stop. A second copy drifts from the first.
+- When the reasoning is already in the diff, a doc, or a changeset, write "documented in X" and stop. A second copy drifts from the first.
 
 ## Run the prose pass
 
@@ -39,7 +39,7 @@ The `implement` skill runs `/code-review` after it commits. The order matters: `
 
 ## Run Fallow before the push
 
-The `fallow` CLI is a root devDependency, pinned so CI and every machine run the same analyzer. The `fallow` and `fallow-review` skills and the `fallow-mcp` server are installed at user scope. Fallow's config is `.fallowrc.json` at the repo root, and each exception in it carries its reason. Fallow is a deterministic check, not a reviewer, so `implement` does not run it.
+The `fallow` CLI is a root devDependency, pinned so CI and every machine run the same analyzer. The `fallow` and `fallow-review` skills and the `fallow-mcp` server are installed at user scope. Fallow's config is `.fallowrc.json` at the repo root, and its health thresholds include their reasons. Fallow is a deterministic check, not a reviewer, so `implement` does not run it.
 
 - Before the push, run `pnpm exec fallow audit --base origin/main` in your worktree. It reports the dead code, complexity, and duplication that your branch adds, and exits 1 on a fail verdict.
 - CI runs the same audit on every pull request, in the `Fallow audit` job. The job posts findings as annotations and a job summary without failing, and it fails only when fallow itself breaks.

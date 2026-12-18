@@ -30,7 +30,6 @@ Some of what Shaders ships is plain arithmetic that never touches the GPU: parsi
 | `@camp-dev/shaders/poster` | `@camp-dev/shaders` | `<ShaderPoster>` |
 
 ```tsx
-// Server-renders fine — no path to three.
 import { parseColorString, linearSrgbToOklch } from '@camp-dev/shaders/color'
 
 export default function Swatch({ color }: { color: string }) {

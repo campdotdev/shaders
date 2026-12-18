@@ -46,9 +46,11 @@ Shaders exports one TSL node of its own: **`elapsedTime`**. It's the TSL built-i
 
 ```ts
 import { elapsedTime } from '@camp-dev/shaders'
-//  → equivalent to three/tsl's `time.mul(reducedMotionScale)`
+```
 
-// If you specifically want raw uncapped time (e.g. a debug overlay):
+For raw time in a debug overlay, import `time` from Three.js.
+
+```ts
 import { time as rawTime } from 'three/tsl'
 ```
 

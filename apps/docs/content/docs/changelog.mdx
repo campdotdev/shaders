@@ -53,13 +53,17 @@ The following 15 nodes are no longer exported by `@camp-dev/shaders`. Import the
 
 `uv`, `vec2`, `vec3`, `vec4`, `uniform`, `mix`, `smoothstep`, `mod`, `sin`, `cos`, `length`, `dot`, `normalize`, `max`, `min`
 
-```ts
-// Before (0.1.x)
-import { vec3, uv, time } from '@camp-dev/shaders'
+In 0.1.x
 
-// After (0.2.0)
+```ts
+import { vec3, uv, time } from '@camp-dev/shaders'
+```
+
+In 0.2.0
+
+```ts
 import { vec3, uv } from 'three/tsl'
-import { time } from '@camp-dev/shaders' // still here, reduced-motion-gated
+import { time } from '@camp-dev/shaders'
 ```
 
 `time` stays exported from `@camp-dev/shaders` because the engine owns its semantics, which is the reduced-motion gating. For raw uncapped time, import from `three/tsl` directly.

@@ -23,8 +23,6 @@ import { Canvas } from '@react-three/fiber'
 import { fractalNoise, useShaderMaterial } from '@camp-dev/shaders'
 import { mix, uv, vec3 } from 'three/tsl'
 
-// Hoisted so its reference is stable: useShaderMaterial rebuilds the material
-// whenever the builder changes, so an inline arrow would recompile every render.
 const buildColor = () => mix(vec3(0.1, 0.2, 0.6), vec3(0.8, 0.6, 0.2), fractalNoise(uv()))
 
 function ShaderPlane() {
@@ -40,11 +38,12 @@ export function Scene() {
   return (
     <Canvas>
       <ShaderPlane />
-      {/* your other r3f content */}
     </Canvas>
   )
 }
 ```
+
+Define `buildColor` outside the component. Each new function reference makes `useShaderMaterial` rebuild the material.
 
 The material plays by r3f's rules — dispose, frameloop, demand-rendering all work as r3f expects. Shaders just provides the TSL math; r3f provides the scene graph.
 
@@ -68,7 +67,6 @@ const STRAND_WIDTH = 3
 
 const buildStrands = () => {
   const strand = extrudeStrand(
-    // Where a strand is: a sine wave along x. Each strand sits further back.
     (along, across) => {
       const x = mix(-3, 3, along)
       return vec3(x, sin(x.mul(4)).mul(0.15), across.mul(-6))
