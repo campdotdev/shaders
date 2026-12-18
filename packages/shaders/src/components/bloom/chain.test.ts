@@ -1,6 +1,3 @@
-// Unit tests for the bloom's blur chain, through a stub renderer: which
-// textures the chain allocates, at what sizes, and in what order it draws
-// them, never what the glow looks like. The look is the probe page.
 import { float, uv, vec4 } from 'three/tsl';
 import {
   HalfFloatType,
@@ -16,17 +13,10 @@ import type { ResizeValue } from '../../react/hooks/use-resize/use-resize.js';
 import { createBloomChain, firstLevelScale, levelCount, levelSize } from './chain.js';
 
 interface SceneOptions {
-  /** Whether the WebGL2 fallback lacks the extension for float targets. */
   noFloatTargets?: boolean;
-  /** The longest texture side the WebGPU device allows, in texels. */
   maxSide?: number;
 }
 
-/**
- * A scene whose canvas starts at 800 by 400 CSS pixels at a pixel ratio of
- * 2, so 1600 by 800 device pixels, and can be resized by hand. The renderer
- * remembers every target a draw was bound to.
- */
 function makeScene({ noFloatTargets = false, maxSide }: SceneOptions = {}) {
   let boundTarget: RenderTarget | null = null;
   const drawnInto: RenderTarget[] = [];
@@ -72,7 +62,6 @@ function makeScene({ noFloatTargets = false, maxSide }: SceneOptions = {}) {
   return { shaderContext, renderer, scheduler, drawnInto, listeners, resizeCanvas };
 }
 
-/** The node whose updateBefore draws the chain, found in a read of the glow. */
 function drawNodeOf(glow: Node) {
   let found: Node | undefined;
 
@@ -84,7 +73,6 @@ function drawNodeOf(glow: Node) {
   return found as Node & { updateBefore: () => void };
 }
 
-/** A started chain, the function that draws it once, and the function that stops it. */
 function startChain(scene: ReturnType<typeof makeScene>, isOn?: () => boolean) {
   const chain = createBloomChain(float(0.5), isOn);
   const glow = chain.glowAt(uv());
@@ -131,9 +119,6 @@ describe('levelSize', () => {
   });
 });
 
-// A level's scale is the log2 of its height in texels. The glow's weights
-// are worked out from it, so the glow keeps its size as a share of the
-// canvas at any resolution.
 describe('firstLevelScale', () => {
   it('is the log2 of half the canvas height', () => {
     expect(firstLevelScale(512)).toBe(8);
@@ -156,8 +141,6 @@ describe('createBloomChain', () => {
     expect(scene.renderer.render).not.toHaveBeenCalled();
   });
 
-  // three calls updateBefore once a frame on a node with this type, before
-  // it draws a material whose graph holds the node.
   it('draws from a node that updates once a frame', () => {
     const scene = makeScene();
     const { drawNode } = startChain(scene);
@@ -165,9 +148,6 @@ describe('createBloomChain', () => {
     expect(drawNode.updateBeforeType).toBe(NodeUpdateType.FRAME);
   });
 
-  // The bright pass draws at full size. At 800 device pixels tall
-  // the chain has 6 shrinking draws from the largest
-  // level down, then 5 blending draws from the second-smallest back up.
   it('draws down the levels and back up, each into a half-float target', () => {
     const scene = makeScene();
     const { draw } = startChain(scene);
@@ -193,7 +173,6 @@ describe('createBloomChain', () => {
     const scene = makeScene();
     const { draw } = startChain(scene);
 
-    // 16 by 10 device pixels: two levels down, then the first level's up pass.
     scene.resizeCanvas([8, 5, 2]);
 
     expect(draw()).toEqual([
@@ -217,8 +196,6 @@ describe('createBloomChain', () => {
     expect([texel.x, texel.y]).toEqual([1 / 3200, 1 / 1600]);
   });
 
-  // createTexturePass clamps a side past the device's limit, so the
-  // filters have to step by the texels the level really has.
   it('sizes the texels to a level the device limit clamped', () => {
     const scene = makeScene({ maxSide: 512 });
     const { chain, draw } = startChain(scene);
@@ -246,8 +223,6 @@ describe('createBloomChain', () => {
     expect([texel.x, texel.y]).toEqual([1 / 1024, 1 / 800]);
   });
 
-  // Bloom turns the chain off at a strength of 0, where no one would see
-  // the glow, so the frame pays for none of its draws.
   it("skips a frame's draws while it is off, and draws again once on", () => {
     const scene = makeScene();
     let on = false;
@@ -321,9 +296,6 @@ describe('createBloomChain', () => {
       expect(scene.drawnInto).toEqual(before);
     });
 
-    // A resize empties a target, and the scene's redraw after a resize
-    // may draw no chain, so the targets keep their size, and the last
-    // frame's glow, until the chain next draws.
     it('leaves the targets as they are until the next draw', () => {
       const scene = makeScene();
       const { draw } = startChain(scene);
@@ -368,9 +340,6 @@ describe('createBloomChain', () => {
     expect(scene.listeners.size).toBe(0);
   });
 
-  // The output shader samples the stand-in until the chain builds, and for
-  // good on a renderer without half-float targets, so three gives it a GPU
-  // texture that only its dispose frees.
   it.each([
     ['after a built chain', {}],
     ['on a renderer without half-float targets', { noFloatTargets: true }],
@@ -390,10 +359,6 @@ describe('createBloomChain', () => {
     expect(onDispose).toHaveBeenCalledOnce();
   });
 
-  // Strict Mode stops a chain and starts the same one again. Without
-  // half-float targets the second start builds no levels, so the output
-  // keeps sampling the stand-in the first stop disposed. three uploads a
-  // texture it dropped only once its version moves.
   it('marks the stand-in for upload again when it starts after a stop', () => {
     const scene = makeScene({ noFloatTargets: true });
     const chain = createBloomChain(float(0.5));
@@ -410,8 +375,6 @@ describe('createBloomChain', () => {
     expect(standIn?.version).toBeGreaterThan(versionAtStop);
   });
 
-  // Without half-float targets Bloom has no glow, and the image passes
-  // through unchanged.
   it('builds nothing on a renderer that cannot draw into half-float targets', () => {
     const scene = makeScene({ noFloatTargets: true });
     const { draw } = startChain(scene);

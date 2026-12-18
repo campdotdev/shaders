@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * The homepage's hero, which turns into Aurora's demo as the visitor scrolls,
- * with the rest of the page riding in its sticky pin. geometry.ts holds the
- * numbers, and this file feeds them into motion values. Where the hero
- * doesn't pin (FLOW_MEDIA), the finished demo sits in the page's flow.
- * What rides in the pin can pause the hero's scene (hero-pause.ts).
- */
 import Image from 'next/image';
 import {
   type CSSProperties,
@@ -21,9 +14,6 @@ import {
 } from 'react';
 
 import { ShaderPoster } from '@camp-dev/shaders/poster';
-// `m` under LazyMotion rather than `motion`: these elements only bind
-// motion values to style, so they need the DOM renderer that domMin carries
-// and none of the gesture and layout features `motion` bundles.
 import {
   domMin,
   LazyMotion,
@@ -59,14 +49,8 @@ import styles from './home-hero.module.css';
 
 type SpacerStyle = CSSProperties & { '--scrub-distance': string };
 
-// The spacer's height, the scroll the pin holds for.
 const SPACER_STYLE: SpacerStyle = { '--scrub-distance': `${SCRUB_DISTANCE_VH}vh` };
 
-/**
- * The hero, then `children` riding in the same pin, so they stay against it
- * through the change. Pass the rest of the page: anything after the track
- * would wait for the spacer to scroll past before it came into view.
- */
 export function HomeHero({ children }: { children?: ReactNode }) {
   return (
     <AuroraControlsProvider>
@@ -77,33 +61,17 @@ export function HomeHero({ children }: { children?: ReactNode }) {
   );
 }
 
-// ---- The track, the pin, and the stage
-
 function PinnedHero({ children }: { children?: ReactNode }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const spacerRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const measure = useMeasure(containerRef, trackRef, spacerRef);
   const layout = useMemo(() => (measure ? computeLayout(measure) : null), [measure]);
-  // The pin catches when the page has scrolled the track's top to the
-  // viewport's top, then holds while the spacer scrolls under it, and
-  // releases once the page has scrolled that far again. Progress runs from
-  // the top of the page to that release, a point that holds however tall
-  // the pin is, which matters because the pin's height follows the frame's
-  // through the change.
   const range = measure ? measure.trackTop + measure.scrubDistance : 0;
   const { scrollY } = useScroll();
   const { progress, ...frame } = useScrub(layout, scrollY, range);
-  // Created once. Only HeroScene subscribes, so a pause re-renders the
-  // scene's box and not the panel's controls.
   const [heroPause] = useState(createHeroPause);
 
-  // A keyboard visitor who tabs into the panel before it has slid in would
-  // be focusing controls past the container's edge, so the page scrolls to
-  // where the change ends and the panel is at rest, as the pin releases.
-  // Only keyboard focus, which :focus-visible marks: a pointer visitor who
-  // clicks a control mid-change can already see it, and a jump to the end
-  // would take the page out from under the pointer.
   const revealPanel = (event: FocusEvent<HTMLElement>) => {
     if (layout?.pinned !== true || !event.target.matches(':focus-visible')) return;
     if (scrollY.get() < range) window.scrollTo({ top: range });
@@ -122,17 +90,11 @@ function PinnedHero({ children }: { children?: ReactNode }) {
               <m.div className={styles.chromeRing} style={{ borderRadius: frame.radius }} />
               <HeroScene heroPause={heroPause} sceneHeight={frame.sceneHeight} />
             </m.div>
-            {/* Rendered from the start, so the flow demo has its controls
-                before any script runs. While the hero may pin, the CSS
-                hides it until the first measure places it. */}
             <m.div
               className={styles.panel}
               onFocus={revealPanel}
               style={{
                 width: layout?.panel.width,
-                // The scroller inside takes its cap from max-height, and
-                // height keeps the box as tall as the frame when the
-                // controls are shorter.
                 height: frame.panelHeight,
                 maxHeight: frame.panelHeight,
                 x: frame.panelX,
@@ -145,9 +107,6 @@ function PinnedHero({ children }: { children?: ReactNode }) {
             </m.div>
           </div>
         </section>
-        {/* What rides in the pin reads the progress only while the hero
-            pins, and plays on its own clock otherwise. It can pause the
-            hero whatever the layout. */}
         <HeroPauseContext value={heroPause}>
           <HeroProgressContext value={layout?.pinned === true ? progress : null}>
             {children}
@@ -159,12 +118,6 @@ function PinnedHero({ children }: { children?: ReactNode }) {
   );
 }
 
-// ---- The scene
-
-// The scene's box, which the frame grows through the change. Aurora draws
-// over a transparent ground, so the scene sits on the same dusk backdrop as
-// on its own page. The scene pauses whenever something in the pin pauses
-// the hero (hero-pause.ts), and `data-paused` says so for the Playwright spec.
 function HeroScene({
   heroPause,
   sceneHeight,
@@ -188,18 +141,6 @@ function HeroScene({
   );
 }
 
-// ---- The poster
-
-// The still shown before the scene's first frame, and in its place with no
-// WebGPU. The hero and the flow demo are different shapes, and each poster
-// is captured at its own (params.ts), because a still cover-cropped into
-// the other shape doesn't line up with the live scene that replaces it. A
-// <picture> picks the flow demo's 3:2 one wherever FLOW_MEDIA matches,
-// the same rule the script pins by, so the still always matches the
-// layout. The alt
-// is empty because the hero is decoration: the heading above says what the
-// library is, and the live canvas that replaces the poster has no text
-// either.
 function HeroPoster({ children }: { children: ReactNode }) {
   return (
     <ShaderPoster
@@ -222,17 +163,6 @@ function HeroPoster({ children }: { children: ReactNode }) {
   );
 }
 
-// ---- Scroll progress to motion values
-
-// The motion values the frame and the panel render from, and the progress
-// they were set from, which the pin's other contents read. They start at the
-// hero's start: a 100% width and an auto scene height leave the size to the
-// CSS, and the inset and the corners are the hero's own, so the server's
-// HTML and the first client render agree.
-// Once measured, they are set on every scroll and again whenever the layout
-// changes, from the scroll as a fraction of `range`: 0 at the top of the
-// page, 1 where the pin releases. A layout that doesn't pin hands the frame
-// back to the CSS.
 function useScrub(layout: Layout | null, scrollY: MotionValue<number>, range: number) {
   const x = useMotionValue(0);
   const width = useMotionValue<number | string>('100%');
@@ -274,28 +204,16 @@ function useScrub(layout: Layout | null, scrollY: MotionValue<number>, range: nu
   );
 
   useMotionValueEvent(scrollY, 'change', scrubTo);
-  // A new layout (a resize) re-applies the current scroll, since the scroll
-  // has not moved to fire the handler.
   useLayoutEffect(() => scrubTo(scrollY.get()), [scrubTo, scrollY]);
 
   return { x, width, sceneHeight, inset, radius, panelX, panelHeight, panelMask, progress };
 }
 
-// ---- Measuring the page
-
 interface PageMeasure extends Measure {
-  /** How far down the page the track starts, with the page scrolled to the top. */
   trackTop: number;
-  /** The spacer's height, the scroll the pin holds for: 0 when it doesn't pin. */
   scrubDistance: number;
 }
 
-// The container's width, whether the hero pins, where the track starts on
-// the page, and the spacer's height. The container's box changes with the
-// window's width, the root element's box changes whenever anything above
-// the track changes height (the intro rewrapping once its font loads), the
-// spacer's box follows the window's height through its vh, and FLOW_MEDIA
-// reports its own changes.
 function useMeasure(
   containerRef: RefObject<HTMLDivElement | null>,
   trackRef: RefObject<HTMLDivElement | null>,
@@ -319,10 +237,6 @@ function useMeasure(
         scrubDistance: spacer.offsetHeight,
       };
 
-      // A new object re-renders the hero, so keep the old one when nothing
-      // moved. The root's box also changes on every scroll tick of the
-      // change, as the pin's height follows the frame's, and those reads
-      // land here.
       setMeasure((current) =>
         current?.width === next.width &&
         current.canPin === next.canPin &&

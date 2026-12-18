@@ -1,7 +1,3 @@
-// Replay complete render passes on the same WebGPU queue. Three can start
-// the output pass before drawing Bloom, so collect passes in submission order.
-// Reuse the live bindings and intermediate textures. Each replay has its own
-// final texture. The page goes away at the end of the run.
 export function installReplay() {
   const encoder = GPUCommandEncoder.prototype;
   const begin = encoder.beginRenderPass;
@@ -12,8 +8,6 @@ export function installReplay() {
   const batch = [];
   const replay = (window.replay = { targets: [], frames: [] });
 
-  // Three 0.170 records one render pass per command buffer. Keep the
-  // original methods so replaying the commands cannot record them again.
   encoder.beginRenderPass = function (descriptor) {
     if (entries.has(this)) throw Error('Multiple passes in one encoder');
     const pass = begin.call(this, descriptor);
@@ -54,8 +48,6 @@ export function installReplay() {
       return original.apply(this, args);
     };
   }
-
-  // ---- Rebuild the stack in submission order
 
   function drawStack(extra, target) {
     for (const { descriptor, output, commands } of batch) {
@@ -103,8 +95,6 @@ export function installReplay() {
   }
 }
 
-// Before measuring, compare four 64 by 8 pixel strips in each output. A
-// 64-pixel row at four bytes per pixel meets WebGPU's 256-byte alignment.
 export async function verifyCopies(copies) {
   const { device, canvas } = window.gpu;
   const { width, height, format } = canvas;

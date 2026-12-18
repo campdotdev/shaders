@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * Voronoi demo island: the interactive slice of the Voronoi page — control
- * store, shader preview, and control panel for the cell field and palette.
- * The shared components/[slug] template renders this between its static
- * header and prose sections.
- */
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -30,7 +24,6 @@ import { INITIAL, MAX_STOPS, MIN_STOPS, type Params, type PlainColorStop } from 
 
 const VoronoiScene = dynamic(() => import('./scene'), { ssr: false });
 
-/** A new palette color clones the last one so the addition is visible. */
 const createStop = (stops: readonly PlainColorStop[]): PlainColorStop => {
   const last = stops[stops.length - 1];
 
@@ -52,7 +45,6 @@ function VoronoiDemo() {
   );
 }
 
-/** The panel's controls without the panel around them. */
 function VoronoiFields() {
   return (
     <>

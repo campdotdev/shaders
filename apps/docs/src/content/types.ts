@@ -37,21 +37,16 @@ export interface DocsSearchDocument {
   tags: string[];
 }
 
-/** Which sidebar a top-level nav group belongs to. Each docs layout renders
- * only its own section's groups, so a component page shows the component
- * categories and nothing else. */
 export type SidebarSection = 'components' | 'docs';
 
 export type NavItem =
   | { kind: 'page'; slug: string }
   | { kind: 'link'; label: string; url: string }
   | { kind: 'section'; collectsFrom: DocsSection }
-  /** The components catalog folded into taxonomy tiers, each a group of groups. */
   | { kind: 'taxonomy' };
 
 export interface NavGroup {
   label: string;
-  /** Set on top-level groups only; nested groups inherit their parent's sidebar. */
   sidebar?: SidebarSection;
   items: Array<NavGroup | NavItem>;
 }

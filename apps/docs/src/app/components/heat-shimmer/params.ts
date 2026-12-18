@@ -8,8 +8,6 @@ export interface HeatShimmerParams {
   bandFeather: number;
 }
 
-// Values mirror the component defaults in
-// packages/shaders/src/components/heat-shimmer. Keep the two in step.
 export const INITIAL: HeatShimmerParams = {
   strength: 0.5,
   scale: 12,

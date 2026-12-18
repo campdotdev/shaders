@@ -1,10 +1,3 @@
-// @vitest-environment node
-/**
- * Type tests for defineComposition. Each @ts-expect-error below is one of the
- * mistakes the document's types exist to catch, so `pnpm typecheck` fails if
- * any of them starts compiling. The runtime half only checks that a valid
- * document comes back unchanged, since defineComposition does nothing else.
- */
 import type { AnimatableProp, PositionProp } from '@camp-dev/shaders';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
@@ -18,8 +11,6 @@ const base = {
 };
 
 describe('LiteralPropsOf', () => {
-  // No public component takes a callback today, so a props shape of its own
-  // stands in for one that will.
   it('drops callback props and the signal half of an animatable prop', () => {
     interface Props {
       speed?: AnimatableProp<number>;
@@ -96,7 +87,7 @@ describe('defineComposition', () => {
   it('rejects a component name the component map lacks', () => {
     defineComposition({
       ...base,
-      // @ts-expect-error -- 'MeshGradiant' is not a public Source or Effect
+      // @ts-expect-error -- [TS2820]
       stack: [{ id: 'base', component: 'MeshGradiant', props: {} }],
       presets: [],
       controls: [],
@@ -106,7 +97,7 @@ describe('defineComposition', () => {
   it('rejects a prop the component does not have', () => {
     defineComposition({
       ...base,
-      // @ts-expect-error -- MeshGradient has no `sped` prop
+      // @ts-expect-error -- [TS2322]
       stack: [{ id: 'base', component: 'MeshGradient', props: { speed: 1, sped: 2 } }],
       presets: [],
       controls: [],
@@ -116,7 +107,7 @@ describe('defineComposition', () => {
   it('rejects a value of the wrong type', () => {
     defineComposition({
       ...base,
-      // @ts-expect-error -- speed is a number
+      // @ts-expect-error -- [TS2322]
       stack: [{ id: 'base', component: 'MeshGradient', props: { speed: 'fast' } }],
       presets: [],
       controls: [],
@@ -128,7 +119,7 @@ describe('defineComposition', () => {
 
     defineComposition({
       ...base,
-      // @ts-expect-error -- a signal is not a literal
+      // @ts-expect-error -- [TS2322]
       stack: [{ id: 'base', component: 'MeshGradient', props: { speed: signal } }],
       presets: [],
       controls: [],
@@ -139,7 +130,7 @@ describe('defineComposition', () => {
     defineComposition({
       ...base,
       stack: [{ id: 'base', component: 'MeshGradient', props: {} }],
-      // @ts-expect-error -- the stack has no `grain` entry
+      // @ts-expect-error -- [TS2353]
       presets: [{ name: 'Loud', props: { grain: { intensity: 1 } } }],
       controls: [],
     });
@@ -149,7 +140,7 @@ describe('defineComposition', () => {
     defineComposition({
       ...base,
       stack: [{ id: 'base', component: 'MeshGradient', props: {} }],
-      // @ts-expect-error -- MeshGradient has no `intensity` prop
+      // @ts-expect-error -- [TS2353]
       presets: [{ name: 'Loud', props: { base: { intensity: 1 } } }],
       controls: [],
     });
@@ -163,7 +154,7 @@ describe('defineComposition', () => {
       controls: [
         {
           kind: 'slider',
-          // @ts-expect-error -- the stack has no `grain` entry
+          // @ts-expect-error -- [TS2322]
           entry: 'grain',
           path: 'speed',
           label: 'Grain',
@@ -181,7 +172,7 @@ describe('defineComposition', () => {
       stack: [{ id: 'base', component: 'MeshGradient', props: {} }],
       presets: [],
       controls: [
-        // @ts-expect-error -- MeshGradient has no `sped` prop
+        // @ts-expect-error -- [TS2820]
         { kind: 'slider', entry: 'base', path: 'sped', label: 'Drift', min: 0, max: 2, step: 0.1 },
       ],
     });
@@ -193,7 +184,7 @@ describe('defineComposition', () => {
       stack: [{ id: 'base', component: 'MeshGradient', props: {} }],
       presets: [],
       controls: [
-        // @ts-expect-error -- colorSpace is a string union
+        // @ts-expect-error -- [TS2322]
         {
           kind: 'slider',
           entry: 'base',
@@ -212,7 +203,7 @@ describe('defineComposition', () => {
       ...base,
       stack: [{ id: 'base', component: 'MeshGradient', props: {} }],
       presets: [],
-      // @ts-expect-error -- speed is a number
+      // @ts-expect-error -- [TS2322]
       controls: [{ kind: 'color', entry: 'base', path: 'speed', label: 'Speed' }],
     });
   });
@@ -222,7 +213,7 @@ describe('defineComposition', () => {
       ...base,
       stack: [{ id: 'grain', component: 'Grain', props: {} }],
       presets: [],
-      // @ts-expect-error -- blend is a GrainBlend, which a select edits
+      // @ts-expect-error -- [TS2322]
       controls: [{ kind: 'color', entry: 'grain', path: 'blend', label: 'Blend' }],
     });
   });
@@ -238,7 +229,7 @@ describe('defineComposition', () => {
           entry: 'grain',
           path: 'blend',
           label: 'Blend',
-          // @ts-expect-error -- 'overlay' is not a GrainBlend
+          // @ts-expect-error -- [TS2322]
           options: [{ label: 'Overlay', value: 'overlay' }],
         },
       ],
@@ -251,7 +242,7 @@ describe('defineComposition', () => {
       stack: [{ id: 'glass', component: 'FlutedGlass', props: {} }],
       presets: [],
       controls: [
-        // @ts-expect-error -- crossSection is a dial value as well as a name
+        // @ts-expect-error -- [TS2322]
         { kind: 'select', entry: 'glass', path: 'crossSection', label: 'Cut', options: [] },
       ],
     });
@@ -281,7 +272,7 @@ describe('defineComposition', () => {
       ...base,
       stack: [{ id: 'base', component: 'MeshGradient', props: {} }],
       presets: [],
-      // @ts-expect-error -- a slider needs min, max, and step
+      // @ts-expect-error -- [TS2322]
       controls: [{ kind: 'slider', entry: 'base', path: 'speed', label: 'Drift' }],
     });
   });

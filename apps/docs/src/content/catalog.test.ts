@@ -6,9 +6,6 @@ import { getComponentsCatalog, slugForComponentName } from './catalog';
 
 const POSTERS_DIR = fileURLToPath(new URL('../../public/posters', import.meta.url));
 
-// The sidebar label derives from the slug, which prints "Led Wall" for
-// led-wall. An entry can override it, and the JSX tag name must stay the
-// slug's PascalCase either way, because it names the real export.
 describe('getComponentsCatalog', () => {
   it('prints the label override where one exists and the prettified slug elsewhere', async () => {
     const catalog = await getComponentsCatalog();
@@ -20,9 +17,6 @@ describe('getComponentsCatalog', () => {
     expect(dotField?.label).toBe('Dot Field');
   });
 
-  // Each component page shows its poster before the scene's first frame, and
-  // scripts/build-posters.sh writes it as a JPEG or a PNG. A component with
-  // no poster file would ship a broken image.
   it('has a poster file for every component', async () => {
     const catalog = await getComponentsCatalog();
     const missing = catalog
@@ -36,8 +30,6 @@ describe('getComponentsCatalog', () => {
   });
 });
 
-// A composition names its components by export name, and the pages that read
-// a component's props or poster need its slug.
 describe('slugForComponentName', () => {
   it('runs the PascalCase rule backwards', () => {
     expect(slugForComponentName('LedWall')).toBe('led-wall');

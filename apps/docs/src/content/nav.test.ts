@@ -11,10 +11,6 @@ function urlsIn(group: ResolvedNavGroup): string[] {
   return group.items.flatMap((item) => ('items' in item ? urlsIn(item) : [item.url]));
 }
 
-// Each docs layout renders one sidebar section, so a page's Previous and
-// Next links have to stay inside the section the reader is looking at.
-// Crossing into another section would land them on a page whose sidebar
-// replaces the one they were browsing.
 describe('getDocsPrevNext', () => {
   it('never pages a docs-section page into the components section', async () => {
     const pages = await getMdxDocsPages();
@@ -41,8 +37,6 @@ describe('getDocsPrevNext', () => {
     expect(prev?.url.startsWith('/components')).toBe(false);
   });
 
-  // The Documentation row opens Overview, so Get Started's Previous link
-  // leads back to the docs home.
   it('pages Get Started back to the docs home', async () => {
     const pages = await getMdxDocsPages();
     const gettingStarted = pages.find((page) => page.url === '/getting-started');
@@ -54,9 +48,6 @@ describe('getDocsPrevNext', () => {
   });
 });
 
-// The components sidebar shows the taxonomy's category groups and nothing
-// above them (SHA-126). The tiers stay in the tree for prev and next paging,
-// which walks them in taxonomy.ts, so this checks the sidebar view alone.
 describe('getDocsSidebarTree', () => {
   it('shows the components sidebar as category groups with no tier above them', async () => {
     const tree = await getDocsSidebarTree('components');
@@ -74,11 +65,6 @@ describe('getDocsSidebarTree', () => {
     }
   });
 
-  // The sidebar gives a tree that nests two header sizes, so that a parent
-  // reads as the parent of the groups under it, and a flat tree one size. It
-  // decides by looking for a group inside a group, which is exactly what
-  // this asserts. Flattening Frameworks in nav.config.ts would otherwise
-  // drop that distinction with nothing to say so.
   it('gives the components tree no nesting and the docs tree one level of it', async () => {
     expect(treeNests(await getDocsSidebarTree('components'))).toBe(false);
     expect(treeNests(await getDocsSidebarTree('docs')), 'Frameworks holds React').toBe(true);

@@ -1,7 +1,3 @@
-// Claude Code agent hook: after a tool batch that edited files, runs React
-// Doctor over the changed files and, when the scan reports diagnostics, feeds
-// a JSON excerpt back to the agent as additional context. Never blocks the
-// agent loop: any runner, scan, or parse failure exits 0 silently.
 import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,20 +6,12 @@ import { spawnSync } from 'node:child_process';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// JSON reports on large diffs can exceed spawnSync's 1 MiB default.
 const SPAWN_MAX_BUFFER_BYTES = 16 * 1024 * 1024;
 
-// Serialized-diagnostics byte budget for the agent message, so one scan of a
-// large diff cannot flood the model's context window.
 const MAX_CONTEXT_BYTES = 30000;
 
 const EDIT_TOOL_NAMES = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'ApplyPatch']);
 
-// `--scope changed` scans every change relative to the auto-detected git
-// base, not just the files this batch touched — deliberate, so a late batch
-// still surfaces regressions from earlier edits in the session. `--json`
-// keeps stdout machine-readable, `--blocking none` keeps the exit status
-// advisory, and `--no-score` skips the score API and crash reporting.
 const SCAN_FLAGS = '--json --json-compact --scope changed --blocking none --no-score';
 
 const readFileOrEmpty = (source) => {
@@ -45,14 +33,6 @@ const shouldScan = (input) => {
 };
 
 const runReactDoctor = () => {
-  // Each candidate is a single shell command string (not an args array):
-  // `shell: true` is required to run the Windows `.cmd` shims, and an args
-  // array with `shell: true` trips Node's DEP0190. A missing command exits
-  // 127 via a POSIX shell (no ENOENT error) and 9009 via cmd.exe, so fall
-  // through on those. Only lockfile-pinned runners are allowed — the project
-  // bin and `pnpm exec` both resolve the locally installed react-doctor;
-  // there is deliberately no network-fetching fallback (`pnpm dlx` / `npx`
-  // `@latest`). With no runner found, return null and skip the scan.
   const localBin =
     process.platform === 'win32'
       ? 'node_modules\\.bin\\react-doctor.cmd'
@@ -109,11 +89,6 @@ const main = () => {
     process.exit(0);
   }
 
-  // Decide from the report content, not the exit status: `--blocking none`
-  // keeps findings advisory, and a crash produces either non-JSON output or
-  // an `ok: false` error report — both exit silently below. Try stdout alone
-  // first (react-doctor keeps it machine-clean under `--json`), then the
-  // combined streams in case the report landed on stderr.
   const stdout = scan.stdout || '';
   const report = parseReport(stdout) ?? parseReport(stdout + (scan.stderr || ''));
   if (!report || report.schemaVersion !== 3 || report.ok !== true) {
@@ -125,8 +100,6 @@ const main = () => {
     process.exit(0);
   }
 
-  // Truncate to the byte budget by dropping whole diagnostics rather than
-  // substring-cutting JSON, so what the agent receives always parses.
   const included = [];
   let serializedBytes = 0;
   for (const diagnostic of diagnostics) {

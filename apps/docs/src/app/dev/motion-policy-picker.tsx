@@ -1,9 +1,5 @@
 'use client';
 
-// The motion-policy picker the cursor probes share. It sets the app's
-// reduced-motion policy while a probe is open, so a review can check each
-// policy without changing the system setting, and restores the app's policy
-// when the probe closes.
 import { useEffect, useState } from 'react';
 
 import {
@@ -20,19 +16,12 @@ const POLICIES: Array<{ value: ReducedMotionPolicy; label: string }> = [
 ];
 
 interface MotionPolicyPickerProps {
-  /**
-   * Whether the picker restores the app's policy when the probe closes. A
-   * probe that sets a policy before the picker mounts turns this off and
-   * restores the app's policy itself, because the picker would take the
-   * probe's policy for the app's.
-   */
   restoreOnClose?: boolean;
 }
 
 export function MotionPolicyPicker({ restoreOnClose = true }: MotionPolicyPickerProps) {
   const [motion, setMotion] = useState<ReducedMotionPolicy>(getReducedMotionPolicy);
 
-  // Restore the app's policy when leaving the dev-only probe.
   useEffect(() => {
     if (!restoreOnClose) return;
 

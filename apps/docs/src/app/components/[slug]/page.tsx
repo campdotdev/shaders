@@ -1,17 +1,3 @@
-/**
- * Shared shell for every converted component page, in the mock's section
- * order: breadcrumbs and header above the demo, Usage and API Reference
- * below it, then prev/next pagination. The header carries the page's copy
- * actions beside the title (page-actions/). Titles and descriptions come from the
- * catalog (content/components.ts) and page order from its taxonomy tree; the
- * interactive demo and Usage content come from the demo registry, which
- * every component page has an entry in.
- * Rendering waits on that entry, so a new component joins the site by
- * registering its demo island here rather than by adding a page file.
- * The floating table of contents beside the demo lists the same three
- * sections on every page, so its rows are fixed here rather than read from
- * the headings.
- */
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
@@ -59,25 +45,18 @@ export default async function ComponentPage({ params }: PageProps) {
 
   if (!entry || !record) notFound();
 
-  // Prev and next walk the sidebar's order, tier by tier and group by group,
-  // rather than the catalog's alphabetical order.
   const ordered = flattenTaxonomy(await getComponentsTree());
   const index = ordered.findIndex((candidate) => candidate.url === record.url);
   const previous = ordered[index - 1] ?? null;
   const next = ordered[index + 1] ?? null;
   const Island = entry.Island;
 
-  // Every component page sits at the same depth, so the trail is fixed apart
-  // from its last entry.
   const crumbs: DocsBreadcrumb[] = [
     ...DOCS_TRAIL_ROOT,
     { label: 'Components', url: '/components' },
     { label: record.label, url: record.url },
   ];
 
-  // The table of contents' rows and the anchors they scroll to. The first
-  // section is the header and the demo together, so the component's own row
-  // stays current for as long as the shader is on screen.
   const sections: PageTocSection[] = [
     { id: slug, label: record.label },
     { id: 'usage', label: 'Usage' },
@@ -87,8 +66,6 @@ export default async function ComponentPage({ params }: PageProps) {
   return (
     <div>
       <Breadcrumbs className={styles.breadcrumbs} crumbs={crumbs} />
-      {/* The header's Copy React reads the island's control store through
-          this provider; see the copy source in controls/context.tsx. */}
       <CopySourceProvider>
         <div id={slug}>
           <header className={styles.header}>
@@ -108,8 +85,6 @@ export default async function ComponentPage({ params }: PageProps) {
           <Island />
         </div>
       </CopySourceProvider>
-      {/* Sits right after the demo grid so its lines can measure back up to
-          the shader's center; see .dock in page-toc.module.css. */}
       <PageToc sections={sections} />
       <div className={styles.sections}>
         <section className={styles.section} id="usage">

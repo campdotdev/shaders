@@ -1,10 +1,3 @@
-/**
- * The homepage, after the Figma mock: the heading, description, and Get
- * started button, then the live Aurora hero that turns into Aurora's demo on
- * scroll, the favorites grid, the features section, and the footer, which no
- * other page renders. With no sidebar or section banner, it renders straight
- * into the root layout.
- */
 import Link from 'next/link';
 
 import { Favorites } from '@/components/favorites/favorites';
@@ -40,9 +33,6 @@ export default async function Home() {
           </div>
         </div>
       </section>
-      {/* The rest of the page rides in the hero's pin, so the favorites
-          sit against it while it turns into Aurora's demo, and the pin
-          always reaches past the viewport's bottom. */}
       <HomeHero>
         <Favorites favorites={favorites} />
         <Features />

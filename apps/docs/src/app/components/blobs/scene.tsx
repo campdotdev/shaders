@@ -8,8 +8,6 @@ import { PREVIEW_FPS } from '@/lib/preview-fps';
 
 import { INITIAL, type Params } from './params';
 
-// The demo stacks Blobs over a quiet static gradient: the space between
-// blobs is transparent, and showing the layer beneath is the point.
 const BACKGROUND_STOPS = [{ color: 'oklch(0.18 0.02 265)' }, { color: 'oklch(0.26 0.04 300)' }];
 
 export default function BlobsScene({

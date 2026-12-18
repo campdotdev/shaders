@@ -1,9 +1,7 @@
-# Markdown/MDX is hand-edited; don't reflow long-form prose
 *.md
 *.mdx
 CHANGELOG.md
 
-# Build outputs
 **/dist/
 **/.turbo/
 **/.next/
@@ -13,13 +11,11 @@ CHANGELOG.md
 **/*.snap
 apps/docs/out/
 
-# Generated files
 .claude/hooks/
 **/next-env.d.ts
 **/.tsbuildinfo
 pnpm-lock.yaml
 
-# Isolated workspaces / vendored fixtures
 .worktrees/
 .fallow/
 packages/shaders-cli/src/test-fixtures/

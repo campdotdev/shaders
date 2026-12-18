@@ -1,7 +1,6 @@
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({
-  // @ts-expect-error -- oxc is not in UserConfig types yet; this is the documented workaround
+const config = {
   oxc: { tsconfig: { compilerOptions: { verbatimModuleSyntax: true } } },
   test: {
     name: '@camp-dev/shaders-cli',
@@ -9,4 +8,6 @@ export default defineConfig({
     include: ['src/**/*.test.ts'],
     passWithNoTests: true,
   },
-});
+};
+
+export default defineConfig(config);

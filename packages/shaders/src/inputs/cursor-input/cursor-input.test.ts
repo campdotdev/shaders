@@ -15,8 +15,6 @@ function simulateMouseAt(x: number, y: number, size = 1000) {
   window.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y }));
 }
 
-// A 400 by 300 element at viewport (100, 200), so a pointer at (300, 350)
-// is at its center and one at (600, 350) is past its right edge.
 const fakeElement = {
   getBoundingClientRect: () => ({ left: 100, top: 200, width: 400, height: 300 }),
 };
@@ -27,7 +25,6 @@ const firePointerMove = (clientX: number, clientY: number) => {
 
 describe('CursorInput', () => {
   beforeEach(() => {
-    // happy-dom provides window/document; we just need a clean event slate.
     document.body.innerHTML = '';
   });
 
@@ -67,8 +64,6 @@ describe('CursorInput', () => {
       firePointerMove(600, 350);
       expect(cursor.isInside()).toBe(false);
 
-      // The edge itself counts as inside on the near side and outside past
-      // the far side, matching a 0..1 canvas.
       firePointerMove(100, 200);
       expect(cursor.isInside()).toBe(true);
       firePointerMove(500, 500);
@@ -85,7 +80,7 @@ describe('CursorInput', () => {
   });
 
   it('updates target on mousemove (in normalized 0..1 coordinates)', () => {
-    const cursor = new CursorInput({ smoothing: 0 }); // no smoothing — read raw target
+    const cursor = new CursorInput({ smoothing: 0 });
 
     Object.defineProperty(window, 'innerWidth', {
       value: 1000,
@@ -97,7 +92,7 @@ describe('CursorInput', () => {
     });
 
     window.dispatchEvent(new PointerEvent('pointermove', { clientX: 500, clientY: 250 }));
-    cursor.tick(1); // advance one full second; with smoothing 0, value snaps to target instantly
+    cursor.tick(1);
 
     expect(cursor.get()).toEqual([0.5, 0.5]);
     cursor.dispose();
@@ -117,7 +112,7 @@ describe('CursorInput', () => {
 
     window.dispatchEvent(new PointerEvent('pointermove', { clientX: 1000, clientY: 1000 }));
 
-    cursor.tick(0.016); // 16ms tick
+    cursor.tick(0.016);
     const after1 = cursor.get();
 
     expect(after1[0]).toBeGreaterThan(0);
@@ -126,7 +121,7 @@ describe('CursorInput', () => {
     cursor.tick(0.016);
     const after2 = cursor.get();
 
-    expect(after2[0]).toBeGreaterThan(after1[0]); // monotonically approaching target
+    expect(after2[0]).toBeGreaterThan(after1[0]);
     cursor.dispose();
   });
 
@@ -156,8 +151,6 @@ describe('CursorInput', () => {
   });
 
   it('normalizes against an element rect when `element` is supplied', () => {
-    // Cursor at viewport (300, 350) is at element-relative (200, 150), the
-    // center of the 400 by 300 fake element, so element-normalized (0.5, 0.5).
     const cursor = new CursorInput({ smoothing: 0, element: fakeElement });
 
     window.dispatchEvent(new PointerEvent('pointermove', { clientX: 300, clientY: 350 }));
@@ -179,9 +172,6 @@ describe('CursorInput', () => {
   });
 
   it('lands exactly on the target once the gap is under a device pixel, then settles', () => {
-    // smoothing 0.5 closes half the remaining gap per 60fps frame, so a gap
-    // of 1 canvas unit is 2^-14, under the settle threshold, on the 14th
-    // tick. Exact float equality would take about 53 more.
     const cursor = new CursorInput({ smoothing: 0.5, initial: [0, 0] });
 
     simulateMouseAt(1000, 1000);
@@ -197,9 +187,6 @@ describe('CursorInput', () => {
   });
 
   it('caps the first tick after a parked stretch, so the glide survives a wake', () => {
-    // smoothing 0.5 over one 30fps frame closes 1 - 0.5^2 = 75% of the gap.
-    // A five second delta, which is what the scheduler reports on the first
-    // tick after the scene parks, would close all of it and snap.
     const cursor = new CursorInput({ smoothing: 0.5, initial: [0, 0] });
 
     simulateMouseAt(1000, 1000);
@@ -317,8 +304,6 @@ describe('CursorInput', () => {
   });
 
   describe('scroll push', () => {
-    // A 300 by 300 canvas at (0, 100) whose rect the test moves, standing
-    // in for the page scrolling it. A 30 pixel scroll is a tenth of it.
     const makeCanvas = () => {
       const canvas = document.createElement('canvas');
       let rect = { left: 0, top: 100, width: 300, height: 300 };
@@ -340,8 +325,6 @@ describe('CursorInput', () => {
       y: number;
     }
 
-    // Fires a touch event on the canvas: `touches` is every finger still
-    // down after it, `changed` the fingers it is about.
     const fireTouch = (
       target: EventTarget,
       type: 'touchstart' | 'touchmove' | 'touchend',
@@ -518,7 +501,6 @@ describe('CursorInput', () => {
       cursor.tick(1 / 60);
       expect(onPushEnd).not.toHaveBeenCalled();
 
-      // The page stops, and the fling settles after its still frames.
       for (let frame = 0; frame < 5; frame += 1) cursor.tick(1 / 60);
 
       expect(cursor.isPushing()).toBe(false);
@@ -560,7 +542,6 @@ describe('CursorInput', () => {
       cursor.onPushStart(() => events.push('start'));
       cursor.onPushEnd(() => events.push('end'));
 
-      // A finger lands mid-fling: the fling's contact ends, then the new one starts.
       fireTouch(canvas, 'touchstart', [first]);
       fireTouch(canvas, 'touchend', [], [first]);
       scrollTo(70);
@@ -568,19 +549,16 @@ describe('CursorInput', () => {
       fireTouch(canvas, 'touchstart', [second]);
       expect(events).toEqual(['start', 'end', 'start']);
 
-      // A second finger makes a pinch, which ends once every finger lifts.
       fireTouch(canvas, 'touchstart', [second, first], [first]);
       fireTouch(canvas, 'touchend', [first], [second]);
       expect(events).toEqual(['start', 'end', 'start']);
       fireTouch(canvas, 'touchend', [], [first]);
       expect(events).toEqual(['start', 'end', 'start', 'end']);
 
-      // Scroll push turned off mid-push ends the contact.
       fireTouch(canvas, 'touchstart', [first]);
       cursor.setScrollPush(false);
       expect(events).toEqual(['start', 'end', 'start', 'end', 'start', 'end']);
 
-      // Dispose tears the listeners down without telling them.
       cursor.setScrollPush(true);
       fireTouch(canvas, 'touchstart', [second]);
       cursor.dispose();
@@ -608,8 +586,6 @@ describe('CursorInput', () => {
   });
 
   describe('scripted strokes', () => {
-    // A point code moves, shaped like an animation signal such as Motion's
-    // MotionValue.
     const createPoint = (initial: Vector2) => {
       let value = initial;
       const listeners = new Set<(next: Vector2) => void>();
@@ -649,7 +625,6 @@ describe('CursorInput', () => {
       cursor.dispose();
     });
 
-    // A scheduler's first tick after a start or a resume has a delta of 0.
     it('holds the travel through a tick with no delta, and strokes it on the next', () => {
       const cursor = new CursorInput({ element: fakeElement });
       const point = createPoint([0.2, 0.8]);
@@ -686,8 +661,6 @@ describe('CursorInput', () => {
       cursor.dispose();
     });
 
-    // A script that holds still draws nothing, but readers still ignore the
-    // mouse and the push while it is attached.
     it('reports a script as attached whether or not it moved this tick', () => {
       const cursor = new CursorInput({ element: fakeElement });
       const point = createPoint([0.2, 0.8]);

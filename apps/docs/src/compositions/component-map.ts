@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * Every public Source and Effect, keyed by export name, which CompositionScene
- * draws each stack entry's component from. Documents reach it only through
- * `import type` (define.ts), because it loads three/webgpu. A test keeps its
- * keys in step with COMPONENTS in content/components.ts.
- */
 import {
   Aurora,
   Blobs,

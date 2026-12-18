@@ -87,7 +87,6 @@ describe('useAnimatableUniform', () => {
     expect((result.current as unknown as { value: number }).value).toBe(0.1);
     unmount();
     set(0.9);
-    // Uniform should not have updated after unmount.
     expect((result.current as unknown as { value: number }).value).toBe(0.1);
   });
 
@@ -101,9 +100,6 @@ describe('useAnimatableUniform', () => {
     expect(result.current).toBe(first);
   });
 
-  // The scene renders on demand, so writing a uniform is only half the job:
-  // a scene that has parked its frame loop has to be told to draw again, or
-  // the new value never reaches the screen.
   describe('waking an idle scheduler', () => {
     beforeEach(() => {
       vi.stubGlobal('requestAnimationFrame', () => 0);

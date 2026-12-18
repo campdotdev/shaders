@@ -60,9 +60,6 @@ describe('ShaderScene', () => {
     expect(container.querySelector('canvas')).toBeInTheDocument();
   });
 
-  // three 0.170's PostProcessing shares one quad and one material across
-  // every instance, so two scenes on a page drew whichever output was set
-  // last. Each scene must draw its own quad with its own material.
   it('gives every scene its own output quad and material', async () => {
     const frames: FrameRequestCallback[] = [];
 
@@ -107,26 +104,19 @@ describe('ShaderScene', () => {
       </PosterContext.Provider>,
     );
 
-    // Allow a tick for the async setup to run.
     await waitFor(() => {});
     unmount();
 
-    // requestAnimationFrame is stubbed inert in this suite, so the paint
-    // signal never fires; teardown must still re-arm the poster.
     expect(setShaderPainted).toHaveBeenCalledWith(false);
   });
 
   it('does not throw on unmount', async () => {
     const { unmount } = render(<ShaderScene />);
 
-    // Allow a tick for the async setup to run (or be cancelled).
     await waitFor(() => {});
     expect(() => unmount()).not.toThrow();
   });
 
-  // An Effect's cleanup asks for a frame, and on a parked scene that request
-  // would queue one. Once the scene has disposed its scheduler, it must not.
-  // The Effect votes last, so its vote still holds when that cleanup runs.
   it('queues no frame when a parked scene unmounts with an Effect mounted', async () => {
     const frames: FrameRequestCallback[] = [];
 
@@ -202,10 +192,8 @@ describe('ShaderScene', () => {
 
     await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
 
-    // A gamut change re-runs the setup effect; init fails again.
     rerender(<ShaderScene gamut="p3" onError={onError} />);
 
-    // The dev log fires per attempt, so it marks the second failure settling.
     await waitFor(() => expect(console.error).toHaveBeenCalledTimes(2));
     expect(onError).toHaveBeenCalledTimes(1);
   });
@@ -292,9 +280,6 @@ describe('ShaderScene', () => {
     expect(first).toBeDefined();
     expect(first).not.toBe(second);
 
-    // Two 1000 by 1000 canvases stacked: the first at the top of the page,
-    // the second directly below. One pointer at (500, 1500) is below the
-    // first canvas and at the center of the second.
     const canvases = container.querySelectorAll('canvas');
 
     expect(canvases).toHaveLength(2);
@@ -319,21 +304,10 @@ describe('ShaderScene', () => {
       </ShaderScene>,
     );
 
-    // Children mount only once setup has committed the shader context, so
-    // this waits for the success path to fully settle.
     await waitFor(() => expect(getByTestId('child')).toBeInTheDocument());
     expect(onError).not.toHaveBeenCalled();
   });
 
-  // ---------------------------------------------
-  // stubs the paused and resize tests share
-  // ---------------------------------------------
-
-  // A renderer whose three clock the test can read and move. three's own
-  // animation loop advances nodeFrame.time on every animation frame,
-  // rendering or not, so a test moves it by hand to stand for that loop
-  // running while the scene is paused. The stub records the time each
-  // frame renders at.
   function rendererWithClock() {
     const nodeFrame = { time: 5, deltaTime: 0 };
     const timeAtRender: number[] = [];
@@ -381,8 +355,6 @@ describe('ShaderScene', () => {
     for (const frame of frames.splice(0)) frame(now);
   };
 
-  // A child that adds a mesh to the scene, as a shader component does, so
-  // the frames after it mounts have content.
   function MeshChild() {
     const shaderContext = useShaderContext();
 
@@ -419,9 +391,6 @@ describe('ShaderScene', () => {
     };
   }
 
-  // Returns a function that fires the pixel-density media query the scene's
-  // canvas size watches, as a zoom or a display move does. Other media
-  // queries reach the real matchMedia.
   function stubDensityQuery(): () => void {
     const densityListeners: Array<() => void> = [];
     const realMatchMedia = window.matchMedia.bind(window);
@@ -441,8 +410,6 @@ describe('ShaderScene', () => {
     return () => densityListeners.at(-1)?.();
   }
 
-  // Returns a function that tells the scene its canvas has scrolled in or
-  // out of view.
   function stubIntersectionObserver(): (inView: boolean) => void {
     const intersectionCallbacks: IntersectionObserverCallback[] = [];
 
@@ -491,9 +458,6 @@ describe('ShaderScene', () => {
       expect(gpuRenderer.three.render).toHaveBeenCalled();
     });
 
-    // A frozen frame stays frozen: the first frame after a resume adds none
-    // of the paused time to the renderer clock, so the animation carries on
-    // from the frame it stopped on.
     it('leaves the paused time out of the renderer clock on resume', async () => {
       const frames = captureFrames();
       const { nodeFrame, timeAtRender } = rendererWithClock();
@@ -525,12 +489,7 @@ describe('ShaderScene', () => {
     });
   });
 
-  // ---------------------------------------------
-  // maxFPS
-  // ---------------------------------------------
-
   describe('maxFPS', () => {
-    // Animation frame timestamps of a 120 Hz display, in milliseconds.
     const at120Hz = (frameNumber: number) => 1000 + (frameNumber * 1000) / 120;
 
     function drawsAcross120HzFrames(
@@ -590,8 +549,6 @@ describe('ShaderScene', () => {
       expect(createRenderer).toHaveBeenCalledTimes(1);
     });
 
-    // A resize clears the canvas, and the redraw is what keeps the browser
-    // from painting it cleared, so the frame cap never holds the redraw back.
     it('redraws straight after a resize, however soon after the last frame', async () => {
       const fireResize = stubResizeObserver();
       const frames = captureFrames();
@@ -610,10 +567,6 @@ describe('ShaderScene', () => {
       expect(gpuRenderer.three.render).toHaveBeenCalledTimes(1);
     });
   });
-
-  // ---------------------------------------------
-  // resize
-  // ---------------------------------------------
 
   it('switches quality on the same renderer and defaults to high', async () => {
     vi.stubGlobal('devicePixelRatio', 3);
@@ -735,10 +688,6 @@ describe('ShaderScene', () => {
   });
 
   describe('resize', () => {
-    // A resize clears the canvas, so a paused scene draws its frozen frame
-    // again at the new size, without letting any time pass. A scene paused
-    // from its mount has no frame to redraw, and ResizeObserver fires once as
-    // it starts observing, so that first callback must draw nothing.
     it('redraws the frozen frame when the canvas resizes', async () => {
       const fireResize = stubResizeObserver();
       const frames = captureFrames();
@@ -773,10 +722,6 @@ describe('ShaderScene', () => {
       expect(timeAtRender).toEqual([0]);
     });
 
-    // A speed-driven phase advances in the scheduler's prepare stage, ahead
-    // of the draw, so the last frame before a pause shows the phase the
-    // scene then holds. A phase that advanced after the draw would sit one
-    // tick ahead of the screen, and the redraw would move the frozen frame.
     it('redraws a paused scene at the phase its last frame drew', async () => {
       const fireResize = stubResizeObserver();
       const frames = captureFrames();
@@ -822,11 +767,6 @@ describe('ShaderScene', () => {
       expect(phaseAtRender).toEqual([lastDrawnPhase]);
     });
 
-    // A running scene's loop drew this frame before layout resized the
-    // canvas, and the browser paints before the loop runs again. Without a
-    // redraw in the resize callback, every frame of a continuous resize
-    // paints a cleared canvas. The redraw is a draw only: it ticks no
-    // scheduler client, so no phase advances twice in one frame.
     it('redraws a running scene straight after a resize, without a tick', async () => {
       const fireResize = stubResizeObserver();
       const frames = captureFrames();
@@ -863,10 +803,6 @@ describe('ShaderScene', () => {
       expect(tick).not.toHaveBeenCalled();
     });
 
-    // The scene's resize observer runs before anything a child set up, so
-    // the size reaches the children's uniforms through the scene, before
-    // it draws. Otherwise each frame of a resize would draw at the previous
-    // frame's aspect.
     it('publishes the new size to the children before it redraws', async () => {
       const fireResize = stubResizeObserver();
       const frames = captureFrames();
@@ -910,11 +846,6 @@ describe('ShaderScene', () => {
       expect(widthAtRender).toEqual([800]);
     });
 
-    // A pixel-density change, from a page zoom or a move to a display with
-    // another scale, can leave the canvas's CSS size alone, so the resize
-    // observer never fires. The renderer must still take up the new ratio
-    // before the children read it into their uniforms, and the scene must
-    // redraw at it.
     it('resizes the renderer before the children hear of a pixel-density change', async () => {
       stubResizeObserver();
       const frames = captureFrames();
@@ -954,9 +885,6 @@ describe('ShaderScene', () => {
       expect(gpuRenderer.three.render).toHaveBeenCalledTimes(1);
     });
 
-    // The loop is paused while the canvas is out of view, and a redraw no
-    // one can see is wasted GPU work. The loop draws at the new size once
-    // the canvas scrolls back into view.
     it('sizes the renderer but draws nothing while the canvas is out of view', async () => {
       const fireResize = stubResizeObserver();
       const frames = captureFrames();
@@ -979,9 +907,6 @@ describe('ShaderScene', () => {
       expect(gpuRenderer.three.render).not.toHaveBeenCalled();
     });
 
-    // A static scene has parked its loop, so on its own it would never draw
-    // again after an out-of-view resize cleared its canvas. The skipped
-    // redraw asks for a frame, which the loop draws once it resumes.
     it('draws a static scene resized out of view once it is back in view', async () => {
       const fireResize = stubResizeObserver();
       const frames = captureFrames();
@@ -1016,9 +941,6 @@ describe('ShaderScene', () => {
       expect(gpuRenderer.three.render).toHaveBeenCalled();
     });
 
-    // The loop renders empty frames until a child mounts its mesh. A scene
-    // paused after only those has no content frame to freeze, so a resize
-    // draws nothing, even once the child's mesh is in the scene.
     it('draws nothing on a resize when the loop has drawn only empty frames', async () => {
       const fireResize = stubResizeObserver();
       const frames = captureFrames();
@@ -1047,7 +969,6 @@ describe('ShaderScene', () => {
   });
 
   describe('scrollPush', () => {
-    // Fires a one-finger touch event at the canvas center.
     const fireTouch = (canvas: HTMLCanvasElement, type: 'touchstart' | 'touchend') => {
       const touch = new Touch({ identifier: 1, target: canvas, clientX: 500, clientY: 500 });
       const down = type === 'touchstart' ? [touch] : [];
@@ -1057,8 +978,6 @@ describe('ShaderScene', () => {
       );
     };
 
-    // A child that reads the shared cursor input into `inputs`. With
-    // `votesIdle`, it also votes the scene static, so the loop can park.
     function makeReader(inputs: CursorInput[], votesIdle = false) {
       return function Reader() {
         const shaderContext = useShaderContext();
@@ -1070,7 +989,6 @@ describe('ShaderScene', () => {
       };
     }
 
-    // Makes a canvas report a rect the test can scroll, starting at `top`.
     function scrollable(canvas: HTMLCanvasElement, top = 0) {
       let offset = 0;
 
@@ -1082,8 +1000,6 @@ describe('ShaderScene', () => {
       };
     }
 
-    // Renders one scene with a reader, and hands back its canvas, a way to
-    // scroll it, and a frame runner on the captured animation frames.
     async function renderScene({ scrollPush, votesIdle = false }: SceneOptions = {}) {
       const frames = captureFrames();
       const inputs: CursorInput[] = [];
@@ -1106,7 +1022,6 @@ describe('ShaderScene', () => {
         for (let frame = 0; frame < 50 && frames.length > 0; frame += 1) runFrame();
       };
 
-      // A touch, a still frame, then a 30 pixel scroll and another frame.
       const touchAndScroll = () => {
         fireTouch(canvas, 'touchstart');
         runFrame();
@@ -1168,8 +1083,6 @@ describe('ShaderScene', () => {
       fireTouch(scene.canvas, 'touchstart');
       expect(scene.frames.length).toBeGreaterThan(0);
 
-      // The finger lifts mid-scroll, and the fling carries the canvas on
-      // for a few frames, then stops.
       fireTouch(scene.canvas, 'touchend');
       for (const top of [-20, -35, -45]) {
         scene.scrollTo(top);
@@ -1224,7 +1137,6 @@ describe('ShaderScene', () => {
           <scene.Reader />
         </ShaderScene>,
       );
-      // The page scrolls a long way while the loop is paused.
       scene.scrollTo(-400);
       scene.rerender(
         <ShaderScene scrollPush>
@@ -1266,7 +1178,6 @@ describe('ShaderScene', () => {
         </ShaderScene>,
       );
       fireTouch(scene.canvas, 'touchstart');
-      // The page scrolls a long way under the finger while the loop is paused.
       scene.scrollTo(-400);
       scene.rerender(
         <ShaderScene scrollPush>
@@ -1280,8 +1191,6 @@ describe('ShaderScene', () => {
   });
 
   describe('strokeAt', () => {
-    // A point code moves, shaped like an animation signal such as Motion's
-    // MotionValue.
     const createPoint = (initial: Vector2) => {
       let value = initial;
       const listeners = new Set<(next: Vector2) => void>();
@@ -1303,9 +1212,6 @@ describe('ShaderScene', () => {
 
     type Point = ReturnType<typeof createPoint>;
 
-    // Renders one scene that strokes along `point`, with a child that reads
-    // the shared cursor input. With `votesIdle`, the child also votes the
-    // scene static, so the loop can park.
     async function renderScene(point: Point | null, { votesIdle = false } = {}) {
       const frames = captureFrames();
       const inputs: CursorInput[] = [];
@@ -1379,7 +1285,6 @@ describe('ShaderScene', () => {
           <scene.Reader />
         </ShaderScene>,
       );
-      // The point travels a long way while the loop is paused.
       point.set([0.9, 0.1]);
       scene.rerender(
         <ShaderScene strokeAt={point}>
@@ -1398,8 +1303,6 @@ describe('ShaderScene', () => {
       });
     });
 
-    // The first tick has a delta of 0, and a reader drops a segment with no
-    // time in it.
     it('strokes a move made before the first tick on the tick after', async () => {
       const point = createPoint([0.2, 0.8]);
       const scene = await renderScene(point, { votesIdle: true });
@@ -1416,8 +1319,6 @@ describe('ShaderScene', () => {
       });
     });
 
-    // The first tick after a resume has a delta of 0 too. A parked scene
-    // draws no frame after it unless the scene asks for one.
     it('wakes a parked scene to stroke a move made before the first tick after a resume', async () => {
       const point = createPoint([0.2, 0.8]);
       const scene = await renderScene(point, { votesIdle: true });
@@ -1468,8 +1369,6 @@ describe('ShaderScene', () => {
       });
     });
 
-    // A resize clears what the stroke drew, such as CursorSmudge's field,
-    // so a segment that started before it would land in a fresh field.
     it('starts a fresh stroke after the canvas resizes', async () => {
       const fireResize = stubResizeObserver();
       const point = createPoint([0.2, 0.8]);
@@ -1732,7 +1631,6 @@ describe('ShaderScene', () => {
       const up = () => pointer('pointerup', 'touch');
 
       down();
-      // An overlaid control can consume a move before it bubbles to the window.
       document.body.addEventListener('pointermove', (event) => event.stopPropagation(), {
         once: true,
       });
@@ -1749,7 +1647,6 @@ describe('ShaderScene', () => {
       pointer('pointerup', 'touch', 220, 2);
       up();
       down();
-      // A long hold can reach a busy main thread as two back-to-back events.
       pointer('pointerup', 'touch', 200, 1, 500);
       down();
       view.rerender(

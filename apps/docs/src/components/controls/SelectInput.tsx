@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * An enum prop (colorSpace, hueInterpolation, blend), or a boolean one shown
- * as named choices (CursorTrail's hold). Base UI's Select gives a styleable
- * listbox with correct roles and keyboard behaviour, which a native <select>
- * can't be styled into.
- */
 import { Select } from '@base-ui/react/select';
 
 import { ChevronDownIcon } from '@/components/icons/chevron-down';
@@ -20,7 +14,6 @@ export interface SelectOption {
   value: string;
 }
 
-/** A choice SelectInput writes. A boolean value is written as a boolean. */
 interface SelectInputOption {
   label: string;
   value: string | boolean;
@@ -35,8 +28,6 @@ interface SelectInputProps {
 export function SelectInput({ path, label, options }: SelectInputProps) {
   const value = usePropValue<string | boolean>(path);
   const setProp = useSetProp();
-  // The listbox keys its items by string, so a boolean option rides as
-  // "true" or "false" and is written back as the option's own value.
   const choices = options.map((option) => ({ ...option, value: String(option.value) }));
 
   return (
@@ -58,11 +49,6 @@ interface SelectFieldProps {
   onValueChange: (value: string) => void;
 }
 
-/**
- * The select itself, bound to whatever value its caller holds rather than to
- * a store path. SelectInput binds it to a prop, and a composition's preset
- * picker binds it to the loaded preset's name.
- */
 export function SelectField({ label, options, value, onValueChange }: SelectFieldProps) {
   return (
     <Select.Root

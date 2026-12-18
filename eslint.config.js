@@ -8,7 +8,36 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+const toolDirectives = [
+  /^eslint-disable(?:-next-line|-line)? [\w@/-]+$/,
+  /^@ts-expect-error -- \[TS\d+\]$/,
+  /^@vitest-environment node$/,
+  /^webpackIgnore: true$/,
+  /^@vite-ignore$/,
+  /^react-doctor-disable-next-line react-doctor\/[\w-]+(?:, react-doctor\/[\w-]+)*$/,
+  /^fallow-ignore-next-line complexity$/,
+];
+
+const noComments = {
+  create(context) {
+    return {
+      Program() {
+        for (const comment of context.sourceCode.getAllComments()) {
+          if (toolDirectives.some((pattern) => pattern.test(comment.value.trim()))) continue;
+
+          context.report({ loc: comment.loc, message: 'Keep explanations in the docs.' });
+        }
+      },
+    };
+  },
+};
+
 export default defineConfig([
+  {
+    files: ['**/*.{js,mjs,cjs,jsx,ts,tsx}'],
+    plugins: { project: { rules: { 'no-comments': noComments } } },
+    rules: { 'project/no-comments': 'error' },
+  },
   globalIgnores([
     '**/dist/**',
     '**/.turbo/**',
@@ -122,7 +151,7 @@ export default defineConfig([
       complexity: ['error', 20],
       eqeqeq: ['error', 'smart'],
       'import/order': 'off',
-      'no-empty': 'error',
+      'no-empty': ['error', { allowEmptyCatch: true }],
       'no-nested-ternary': 'error',
       'no-plusplus': 'error',
       'no-shadow': 'off',
@@ -163,16 +192,9 @@ export default defineConfig([
     },
   },
   {
-    // The framework-free half of the package. Nothing here may import React
-    // or reach into src/react or src/components, so that a second framework
-    // binding could take this half as its own package by moving the folders.
-    // The package boundary used to enforce this; this rule does now. The
-    // scope is the whole package minus the React entries and folders, so a
-    // new top-level file is covered by default.
     files: ['packages/shaders/src/**/*.{ts,tsx}'],
     ignores: [
       'packages/shaders/src/index.ts',
-      // Re-exports component defaults, with no React or three behind them.
       'packages/shaders/src/defaults.ts',
       'packages/shaders/src/gamut.ts',
       'packages/shaders/src/poster.ts',
@@ -205,17 +227,6 @@ export default defineConfig([
     },
   },
   {
-    // The docs site server-renders, and the package's root entry reaches
-    // three/webgpu through the renderer and ShaderScene. three/webgpu reads
-    // `self` at module load, so the wrong import crashes at render time,
-    // which is far too late to notice. Three three-free subpaths carry the
-    // same code: @camp-dev/shaders/color, @camp-dev/shaders/defaults, and
-    // @camp-dev/shaders/gamut.
-    //
-    // Banning the names rather than the specifier is deliberate: it lets /dev
-    // playgrounds keep importing colorRamp, ShaderScene and friends from the
-    // root, which is correct, while still catching the pieces that have a
-    // three-free door.
     files: ['apps/docs/**/*.{ts,tsx}'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [

@@ -3,16 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { AnimatableSignal } from '../../react/hooks/animatable-signal/animatable-signal.js';
 import { isHeatShimmerIdle } from './idle.js';
 
-/** A signal that reads `value` now and never changes in the test. */
 const signalAt = (value: number): AnimatableSignal<number> => ({
   get: () => value,
   on: () => () => undefined,
 });
 
-// The shimmer votes idle only when nothing it draws can change between
-// frames: it moves the image by nothing, or its clock holds still. A signal
-// counts as moving whatever it reads right now, because it can change
-// between renders.
 describe('isHeatShimmerIdle', () => {
   it('is idle at a strength of 0, at any speed', () => {
     expect(isHeatShimmerIdle({ strength: 0, speed: 1 })).toBe(true);

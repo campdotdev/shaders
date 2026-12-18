@@ -1,7 +1,3 @@
-// The Tier 1 components and the prop shapes they share. Each component folder
-// holds a wrapper (props, uniforms, mesh lifecycle) and a shader.tsx (the TSL).
-// Only the wrappers and their public types leave this barrel; the *Shader
-// functions and DEFAULT_* constants are implementation detail.
 export { Aurora } from './aurora/aurora.js';
 export type { AuroraProps } from './aurora/aurora.js';
 
@@ -16,9 +12,6 @@ export type { ConicGradientProps } from './conic-gradient/conic-gradient.js';
 
 export { CursorRipple } from './cursor-ripple/cursor-ripple.js';
 export type { CursorRippleProps } from './cursor-ripple/cursor-ripple.js';
-// The shader half is public so a caller can mount it over a wave field it
-// drives itself. The docs' dev probe route does that with a hand-seeded
-// field, for a deterministic capture.
 export { CursorRippleShader } from './cursor-ripple/shader.js';
 export type { CursorRippleShaderProps } from './cursor-ripple/shader.js';
 

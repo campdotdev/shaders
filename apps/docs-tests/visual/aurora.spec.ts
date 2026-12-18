@@ -7,16 +7,6 @@ test('Aurora — default story', async ({ page }) => {
   await expect(page.locator('canvas').first()).toHaveScreenshot('aurora-default.png');
 });
 
-// Aurora reads its field from a texture the field pass draws each frame
-// (SHA-208). A regenerated baseline of a broken field would pass its own
-// screenshot, so this checks the curtains are there at all. When the pass
-// never draws, or the patch mapping is never set and every read clamps to
-// the texture's corner, each step of every pixel reads the same value, and
-// each row of the canvas comes out one flat color: under 1 luminance unit
-// from its darkest pixel to its brightest. Curtains spread each row across
-// 45 to 90 units on the WebGL2 fallback. A black canvas is flat too. A
-// field read at the wrong scale or with swapped axes still varies, so only
-// the approved screenshot catches that.
 test('Aurora — the curtains are not flat', async ({ page }) => {
   await page.goto('/components/aurora?visualTest=1');
   await waitForShader(page);
@@ -33,8 +23,6 @@ test('Aurora — the curtains are not flat', async ({ page }) => {
 
     context.drawImage(bitmap, 0, 0);
 
-    // How far one row's luminance runs, darkest to brightest, over 201
-    // pixels across it. Luminance here is the plain average of the channels.
     const spreadAcross = (yFraction: number) => {
       const y = Math.min(bitmap.height - 1, Math.floor(bitmap.height * yFraction));
       const row = context.getImageData(0, y, bitmap.width, 1).data;

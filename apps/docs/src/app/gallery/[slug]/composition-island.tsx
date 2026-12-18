@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * The interactive half of a composition page: the scene, behind its poster
- * until the first frame, beside the Customize panel, sharing one store. The store starts from the library
- * defaults the server page read for each entry, with the stack's props on
- * top. The scene loads through next/dynamic with ssr: false, because the
- * component map behind it reaches three/webgpu, which a server render can't
- * load (the SSR gotcha in docs/agents/docs-site.md).
- */
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -32,13 +24,6 @@ const CompositionScene = dynamic(
   { ssr: false },
 );
 
-/**
- * Reads the whole store and draws the scene with it. The one full-snapshot
- * subscription on the page, split out so a drag re-renders only this and the
- * moved control, as controls/README.md describes. VisualTestPause remounts
- * on every preset the picker loads, so the visual spec can capture each
- * preset as a fresh, deterministic frame.
- */
 function LiveScene({ composition, store }: { composition: Composition; store: CompositionStore }) {
   const props = useSnapshot<CompositionState>();
   const preset = useLoadedPreset(store);

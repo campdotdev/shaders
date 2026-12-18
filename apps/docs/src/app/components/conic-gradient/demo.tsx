@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * ConicGradient demo island: the interactive slice of the ConicGradient page
- * — control store, shader preview, and control panel for the sweep's shape,
- * mixing, and its list of color stops. The shared components/[slug] template
- * renders this between its static header and prose sections.
- */
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -48,7 +42,6 @@ function ConicGradientDemo() {
   );
 }
 
-/** The panel's controls without the panel around them. */
 function ConicGradientFields() {
   return (
     <>

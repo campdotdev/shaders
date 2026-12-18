@@ -24,19 +24,12 @@ import type { SchedulerClient } from '../../runtime/frame-scheduler/frame-schedu
 import { CursorRipple } from './cursor-ripple.js';
 import { CursorRippleShader } from './shader.js';
 
-// Every texture node is built through a spy that keeps three's own
-// behavior, so a test can read which target the ripple samples at a draw.
 vi.mock('three/tsl', async (importOriginal) => {
   const actual = await importOriginal<typeof import('three/tsl')>();
 
   return { ...actual, texture: vi.fn(actual.texture) };
 });
 
-// What the Effect asks of the scene, never what the water looks like. The
-// look is the demo page and the probe route's visual spec. A stub renderer
-// stands in for three's, the way the wave-field tests do: the field only
-// binds targets and draws a quad into them, and reads the backend to learn
-// whether half-float targets can be rendered to.
 beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', () => 0);
   vi.stubGlobal('cancelAnimationFrame', () => {});
@@ -56,9 +49,6 @@ function makeRenderer({ floatTargets = true }: StubOptions = {}) {
   let boundTarget: RenderTarget | null = null;
   const canvas = document.createElement('canvas');
 
-  // A 1000 by 1000 canvas at the viewport origin, so a move to (100, 100)
-  // lands inside it and presence eases toward 1. happy-dom's own rect is
-  // zero-sized, which would read every move as outside the canvas.
   canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 1000 }) as DOMRect;
 
   return {
@@ -77,11 +67,6 @@ function makeRenderer({ floatTargets = true }: StubOptions = {}) {
   } as unknown as WebGPURenderer;
 }
 
-// A scene whose scheduler hands its clients back, so a test can tick the
-// Effect's drive by hand, and whose register functions record what the
-// Effect puts on the output stage and under which slot. With `scrollPush` or a `strokeAt`
-// point, the shared input ticks once per frame ahead of every client, as
-// ShaderScene's does.
 function makeScene(
   renderer: WebGPURenderer,
   {
@@ -95,7 +80,6 @@ function makeScene(
   const resampleSlots: Array<Slot | undefined> = [];
   const overlays: PostProcessTransform[] = [];
   const unregisters = { uv: 0, overlay: 0 };
-  // What is still registered: every registration less every removal.
   const live = () => ({
     uv: resamples.length - unregisters.uv,
     overlay: overlays.length - unregisters.overlay,
@@ -158,8 +142,6 @@ function makeScene(
     return <ShaderContext.Provider value={shaderContext}>{children}</ShaderContext.Provider>;
   }
 
-  // A frame as ShaderScene runs it: its render client goes first and runs
-  // every pre-pass before the scene draws, then the children's clients run.
   const draw = () => {
     for (const prePass of [...prePasses]) prePass();
   };
@@ -187,8 +169,6 @@ describe('CursorRipple with a live field', () => {
     scene.scheduler.requestRender.mockClear();
     field.resize(640, 360);
 
-    // No scheduler tick has run: the resize notification itself must wake
-    // the parked scene rather than relying on the post-draw follower.
     expect(scene.scheduler.requestRender).toHaveBeenCalledTimes(1);
     unmount();
     field.dispose();
@@ -204,11 +184,6 @@ describe('CursorRipple with a live field', () => {
     expect(scene.live()).toEqual({ uv: 0, overlay: 0 });
   });
 
-  // CursorRipple creates its field in an effect, after the commit it mounts
-  // in. Its shader half mounts in that commit anyway, as a pass-through, so
-  // its UV warp registers beside the Effects mounted with it. When the field
-  // arrives, the UV warp registers again under the same slot and keeps its
-  // place, beneath the Effects mounted after it.
   it('stacks where it is mounted, and keeps its place once its field arrives', () => {
     const scene = makeScene(makeRenderer());
     const after: Resample = (sampleBeneath) => sampleBeneath;
@@ -240,8 +215,6 @@ describe('CursorRipple with a live field', () => {
     expect(scene.scheduler.setIdle).toHaveBeenCalledWith(true);
   });
 
-  // Two instances each own a field: two warps, two overlays, and a drag
-  // draws into both.
   it('gives each of two instances its own field', () => {
     const renderer = makeRenderer();
     const scene = makeScene(renderer);
@@ -261,7 +234,6 @@ describe('CursorRipple with a live field', () => {
     fireMoveOnWindow(300, 100);
     scene.tick();
 
-    // Each field stamps once and runs two substeps for a 60Hz frame.
     expect(renderer.render).toHaveBeenCalledTimes(2 * 3);
   });
 
@@ -278,9 +250,6 @@ describe('CursorRipple with a live field', () => {
     expect(scene.live()).toEqual({ uv: 1, overlay: 1 });
   });
 
-  // The field steps inside the scene's tick, and asks for another frame
-  // while it holds energy, so the scene keeps drawing until the water
-  // settles and then parks.
   it('keeps stepping and requesting frames after the pointer stops, until the water rests', () => {
     const renderer = makeRenderer();
     const scene = makeScene(renderer);
@@ -295,26 +264,17 @@ describe('CursorRipple with a live field', () => {
     expect(drawsAfterDrag).toBeGreaterThan(0);
     scene.scheduler.requestRender.mockClear();
 
-    // A still tick: the pointer is where it was, so only the field's own
-    // substeps draw, and the drive asks for the next frame.
     scene.tick();
     expect(vi.mocked(renderer.render).mock.calls.length).toBeGreaterThan(drawsAfterDrag);
     expect(scene.scheduler.requestRender).toHaveBeenCalled();
   });
 
-  // The field's two targets trade roles on every pass, so after a frame of
-  // odd passes the newest water is in the other target. The drive steps
-  // the field after the shader half's effects have run, so the shader half
-  // binds the target right before each draw rather than from its own
-  // scheduler client, which would run before the step.
   it('draws the target the last pass wrote, after a frame of odd passes', () => {
     const renderer = makeRenderer();
     const scene = makeScene(renderer);
 
     vi.mocked(texture).mockClear();
     render(<CursorRipple />, { wrapper: scene.Wrapper });
-    // The field builds its own texture node when it is created, and the
-    // shader half builds the one it draws with once the field arrives.
     const built = vi.mocked(texture).mock.results.at(-1);
 
     if (built?.type !== 'return') throw new Error('The ripple built no texture node');
@@ -327,7 +287,6 @@ describe('CursorRipple with a live field', () => {
     vi.mocked(renderer.setRenderTarget).mockClear();
     scene.tick();
 
-    // A stamp and two substeps, so the field's targets have swapped.
     expect(vi.mocked(renderer.render).mock.calls.length % 2).toBe(1);
     const written = vi
       .mocked(renderer.setRenderTarget)
@@ -337,10 +296,6 @@ describe('CursorRipple with a live field', () => {
     expect(fieldTexture.value).toBe(written.at(-1)?.texture);
   });
 
-  // Decay damps height and velocity alike, so at the default the water is
-  // at rest within a second of the drag and the scene may park. Damping
-  // height alone once kept it drawing for about five seconds after the
-  // ripple had visibly gone.
   it('stops requesting frames within a second of the drag at the default decay', () => {
     const scene = makeScene(makeRenderer());
 
@@ -349,7 +304,6 @@ describe('CursorRipple with a live field', () => {
     scene.tick();
     fireMoveOnWindow(300, 100);
     scene.tick();
-    // Awake after the stroke, so the check below is not passing vacuously.
     expect(scene.scheduler.requestRender).toHaveBeenCalled();
     for (let frame = 0; frame < 60; frame += 1) scene.tick();
     scene.scheduler.requestRender.mockClear();
@@ -358,8 +312,6 @@ describe('CursorRipple with a live field', () => {
     expect(scene.scheduler.requestRender).not.toHaveBeenCalled();
   });
 
-  // Under "paused" the shared factor is 0: the field neither steps nor
-  // takes the stroke, so a drag draws nothing and the Effect is identity.
   it('draws nothing under the paused reduced-motion policy', () => {
     setReducedMotionPolicy('paused');
     const renderer = makeRenderer();
@@ -376,10 +328,6 @@ describe('CursorRipple with a live field', () => {
 });
 
 describe('CursorRipple and reduced motion mid-session', () => {
-  // The scene draws before the drive steps, so the tick that flattens the
-  // water has already drawn the rippled frame. The drive must ask for one
-  // more frame to show the flat one, then stop. decay 0 keeps the water
-  // awake past useCursor's own presence easing, so only the drive asks.
   it('draws the flattened water once, then lets the scene park', () => {
     const scene = makeScene(makeRenderer());
 
@@ -399,8 +347,6 @@ describe('CursorRipple and reduced motion mid-session', () => {
     expect(scene.scheduler.requestRender).not.toHaveBeenCalled();
   });
 
-  // Paused is identity even when it lands mid-drag: the water clears, and
-  // the Effect stops asking for frames so the scene can park.
   it('clears and stops requesting frames when the policy switches to paused', () => {
     const renderer = makeRenderer();
     const scene = makeScene(renderer);
@@ -413,9 +359,6 @@ describe('CursorRipple and reduced motion mid-session', () => {
     expect(scene.scheduler.requestRender).toHaveBeenCalled();
 
     setReducedMotionPolicy('paused');
-    // The first paused tick flattens the water. useCursor's presence easing
-    // asks for frames of its own for about 15 frames, so let it land before
-    // checking that nothing keeps the scene awake.
     for (let frame = 0; frame < 30; frame += 1) scene.tick();
     const drawsWhilePaused = vi.mocked(renderer.render).mock.calls.length;
 
@@ -426,8 +369,6 @@ describe('CursorRipple and reduced motion mid-session', () => {
     expect(renderer.render).toHaveBeenCalledTimes(drawsWhilePaused);
   });
 
-  // "slow" scales the simulated time to 0.3, so the same drag and the same
-  // real time run fewer substeps than at full speed.
   it('runs fewer substeps under the slow policy', () => {
     const drawsFor = (policy: 'off' | 'slow') => {
       setReducedMotionPolicy(policy);
@@ -449,8 +390,6 @@ describe('CursorRipple and reduced motion mid-session', () => {
 });
 
 describe('CursorRipple props', () => {
-  // refraction and shine ride stable uniforms, so new values re-register
-  // neither the warp nor the overlay, and the output chain never rebuilds.
   it('re-registers nothing when refraction or shine change', () => {
     const scene = makeScene(makeRenderer());
     const { rerender } = render(<CursorRipple refraction={0.1} shine={0.4} />, {
@@ -469,10 +408,6 @@ describe('CursorRipple props', () => {
 });
 
 describe('CursorRipple with an inert field', () => {
-  // ADR 0003: without float render targets the Effect renders as identity,
-  // never throws, and says so once in development. Its shader half mounts
-  // as a pass-through before the field exists, and unmounts once the field
-  // turns out inert, so nothing stays registered.
   it('leaves nothing registered, never throws, and warns once', () => {
     const renderer = makeRenderer({ floatTargets: false });
     const scene = makeScene(renderer);
@@ -512,7 +447,6 @@ describe('CursorRipple with an inert field', () => {
 });
 
 describe('CursorRipple and scroll push', () => {
-  // Puts one finger down on the canvas at its center.
   const touchDown = (canvas: HTMLCanvasElement) => {
     const touch = new Touch({ identifier: 1, target: canvas, clientX: 500, clientY: 500 });
 
@@ -523,7 +457,6 @@ describe('CursorRipple and scroll push', () => {
     });
   };
 
-  // Lets the test scroll the canvas, which the shared input reads each tick.
   const makeScrollableRenderer = () => {
     const renderer = makeRenderer();
     const canvas = renderer.domElement;
@@ -568,8 +501,6 @@ describe('CursorRipple and scroll push', () => {
 });
 
 describe('CursorRipple and scripted strokes', () => {
-  // A point code moves, shaped like an animation signal such as Motion's
-  // MotionValue.
   const createPoint = (initial: readonly [number, number]) => {
     let value = initial;
 

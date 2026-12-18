@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { cardRevealAt, itemRevealAt, revealAt, revealStartAt } from './reveal-scrub';
 
-// The heading and the seven cards.
 const COUNT = 8;
 
 describe('itemRevealAt', () => {
@@ -15,8 +14,6 @@ describe('itemRevealAt', () => {
     expect(itemRevealAt(1, COUNT - 1, COUNT)).toBe(1);
   });
 
-  // Halfway, the heading has just landed and the last card is about to
-  // start, so every item stands at a different point.
   it('runs in reading order, the heading first', () => {
     const at = (index: number) => itemRevealAt(0.5, index, COUNT);
 
@@ -39,8 +36,6 @@ describe('cardRevealAt', () => {
   it('scales the fade with the card, in the panel fade proportion of 160 to 288', () => {
     const card = cardRevealAt(0.5, 288);
 
-    // Halfway, the card is 144px down, so the resting edge sits 144px into
-    // it and the fade, 160px for a 288px card, starts 16px above its top.
     expect(card.mask).toMatch(/^linear-gradient\(to bottom, #000 -16px/);
   });
 });
@@ -66,8 +61,6 @@ describe('revealAt', () => {
     expect(revealAt(0.9, null)).toBe(0);
   });
 
-  // On a window too short to show the grid under the pinned demo, it is
-  // still below the fold when the demo lands, and scrolls in at rest.
   it('rests a grid not yet seen once the demo lands', () => {
     expect(revealAt(1, null)).toBe(1);
   });

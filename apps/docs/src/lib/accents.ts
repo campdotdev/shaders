@@ -1,32 +1,3 @@
-/**
- * The twelve accent scales. Each is twelve steps on the same lightness ladder
- * `gray` and `moss` use, so `red[8]` and `gray[8]` are the same brightness —
- * that shared structure is the reason these live as arrays rather than as
- * hand-tuned light/base/dark triples. `palette.ts` imports this file and
- * projects it into the `palette` / `paletteOklch` exports; nothing else should
- * import it directly.
- *
- * Chroma at each rung is the most Display-P3 can show at that lightness and
- * hue, scaled down by distance from the hue's own peak rung — full at the peak,
- * 0.38 of the ceiling at whichever end is furthest away. The peak floats by hue
- * because pinning it would cost blue 36 percent of its available chroma and
- * lime 30 percent; there is no fixed "step N is the vivid one" rule, and the
- * vivid rung is derivable as the highest-chroma entry in the array.
- *
- * Two rules when editing, both load-bearing. Keep every oklch value inside
- * P3 — asking for more chroma than a display can show does not make a color
- * more vivid, it makes the framebuffer clip each channel independently and
- * drag hue along with it. `palette.test.ts` asserts this rule directly. And
- * derive each hex from its oklch twin with `oklchToGamut(..., 'srgb')`, which
- * sheds chroma at constant lightness and hue, rather than by clipping —
- * `palette.test.ts` only checks the consequence (hex and oklch agreeing on
- * lightness and hue), not the derivation method, so a hex that shed more
- * chroma than sRGB required would still pass.
- *
- * Expect the descent past a peak to look steep for some hues — sky drops from
- * 0.184 chroma at rung 9 to 0.083 at rung 10. That is the gamut ceiling
- * collapsing toward white, and it is honest.
- */
 export const accents = {
   red: {
     hex: [

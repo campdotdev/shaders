@@ -1,14 +1,5 @@
 import { expect, test } from '@playwright/test';
 
-/**
- * The component page header's Copy React button and its menu. The button
- * reads the demo's control store through the copy source bridge, so the
- * copied snippet has to carry the current params, and the menu has to line
- * up with the button box rather than the chevron inside it.
- */
-
-// Wide enough that the shader column reaches the 4xl cap the header shares,
-// so the button box, the menu, and the shader all end on one edge.
 test.use({ viewport: { width: 1728, height: 1000 } });
 
 test.beforeEach(async ({ context }) => {
@@ -23,8 +14,6 @@ test('Copy React copies the demo with its current params', async ({ page }) => {
 
   await expect(button).toBeEnabled();
 
-  // A slider write lands in the store immediately, so the copied snippet
-  // has to show the new value rather than the page's initial one.
   const intensity = page.getByRole('slider', { name: 'Intensity' });
 
   await intensity.focus();
@@ -43,7 +32,6 @@ test('Copy React copies the demo with its current params', async ({ page }) => {
   expect(copied).toContain('<LinearGradient />');
   expect(copied).toContain('intensity={1}');
 
-  // The feedback clears on its own.
   await expect(button).not.toHaveAttribute('data-copied', 'true', { timeout: 3000 });
 });
 
@@ -85,8 +73,6 @@ test('the menu lines up with the button box', async ({ page }) => {
   expect(menuRight).toBe(boxRight);
   expect(shaderRight).toBe(boxRight);
 
-  // The left half of the button is Copy React, so the menu holds only the
-  // markdown rows. What the rows do is covered by markdown-export.spec.ts.
   const rows = page.getByRole('menuitem');
 
   await expect(rows).toHaveText(['Copy as markdown', 'View as markdown']);

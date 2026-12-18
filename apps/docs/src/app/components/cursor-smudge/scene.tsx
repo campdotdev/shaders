@@ -1,7 +1,5 @@
 'use client';
 
-// A still LiquidGradient makes the cursor's directional pull and recovery
-// visible. The poster captures this same scene before any pointer movement.
 import type { ReactNode } from 'react';
 
 import { CursorSmudge, LiquidGradient, ShaderScene } from '@camp-dev/shaders';

@@ -1,16 +1,5 @@
 'use client';
 
-// Benchmark for Swells' GPU time with ShaderMonitor (SHA-327, SHA-341):
-// Swells at its defaults over a LinearGradient, at the composition page's
-// 1636 by 696 CSS pixels. `?dpr=2` draws at two pixels per CSS pixel,
-// `?still` holds the swells in place, and `?baseline` draws the
-// LinearGradient alone. `?shimmer` mounts HeatShimmer above Swells with its
-// band on Swells' horizon (SHA-344): its own cost is this page with the flag
-// less the page without it. `?bloom` mounts Bloom on top at its defaults
-// (SHA-91), and its cost is read the same way. Read after the intro lands, about 3 seconds in.
-// `?fullscreen` fills the window instead, the largest canvas a page can
-// give Swells. A number in the query string overrides that Swells prop, as
-// in `?shadows=0&tilt=4`, to read what a setting costs.
 import { useState } from 'react';
 
 import {
@@ -26,14 +15,8 @@ import {
 const WIDTH = 1636;
 const HEIGHT = 696;
 
-/** Degrees to radians. */
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
-/**
- * Where Swells' horizon sits at its defaults, a `tilt` of 12 degrees and a
- * `fieldOfView` of 32, as a share of the canvas's height from the top:
- * 0.129. The formula is the one in HeatShimmer's `bandPosition` JSDoc.
- */
 const SWELLS_HORIZON = 0.5 - Math.tan(radians(12)) / (2 * Math.tan(radians(32 / 2)));
 
 interface Settings {
@@ -46,8 +29,6 @@ interface Settings {
   overrides: Record<string, number>;
 }
 
-// The page's own query parameters, described above. Every other
-// `?name=number` pair is a Swells prop.
 const PAGE_PARAMS = new Set(['dpr', 'still', 'baseline', 'shimmer', 'bloom', 'fullscreen']);
 
 const readSettings = (): Settings => {
@@ -70,18 +51,12 @@ const readSettings = (): Settings => {
   };
 };
 
-/**
- * Votes the scene animated, so the LinearGradient baseline, which is still
- * on its own, keeps drawing frames and the GPU readout averages many frames
- * instead of settling on one.
- */
 function KeepDrawing() {
   useStaticSceneHint(false);
 
   return null;
 }
 
-/** The query string that loads the page at `dpr`. */
 const query = (dpr: number) => `?dpr=${dpr}`;
 
 export default function BenchmarkScene() {

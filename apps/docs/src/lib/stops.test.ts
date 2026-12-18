@@ -1,14 +1,7 @@
-// Guards the panels' "Add stop" flow. Positioned stop lists end with a stop at
-// position 1, and colorRamp drops any segment whose span isn't positive — so a
-// stop appended after the last one would never render. These tests pin the fix:
-// new stops slot in before the last stop and the list stays in ascending
-// position order, including after a position edit.
 import { describe, expect, it } from 'vitest';
 
 import { createStop, newStopIndex, type PositionedStop } from './stops';
 
-// Mirrors the conic-gradient panel's shape: a closing stop at 1 repeating the
-// first color, which is exactly the case an appended stop could never outrun.
 const RAMP: PositionedStop[] = [
   { color: 'oklch(0.55 0.25 340)', position: 0 },
   { color: 'oklch(0.5 0.2 300)', position: 1 / 3 },
@@ -16,7 +9,6 @@ const RAMP: PositionedStop[] = [
   { color: 'oklch(0.55 0.25 340)', position: 1 },
 ];
 
-/** Mirrors ListInput's add flow: build the stop, splice it in at the index. */
 function addStop(stops: PositionedStop[]): { stops: PositionedStop[]; index: number } {
   const index = newStopIndex(stops);
   const next = [...stops];
@@ -41,7 +33,6 @@ describe('adding a color stop', () => {
       color: RAMP[2]?.color,
       position: (2 / 3 + 1) / 2,
     });
-    // The closing stop is still last, so a looping ramp still closes cleanly.
     expect(stops[stops.length - 1]).toEqual(RAMP[RAMP.length - 1]);
     expect(positionsAscending(stops)).toBe(true);
   });

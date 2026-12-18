@@ -1,10 +1,5 @@
 'use client';
 
-// Benchmark for FlutedGlass with ShaderMonitor's GPU readout (SHA-274):
-// MeshGradient under FlutedGlass in the Composable card's 485 by 308
-// CSS-pixel window, where the glass must add under 0.2 ms at 2x.
-// `?glass=none` drops the glass, for the reading to subtract, and `?dpr=2`
-// caps the canvas at two pixels per CSS pixel, anything else at one.
 import { useState } from 'react';
 
 import {
@@ -32,22 +27,14 @@ const readSettings = (): Settings => {
   };
 };
 
-/**
- * Votes the scene animated, so a still scene keeps drawing frames and the GPU
- * readout averages many frames instead of settling on one.
- */
 function KeepDrawing() {
   useStaticSceneHint(false);
 
   return null;
 }
 
-// Time each reading with no other scene drawing, since a second scene
-// inflates it (the skewed-readout gotcha in docs/agents/tsl.md). The links
-// are full page loads, so each measurement starts from a fresh renderer.
 export default function BenchmarkScene() {
   const [{ pixelRatio, glass }] = useState(readSettings);
-  /** A link to this page with some settings changed. */
   const href = (changes: Partial<Settings>) => {
     const next = { pixelRatio, glass, ...changes };
 

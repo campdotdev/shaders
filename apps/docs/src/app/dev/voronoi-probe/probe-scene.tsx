@@ -1,10 +1,5 @@
 'use client';
 
-// Raw-field probe for the voronoiCells primitive: grayscale hash per cell,
-// darkened toward every border. One image proves all three outputs — flat
-// gray patches = per-cell hash is stable; dark seams = edgeDistance works;
-// seams of EQUAL width everywhere (including near corners) = pass 2's exact
-// bisector distance works. Swap the colorNode lines below to isolate fields.
 import { useEffect } from 'react';
 
 import { ShaderScene, useShaderContext, voronoiCells } from '@camp-dev/shaders';
@@ -21,12 +16,7 @@ function VoronoiProbe() {
 
     const material = new MeshBasicNodeMaterial();
 
-    // Default view: hash × border shading.
     material.colorNode = vec3(cells.hash.mul(smoothstep(0.0, 0.05, cells.edgeDistance)));
-    // Alternate views (swap in one at a time while probing; `length` comes
-    // from three/tsl):
-    // material.colorNode = vec3(cells.edgeDistance.mul(4)); // raw border distance ramp
-    // material.colorNode = vec3(length(cells.seedOffset));  // radial distance to each seed
 
     const mesh = new Mesh(new PlaneGeometry(2, 2), material);
 
@@ -36,14 +26,10 @@ function VoronoiProbe() {
       shaderContext.scene.remove(mesh);
       try {
         material.dispose();
-      } catch {
-        // three/webgpu can throw during dispose under Strict Mode double-invoke
-      }
+      } catch {}
       try {
         mesh.geometry.dispose();
-      } catch {
-        // same
-      }
+      } catch {}
     };
   }, [shaderContext]);
 

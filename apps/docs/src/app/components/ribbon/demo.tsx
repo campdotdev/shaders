@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * Ribbon demo island: the interactive slice of the Ribbon page — control
- * store, shader preview, and control panel. The shared components/[slug]
- * template renders this between its static header and prose sections, so
- * only this slice ships as client JavaScript.
- */
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -28,16 +22,6 @@ import { INITIAL, POSTER_SRC, type RibbonParams } from './params';
 
 const RibbonScene = dynamic(() => import('./scene'), { ssr: false });
 
-/**
- * The scene with the store's live params. This is the demo's one
- * whole-object subscriber, kept in a component with nothing under it but the
- * scene, so a slider drag re-renders only the scene (the demo-store gotcha
- * in docs/agents/docs-site.md).
- *
- * VisualTestPause holds the scene on one frame for a visual spec. Keyed on
- * the mode, it remounts when the mode changes and holds a new frame, so a
- * spec can capture ink after glow.
- */
 function LiveRibbonScene() {
   const params = useSnapshot<RibbonParams>();
 
@@ -48,14 +32,11 @@ function LiveRibbonScene() {
   );
 }
 
-// Glow adds light and ink covers. The scene puts a sheet of paper under the
-// ribbon in ink mode (./scene.tsx).
 const MODE_OPTIONS = [
   { label: 'Glow', value: 'glow' },
   { label: 'Ink', value: 'ink' },
 ];
 
-// The choices for a prop that is on or off.
 const ON_OFF_OPTIONS = [
   { label: 'Off', value: false },
   { label: 'On', value: true },
@@ -72,7 +53,6 @@ function RibbonDemo() {
   );
 }
 
-/** The panel's controls without the panel around them. */
 function RibbonFields() {
   return (
     <>

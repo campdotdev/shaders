@@ -1,8 +1,3 @@
-/**
- * Drift (SHA-319) uses one Swells surface for glowing ridges, still dunes,
- * and moving satin. Ember supplies the Gallery poster and the initial view.
- * Each preset keeps the camera sway and the intro that Swells owns.
- */
 import { defineComposition } from '../define';
 
 const EMBER_HAZE = 'oklch(0.245 0.096 26)';
@@ -11,12 +6,6 @@ const EMBER_STOPS = [
   { color: 'oklch(0.085 0.018 330)', position: 1 },
 ];
 
-// The dune camera looks 4° down through a 32° vertical field of view.
-// Half the frame spans tan(16°) at unit distance. The horizon sits
-// 0.5 * tan(4°) / tan(16°) above center, measured in frame heights.
-// The light is 10° to the right. Divide its offset by the Gallery's 3:2
-// aspect ratio to get a fraction of the width. The glow stays fixed when
-// the viewer opens a wider or narrower full-screen view (SHA-366).
 const HORIZON_Y = 0.378;
 const SUN_X = 0.705;
 const DUSK_HAZE = 'oklch(0.80 0.13 50)';
@@ -24,8 +13,6 @@ const SAND_HAZE = 'oklch(0.71 0.10 248)';
 const SILK_HAZE = 'oklch(0.30 0.13 310)';
 const SILK_SKY = 'oklch(0.14 0.05 285)';
 
-// The dunes share a camera and a shape. Presets inherit Ember's props,
-// so both need to turn off the lift and travel and restore the fine ripples.
 const DUNES = {
   altitude: 1.5,
   angle: 130,
@@ -53,16 +40,12 @@ export const drift = defineComposition({
     'Orange light traces moving ridges. Move the pointer from side to side to shift the view.',
   defaultPresetName: 'Ember',
   stack: [
-    // The glow covers the sky (SHA-365). Its outer stops supply the sky
-    // colors wherever the haze lets the backdrop show through.
     { id: 'sky', component: 'LinearGradient', props: { angle: 90, stops: EMBER_STOPS } },
     {
       id: 'glow',
       component: 'RadialGradient',
       props: { center: [0.631, HORIZON_Y], radius: 0.5, stops: EMBER_STOPS, stretch: 3.5 },
     },
-    // A steep view keeps the horizon above the frame. A low light catches
-    // the moving crests, and very little skylight reaches the dark faces.
     {
       id: 'swells',
       component: 'Swells',
@@ -100,7 +83,6 @@ export const drift = defineComposition({
         tilt: 52,
       },
     },
-    // A low threshold lets the red slopes glow along with the orange tips.
     { id: 'bloom', component: 'Bloom', props: { strength: 1, threshold: 0.08 } },
     { id: 'grain', component: 'Grain', props: { intensity: 0.003 } },
   ],
@@ -115,8 +97,6 @@ export const drift = defineComposition({
             { color: 'oklch(0.42 0.14 300)', position: 1 },
           ],
         },
-        // Stretch the sunset along the horizon. The ramp spans peach to
-        // violet to keep the full sunset from the rough scene.
         glow: {
           center: [SUN_X, HORIZON_Y],
           stops: [
@@ -152,8 +132,6 @@ export const drift = defineComposition({
             { color: 'oklch(0.66 0.11 250)', position: 1 },
           ],
         },
-        // The high sun leaves a faint wash at the top of the frame. The
-        // closely spaced lightness values keep the sky pale.
         glow: {
           center: [SUN_X, 0],
           radius: 0.28,
@@ -197,8 +175,6 @@ export const drift = defineComposition({
             { color: SILK_SKY, position: 1 },
           ],
         },
-        // The folds lift in place. The sheen supplies the soft highlight
-        // on its own, so strength 0 skips Bloom's extra passes.
         swells: {
           altitude: 3.2,
           angle: 42,
@@ -245,7 +221,6 @@ export const drift = defineComposition({
       max: 1,
       step: 0.01,
     },
-    // Keep even the tallest crests below the dune camera at altitude 1.5.
     {
       kind: 'slider',
       entry: 'swells',

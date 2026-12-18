@@ -1,4 +1,3 @@
-// Exercises CursorTrail's brush growth through the share it returns.
 import { expect, it } from 'vitest';
 
 import type { PushStroke } from '../../engine.js';
@@ -6,7 +5,6 @@ import { createGrowth, type Growth } from './grow.js';
 
 const FRAME = 1 / 60;
 
-// One frame's stroke at `speed` canvas heights per second.
 function stroke(speed: number): PushStroke {
   return { from: [0.2, 0.5], to: [0.2 + speed * FRAME, 0.5], presence: 1 };
 }

@@ -1,10 +1,3 @@
-// `shaders-cli poster`: renders a user's shader component to a static image
-// for use as a <ShaderPoster> stand-in. This file validates the flags and
-// runs the four-stage pipeline, each stage its own module:
-//   1. poster/bundle.ts     — esbuild the harness + user file, in memory
-//   2. poster/server.ts     — serve the bundle on a throwaway local server
-//   3. poster/playwright.ts — drive headless Chromium and screenshot
-//   4. harness/             — the in-browser side that mounts the component
 import { mkdir, stat } from 'node:fs/promises';
 import { dirname, extname, resolve } from 'node:path';
 
@@ -37,12 +30,7 @@ export interface PosterIO {
 const READY_TIMEOUT_MS = 10_000;
 const DEFAULT_JPEG_QUALITY = 80;
 const DEFAULT_DEVICE_SCALE_FACTOR = 2;
-// Largest --width or --height accepted, in CSS pixels.
 const MAX_DIMENSION_PX = 4096;
-
-// ---------------------------------------------
-// Flag validation
-// ---------------------------------------------
 
 export function validateDeviceScaleFactor(value: number): number {
   if (!(value > 0)) {
@@ -85,8 +73,6 @@ export function isIntegerInRange(value: number, min: number, max: number): boole
   return Number.isInteger(value) && value >= min && value <= max;
 }
 
-// The CLI entry parses the numeric flags before they get here, so a typo arrives as NaN and
-// fails its check below. The first failing check throws.
 function validateNumericFlags({ timeSeconds, width, height, quality }: PosterOptions): void {
   if (!isIntegerInRange(width, 1, MAX_DIMENSION_PX)) {
     throw new Error(`--width must be a positive integer ≤ ${MAX_DIMENSION_PX} (got ${width})`);
@@ -102,7 +88,6 @@ function validateNumericFlags({ timeSeconds, width, height, quality }: PosterOpt
   }
 }
 
-// PNG is lossless, so a --quality there does nothing. That earns a warning, not an error.
 function resolveQuality(
   format: PosterFormat,
   requested: number | undefined,
@@ -113,10 +98,6 @@ function resolveQuality(
 
   return undefined;
 }
-
-// ---------------------------------------------
-// Pipeline
-// ---------------------------------------------
 
 export async function runPoster(
   opts: PosterOptions,
@@ -167,8 +148,6 @@ export async function runPoster(
   }
 }
 
-// Stage 1. `from` is the flag as typed, kept for the error message, and `fromAbs` is the
-// same file resolved against the working directory.
 async function bundleSource(
   from: string,
   fromAbs: string,
@@ -186,11 +165,6 @@ async function bundleSource(
   return { projectRoot, bundle };
 }
 
-// ---------------------------------------------
-// Success output
-// ---------------------------------------------
-
-// Reports the file written, then prints a <ShaderPoster> snippet the user can paste.
 function logWiringHint(
   log: PosterIO['log'],
   {
@@ -221,7 +195,6 @@ function formatBytes(byteCount: number): string {
 }
 
 function posterPublicSrc(outPath: string): string {
-  // Best-effort hint: if the path goes through `/public/`, suggest the served form.
   const publicSegmentIndex = outPath.replace(/\\/g, '/').indexOf('/public/');
 
   if (publicSegmentIndex >= 0)

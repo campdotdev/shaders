@@ -27,10 +27,6 @@ export interface Params {
 export const MIN_STOPS = 2;
 export const MAX_STOPS = 5;
 
-// Values mirror the component defaults in registry/fractal-noise/fractal-noise.tsx
-// for the initial style (clouds) — keep the two in sync. Contrast and balance
-// come straight from the component's per-style table; the panel's StyleDialSync
-// mirrors that on switch.
 export const INITIAL: Params = {
   style: 'clouds',
   scale: 3,

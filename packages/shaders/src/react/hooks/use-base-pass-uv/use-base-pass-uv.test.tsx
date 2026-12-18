@@ -47,8 +47,6 @@ function Wrapper({ ctx, children }: { ctx: ShaderContextValue | null; children: 
 const identityTransform: UvTransform = (uvInput) => uvInput;
 
 describe('useBasePassUv', () => {
-  // A UV warp is the resample that samples the image beneath it once, at
-  // the moved coordinate.
   it('registers a resample that samples beneath once, at the warped coordinate', () => {
     const { ctx, registered } = makeCtx();
     const screenCoordinate = vec2(0.5, 0.5);

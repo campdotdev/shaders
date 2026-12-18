@@ -2,11 +2,6 @@ import type { ColorSpace } from '@camp-dev/shaders';
 
 import { paletteOklch } from '../../../lib/palette';
 
-/**
- * One line's colors. Always an array here even when it holds a single color --
- * the control iterates it either way. `scene.tsx` collapses a one-entry array to
- * a bare string, which is the flat-color form <WaveLines> expects.
- */
 export interface WaveLineParams {
   color: string[];
 }
@@ -34,7 +29,6 @@ export const MAX_LINES = 12;
 export const MIN_STOPS = 1;
 export const MAX_STOPS = 4;
 
-// Mirrors the <WaveLines /> wrapper defaults (registry/wave-lines/wave-lines.tsx) exactly.
 export const INITIAL: Params = {
   amplitude: 0.2,
   frequency: 1,

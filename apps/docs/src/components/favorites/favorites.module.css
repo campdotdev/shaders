@@ -1,10 +1,3 @@
-/* The favorites section, after the Figma mocks: one grid holding the
-   heading and seven cards, four across at full width, with the heading in
-   the first cell so the cards fill the two rows evenly. 96px of space sits
-   above it, 48 from this section and 48 from the hero's, and the section's
-   48px below meets the features section's 48px above to make 96 again.
-   The phone mock tightens the space above to 40px, 16 here and 24 under
-   the hero. */
 .section {
   padding-block: var(--spacing-12);
 }
@@ -21,20 +14,11 @@
   margin-inline: auto;
 }
 
-/* The list's items take the grid's cells directly, so the heading and the
-   cards share one set of columns. The list stays in the accessibility tree
-   as a list of seven, which homepage.spec.ts checks by finding it through
-   its role and the heading's name. */
 .list {
   display: contents;
   list-style: none;
 }
 
-/* The heading sits at the bottom of its cell, level with the bottom of the
-   first row of cards. The mock breaks it as "Add some fun / to your
-   website". At 36px "Add some fun" is about 6.5em wide, "Add some fun to"
-   about 7.7em, and "to your website" about 7.2em, so a greedy wrap inside
-   7.5em breaks it there, and a narrower cell wraps it sooner. */
 .heading {
   align-self: end;
   max-width: 7.5em;
@@ -44,10 +28,6 @@
   text-wrap: wrap;
 }
 
-/* ---- The card ---- */
-
-/* The mock's card is 400 by 300 with the poster 12px inside a 2px border and
-   24px corners. The poster's own 12px corners run parallel to the card's. */
 .card {
   display: block;
   aspect-ratio: 4 / 3;
@@ -57,16 +37,11 @@
   background: var(--bg-muted);
 }
 
-/* The sidebar rows' focus ring (nav-row.module.css). */
 .card:focus-visible {
   outline: var(--border-width-2) solid var(--accent);
   outline-offset: var(--border-width-2);
 }
 
-/* The card's window, which holds the poster and, once the favorite has been
-   hovered or focused, its scene under it. Both cover the window: next/image's
-   fill sets the poster absolute over this box, and .scene does the same for
-   the scene. */
 .window {
   position: relative;
   height: 100%;
@@ -74,17 +49,10 @@
   border-radius: var(--radius-xl);
 }
 
-/* Each card poster is captured at the scene's own size (SCENE_SIZE in
-   favorites-list.tsx), so the poster and the scene cover the window the
-   same way and crop the same edges. */
 .poster {
   object-fit: cover;
 }
 
-/* ---- The live scene ----
-   Mounted under the poster on hover or focus (favorites-list.tsx). Its box
-   is SCENE_SIZE there, centered in the window, and useCoverScale scales it
-   to cover the window, as object-fit does for the poster. */
 .scene {
   position: absolute;
   top: 50%;
@@ -92,42 +60,15 @@
   translate: -50% -50%;
 }
 
-/* The ground under a scene whose demo has no backdrop of its own: the
-   page's --bg, which is --black, #0b0f0d. LED Wall's dot gaps show it on
-   its own page, and scripts/build-posters.sh flattens its poster onto the
-   same color. A demo with a backdrop, such as God Rays, takes that class in
-   place of this one, so the two never compete in the cascade. */
 .ground {
   background: var(--bg);
 }
 
-/* The poster fades once the scene's first frame is on screen. The fade is
-   the short sm one: a scene can change fast from its first frame, as Mesh
-   Gradient's palette does, and a longer fade lets it drift from the poster
-   while both show. Only the fade out transitions: if the renderer is ever
-   rebuilt, the poster is back at once, because the new renderer has
-   nothing on screen yet to fade to. */
 .card:has([data-scene='painted']) .poster {
   opacity: 0;
   transition: opacity var(--fade-sm) var(--ease-out);
 }
 
-/* ---- The card tab ----
-   The strip a hovered or focused favorite's frame cuts into its window
-   (card-tab.tsx), placed as in the mock: on the window's right edge, its
-   foot 16px above the window's bottom, clear of the 12px corner. Its size
-   is the outline's, CARD_TAB_PATH's 24 by 168 CSS pixels, on a window at
-   least 200px tall. Four columns give a 233px window at the grid's full
-   1440px, but under 1328px of site the window drops below 200px and would
-   clip the strip's head, such as the 143px window at a 1024px viewport.
-   There the strip shortens to keep 16px clear at the top, as at the foot,
-   and the outline stretches to fit (card-tab.tsx). It comes after the
-   poster and the scene in the window, so it paints over both. Its slide
-   and its name's fade are Motion's, set inline from card-tab.tsx, and the
-   window's overflow clips the strip while it is out past the edge.
-
-   A device that cannot hover never shows it, behind the site's hover gate,
-   as SHA-178 asks: a tap there goes straight to the component page. */
 .cardTab {
   display: none;
   position: absolute;
@@ -143,8 +84,6 @@
   }
 }
 
-/* The outline, filled with the card's own --bg-muted so it reads as the
-   frame reaching in rather than a shape laid on the picture. */
 .cardTabShape {
   display: block;
   width: 100%;
@@ -152,13 +91,6 @@
   fill: var(--bg-muted);
 }
 
-/* The short name, turned to read bottom to top, centered on the strip's
-   length. Across the strip its center sits 15px from the strip's left,
-   where the mock puts it: toward the window's edge, so the name stays
-   inside the outline where the swell thins toward its ends. A name up to
-   about 60px long fits, and God Rays, the longest, is about 54px. The
-   card is a link, so the name sets its own color rather than taking the
-   link's. */
 .cardTabName {
   position: absolute;
   top: 50%;
@@ -171,23 +103,6 @@
   white-space: nowrap;
 }
 
-/* ---- The reveal ----
-   The first time the grid scrolls into view, its heading fades in, then
-   each card fades in and rises into place, in reading order.
-   favorites-reveal.tsx decides when, by setting data-reveal on the grid:
-   pending while it waits below the viewport, shown once it crosses the
-   reveal line. Only the reveal transitions, so hiding is instant.
-
-   Each item waits --reveal-index steps of the stagger, the heading 0 and
-   the cards 1 to 7 (favorites-list.tsx), so the wave runs about 0.85s:
-   7 steps of 50ms plus one item's 500ms. The heading only fades, so the
-   cards' rise carries the motion. The curve is the site's --ease-out,
-   fast off the mark with a long settle. 500ms is past the --duration-*
-   tokens' 400ms top, which those reserve for toasts and drawers, because
-   this entrance is a page-sized group rather than one small piece of UI.
-   A longer duration or stagger slows the wave, and a longer distance makes
-   the rise read stronger. Under reduced motion none of this applies and
-   the grid is at rest. */
 @media (prefers-reduced-motion: no-preference) {
   .grid {
     --reveal-duration: 500ms;
@@ -212,8 +127,6 @@
   }
 }
 
-/* On a phone the heading is a row of its own above the cards, on one
-   24px line, as the phone mock draws it. */
 @container site (width < 40rem) {
   .heading {
     max-width: none;

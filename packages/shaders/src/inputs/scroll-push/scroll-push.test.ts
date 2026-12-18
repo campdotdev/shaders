@@ -8,11 +8,8 @@ import {
   type TouchPoint,
 } from './scroll-push.js';
 
-// A finger with a fixed id at a client point, in CSS pixels.
 const finger = (x: number, y: number, id = 1): TouchPoint => ({ id, x, y });
 
-// The canvas at a client position, 300 CSS pixels square, so a 30 pixel
-// move is a tenth of the canvas.
 const canvasAt = (left: number, top: number): CanvasRect => ({
   left,
   top,
@@ -20,8 +17,6 @@ const canvasAt = (left: number, top: number): CanvasRect => ({
   height: 300,
 });
 
-// A stroke in canvas units, compared to nine decimal places, since the
-// expected values are written as fractions of the canvas.
 const stroke = (from: [number, number], to: [number, number], presence = 1) => ({
   from: from.map((value) => expect.closeTo(value, 9)),
   to: to.map((value) => expect.closeTo(value, 9)),
@@ -37,7 +32,6 @@ describe('createPushTracker', () => {
 
     push.touchStart({ touches: [touch], changed: [touch] }, canvasAt(0, 100));
     expect(push.getPhase()).toBe('down');
-    // The page scrolls up 30 pixels, and the finger and the canvas move together.
     expect(push.frame(canvasAt(0, 70))).toEqual(stroke([1 / 3, 1 / 3 + 0.1], [1 / 3, 1 / 3]));
   });
 

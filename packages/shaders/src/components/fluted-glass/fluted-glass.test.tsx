@@ -17,9 +17,6 @@ import type { AnimatableProp } from '../../react/hooks/animatable-signal/animata
 import { createSignal } from '../../react/internal/create-signal.js';
 import type { SchedulerClient } from '../../runtime/frame-scheduler/frame-scheduler.js';
 
-// What the Effect asks of the scene, never what the glass looks like. The
-// look is the demo page and its visual spec. A fake context counts what the
-// glass registers on the output stage and how it votes.
 beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', () => 0);
   vi.stubGlobal('cancelAnimationFrame', () => {});
@@ -77,14 +74,12 @@ function makeScene() {
   return { Wrapper, scheduler, resamples, overlays, unregisters };
 }
 
-/** One resample and one color transform, neither removed or registered again. */
 function expectOneOfEach(scene: ReturnType<typeof makeScene>) {
   expect(scene.resamples).toHaveLength(1);
   expect(scene.overlays).toHaveLength(1);
   expect(scene.unregisters).toEqual({ resample: 0, overlay: 0 });
 }
 
-/** A hand-driven animation signal, the shape a MotionValue has. */
 function makeSignal(initial: number) {
   let value = initial;
   const channel = createSignal<number>(() => value);
@@ -99,10 +94,6 @@ function makeSignal(initial: number) {
 }
 
 describe('FlutedGlass', () => {
-  // The public shape: eight optional dials, each a number or an animation
-  // signal, where the cross-section also takes a name for a point on its
-  // dial, plus a highlight color. pnpm typecheck runs this file too, so a
-  // missing export or a narrowed prop fails there as well as here.
   it('takes eight animatable dials and a highlight color from the package root', () => {
     expectTypeOf<CrossSectionName>().toEqualTypeOf<'prism' | 'round' | 'flat'>();
     expectTypeOf<FlutedGlassProps>().toEqualTypeOf<{
@@ -118,8 +109,6 @@ describe('FlutedGlass', () => {
     }>();
   });
 
-  // The resample bends the image and splits its colors, and the color
-  // transform lights the glass.
   it('registers one resample and one color transform, and removes both on unmount', () => {
     const scene = makeScene();
     const { unmount } = render(<FlutedGlass />, { wrapper: scene.Wrapper });
@@ -130,9 +119,6 @@ describe('FlutedGlass', () => {
     expect(scene.unregisters).toEqual({ resample: 1, overlay: 1 });
   });
 
-  // A UV warp samples the image beneath once. The color split reads it three
-  // times, once for each of red, green, and blue, so the glass registers a
-  // resample that calls the sampler beneath it three times per pixel.
   it('samples the image beneath it three times, once per color', () => {
     const scene = makeScene();
     let samples = 0;
@@ -162,8 +148,6 @@ describe('FlutedGlass', () => {
     expect(scene.overlays.length - scene.unregisters.overlay).toBe(1);
   });
 
-  // Every dial rides a stable uniform, so a new value is a uniform write
-  // and a repaint, never a recompile of the output chain.
   it('changes its dials without re-registering either pass', () => {
     const scene = makeScene();
     const { rerender } = render(
@@ -242,8 +226,6 @@ describe('FlutedGlass', () => {
     expectOneOfEach(scene);
   });
 
-  // The color decodes into a uniform, so a new color repaints the glass
-  // without rebuilding the color transform.
   it('changes its highlight color without re-registering either pass', () => {
     const scene = makeScene();
     const { rerender } = render(<FlutedGlass highlightColor="#ffffff" />, {
@@ -259,8 +241,6 @@ describe('FlutedGlass', () => {
     expectOneOfEach(scene);
   });
 
-  // A name is a point on the cross-section dial, not a formula of its own,
-  // so switching names writes the same uniform a number would.
   it('switches cross-section names without re-registering either pass', () => {
     const scene = makeScene();
     const { rerender } = render(<FlutedGlass crossSection="prism" />, {
@@ -276,8 +256,6 @@ describe('FlutedGlass', () => {
     expectOneOfEach(scene);
   });
 
-  // Still glass draws nothing that changes over time, so a scene of still
-  // Sources under it can park.
   it('votes idle and never animated', () => {
     const scene = makeScene();
 
@@ -287,9 +265,6 @@ describe('FlutedGlass', () => {
     expect(scene.scheduler.setIdle).not.toHaveBeenCalledWith(false);
   });
 
-  // Mode 1 only: outside a scene there is no output stage to bend, so the
-  // glass follows its signals without a scheduler to wake and listens to
-  // nothing on the page.
   it('does nothing outside a ShaderScene', () => {
     const addListener = vi.spyOn(window, 'addEventListener');
     const refraction = makeSignal(1);

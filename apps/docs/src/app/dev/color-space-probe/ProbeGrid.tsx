@@ -10,20 +10,9 @@ import { VisualTestPause } from '@/lib/visualTestHooks';
 
 const SPACES: ColorSpace[] = ['linear', 'oklab', 'oklch', 'lch', 'hsl', 'hsv'];
 const ROWS = SPACES.length;
-// Yellow exercises the RED and GREEN channels; blue exercises BLUE — so the
-// endpoint round-trip covers all three. (Red->blue, the old pair, never touched
-// green, which is why the LCH green-coefficient bug slipped past this probe.)
 const YELLOW: [number, number, number] = [1, 1, 0];
 const BLUE: [number, number, number] = [0, 0, 1];
 
-/**
- * Renders one row per color space (bottom row = SPACES[0], since uv().y is
- * bottom-up), each a yellow->blue gradient interpolated in that space via
- * `mixColor`. Uses geometry `uv()`, which spans the full 0..1 on the fullscreen
- * plane once the renderer is correctly sized (see the resize fix). `screenUV`
- * was avoided here because it breaks the docs static-export build. The gradient
- * endpoints double as a round-trip check: mixColor(yellow, blue, 0) === toLinear(fromLinear(yellow)).
- */
 function ProbeMesh() {
   const shaderContext = useShaderContext();
 
@@ -35,7 +24,6 @@ function ProbeMesh() {
     const t = uv().x;
     const row = uv().y.mul(ROWS).floor();
 
-    // Select the row's space via a branchless step chain.
     let gradient = mixColor(yellow, blue, t, 'linear');
 
     SPACES.forEach((space, index) => {

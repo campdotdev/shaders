@@ -9,10 +9,6 @@ async function highlight(source: string, lang: 'tsx' | 'ts' = 'tsx') {
   return highlighter.codeToHtml(source, { lang, theme: CODE_THEME_NAME });
 }
 
-// Shiki folds surrounding whitespace into whichever span comes next, so a
-// token is looked up by its trimmed text rather than by an exact span. A
-// shiki bump that renames a scope fails here rather than quietly turning
-// that role plain.
 function roleOf(html: string, token: string): string | undefined {
   for (const [, role, text] of html.matchAll(
     /<span style="color:var\(--code-([a-z]+)\)">([^<]*)<\/span>/g,

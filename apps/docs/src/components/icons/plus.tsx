@@ -1,10 +1,3 @@
-/**
- * Pixel-style plus from the Figma icon set (component "icons"), the mock's
- * "add a row" glyph. The path is the export's data with its coordinates
- * rounded to two decimals, which is exact to a hundredth of a unit on the
- * 16-unit grid and well below anything visible. The fill is swapped for
- * currentColor so the icon takes its color from the surrounding button.
- */
 import type { SVGProps } from 'react';
 
 export function PlusIcon(props: SVGProps<SVGSVGElement>) {

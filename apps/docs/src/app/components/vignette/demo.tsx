@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * Vignette demo island: the interactive slice of the Vignette page — control
- * store, shader preview, and control panel for the mask's shape (intensity,
- * feather, radius, center) and color mixing. The shared components/[slug]
- * template renders this between its static header and prose sections.
- */
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -44,7 +38,6 @@ function VignetteDemo() {
   );
 }
 
-/** The panel's controls without the panel around them. */
 function VignetteFields() {
   return (
     <>

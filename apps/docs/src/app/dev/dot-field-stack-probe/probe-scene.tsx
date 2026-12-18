@@ -1,17 +1,9 @@
 'use client';
 
-// Stacking probe for DotField: white dots over a bright static gradient in
-// ONE ShaderScene. The space between dots must show the gradient — a
-// DotField that ignores its fragment alpha overwrites the layer beneath and
-// the canvas shows the page background (black) there instead. The paired
-// spec (visual/dot-field-stack.spec.ts) asserts pixel-color fractions, so
-// there is no screenshot baseline to regenerate.
 import { DotField, LinearGradient, ShaderScene } from '@camp-dev/shaders';
 
 import { VisualTestPause } from '@/lib/visualTestHooks';
 
-// Bright warm stops: unmistakable against both the black page background
-// (what shows through where the canvas alpha is 0) and the white dots.
 const BACKGROUND_STOPS = [{ color: 'oklch(0.65 0.2 30)' }, { color: 'oklch(0.8 0.16 90)' }];
 
 export default function ProbeScene() {

@@ -9,9 +9,6 @@ import { ShaderContext } from '../../context/shader-context.js';
 import type { AnimatableSignal } from '../animatable-signal/animatable-signal.js';
 import { useAnimatableSpeed } from './use-animatable-speed.js';
 
-// Drives scheduler ticks by hand: the hook only needs add/remove/
-// requestRender, and a manual tick() lets each test advance time by an
-// exact delta without stubbing requestAnimationFrame.
 class FakeScheduler {
   clients = new Set<SchedulerClient>();
   phaseResetListeners = new Set<(originSeconds: number) => void>();
@@ -56,10 +53,6 @@ const makeWrapper = (scheduler: FakeScheduler) => {
   return Wrapper;
 };
 
-// Same provider as makeWrapper, but nested in <StrictMode> so React
-// double-invokes the integrator effect (mount, cleanup, remount) on test
-// setup, the same way it does in development. This is what proves the
-// scheduler ends up with exactly one accumulator client, not two.
 const makeStrictWrapper = (scheduler: FakeScheduler) => {
   function Wrapper({ children }: { children: ReactNode }) {
     return (
@@ -100,13 +93,9 @@ const phaseOf = (result: { current: unknown }): number =>
 
 describe('useAnimatableSpeed', () => {
   beforeEach(() => {
-    // The reduced-motion scale is a module-global uniform shared across
-    // tests; pin it to full speed unless a test says otherwise.
     getReducedMotionTimeScale().value = 1;
   });
 
-  // All ticks below use frame-scale deltas (<= 0.1s) so they stay under the
-  // MAX_DELTA clamp; the clamp has its own dedicated test.
   it('accumulates speed x delta across ticks', () => {
     const scheduler = new FakeScheduler();
     const { result } = renderHook(() => useAnimatableSpeed(2), {
@@ -129,7 +118,6 @@ describe('useAnimatableSpeed', () => {
     expect(phaseOf(result)).toBeCloseTo(0.1);
 
     rerender({ v: 3 });
-    // The change itself must not move the phase — that is the whole bug.
     expect(phaseOf(result)).toBeCloseTo(0.1);
 
     scheduler.tick(0.1);
@@ -147,7 +135,6 @@ describe('useAnimatableSpeed', () => {
     expect(phaseOf(result)).toBeCloseTo(0.1);
 
     set(2);
-    // A rate change alone moves nothing until time passes.
     expect(phaseOf(result)).toBeCloseTo(0.1);
 
     scheduler.tick(0.1);
@@ -172,7 +159,6 @@ describe('useAnimatableSpeed', () => {
       wrapper: makeWrapper(scheduler),
     });
 
-    // A flush tick after a long park carries the whole idle span as delta.
     scheduler.tick(60);
     expect(phaseOf(result)).toBeCloseTo(0.1);
   });
@@ -226,7 +212,6 @@ describe('useAnimatableSpeed', () => {
     });
 
     scheduler.tick(0.1);
-    // Two accumulators would double-count the same tick and land at 0.2.
     expect(phaseOf(result)).toBeCloseTo(0.1);
     expect(scheduler.clients.size).toBe(1);
   });
@@ -243,7 +228,6 @@ describe('useAnimatableSpeed', () => {
     scheduler.resetPhases();
     expect(phaseOf(result)).toBe(0);
 
-    // The accumulator keeps integrating from the new epoch.
     scheduler.tick(0.05);
     expect(phaseOf(result)).toBeCloseTo(0.05);
   });

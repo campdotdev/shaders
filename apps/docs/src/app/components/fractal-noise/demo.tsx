@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * FractalNoise demo island: the interactive slice of the FractalNoise page —
- * control store, shader preview, and control panel for the layered noise
- * field and palette. The shared components/[slug] template renders this
- * between its static header and prose sections.
- */
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -42,14 +36,6 @@ const STYLE_OPTIONS = [
   { label: 'Veins', value: 'veins' },
 ];
 
-/**
- * The Style select. Picking a style also writes that style's dial defaults
- * into Contrast and Balance, so the panel shows what an uncontrolled
- * <FractalNoise style="..."> renders. Only a pick does: a preset load or a
- * Reset sets the style and the dials together, and keeps the dials it sets.
- * Subscribes to the style leaf only (writing a container path re-renders
- * everything under it — see the demo-store gotcha in docs/agents/docs-site.md).
- */
 function StyleSelect() {
   const style = usePropValue<FractalNoiseStyle>('style');
   const setProp = useSetProp();
@@ -72,7 +58,6 @@ function StyleSelect() {
   );
 }
 
-/** A new palette color clones the last one so the addition is visible. */
 const createStop = (stops: readonly PlainColorStop[]): PlainColorStop => {
   const last = stops[stops.length - 1];
 
@@ -94,7 +79,6 @@ function FractalNoiseDemo() {
   );
 }
 
-/** The panel's controls without the panel around them. */
 function FractalNoiseFields() {
   return (
     <>

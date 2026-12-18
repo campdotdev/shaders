@@ -1,9 +1,3 @@
-/**
- * Reads the library defaults for each stack entry's component, keyed by
- * entry id. props.ts reads the component sources from disk, so this runs only
- * at build, in the composition page and in the golden-file test, and the
- * page hands the result to its island.
- */
 import { slugForComponentName } from '@/content/catalog';
 import { getComponentDefaults } from '@/content/props';
 

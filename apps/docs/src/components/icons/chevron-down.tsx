@@ -1,11 +1,3 @@
-/**
- * Pixel-style chevron from the Figma icon set (component "icons"). The path
- * is the export's data with its coordinates rounded to two decimals, which is
- * exact to a hundredth of a unit on the 16-unit grid and well below anything
- * visible. The fill is swapped for currentColor so the icon takes its color
- * from the surrounding text. Rotate it 180 degrees for the "up" state rather
- * than shipping a second glyph.
- */
 import type { SVGProps } from 'react';
 
 export function ChevronDownIcon(props: SVGProps<SVGSVGElement>) {

@@ -4,9 +4,6 @@ import { LinearGradient, ShaderScene } from '@camp-dev/shaders';
 
 import { VisualTestPause } from '@/lib/visualTestHooks';
 
-// The exact wide-gamut (out-of-sRGB) oklch defaults from the LinearGradient demo;
-// their linear-sRGB channels fall outside [0,1], which crashed the WGSL compile
-// when mixed in HSL/HSV (sRGB-transfer pow on a negative constant).
 const OKLCH_STOPS = [
   { color: 'oklch(0.460 0.238 293.328)', position: 0 },
   { color: 'oklch(0.510 0.245 320)', position: 0.5 },

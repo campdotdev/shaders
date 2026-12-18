@@ -1,14 +1,5 @@
 'use client';
 
-/**
- * Aurora demo island: the interactive slice of the Aurora page — control
- * store, shader preview, and control panel. The shared components/[slug]
- * template renders this between its static header and prose sections, so
- * only this slice ships as client JavaScript. The store provider, the live
- * scene, and the controls are exported on their own too, for a second host
- * that lays out the demo itself with a store of its own: the homepage hero,
- * which turns into this demo as the page scrolls (components/home-hero).
- */
 import dynamic from 'next/dynamic';
 import { type ReactNode, useMemo } from 'react';
 
@@ -43,31 +34,13 @@ import {
 
 const AuroraScene = dynamic(() => import('./scene'), { ssr: false });
 
-/**
- * A fresh control store at Aurora's defaults, created when the provider
- * mounts, so every host starts from INITIAL and shares no state with another.
- */
 export function AuroraControlsProvider({ children }: { children: ReactNode }) {
   const store = useMemo(() => createControlStore<AuroraParams>(INITIAL), []);
 
   return <ControlsProvider store={store}>{children}</ControlsProvider>;
 }
 
-/**
- * Aurora's scene with the nearest store's live params. This is the demo's one
- * whole-object subscriber, kept in a component with nothing under it but the
- * scene, so a slider drag re-renders only the scene, not the host and its
- * unmemoized controls (the demo-store gotcha in docs/agents/docs-site.md).
- * It fills its parent, so the host sizes the box.
- */
-export function LiveAuroraScene({
-  paused,
-  children,
-}: {
-  /** Freezes the scene on its current frame, passed to ShaderScene. */
-  paused?: boolean;
-  children?: ReactNode;
-}) {
+export function LiveAuroraScene({ paused, children }: { paused?: boolean; children?: ReactNode }) {
   const params = useSnapshot<AuroraParams>();
 
   return (
@@ -90,7 +63,6 @@ function AuroraDemo() {
   );
 }
 
-/** The panel's controls without the panel around them. */
 function AuroraFields() {
   return (
     <>

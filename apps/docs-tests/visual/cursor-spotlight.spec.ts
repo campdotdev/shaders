@@ -3,15 +3,8 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { waitForShader } from './helpers';
 
-// CursorSpotlight (SHA-159) lit over its demo's RadialGradient. `pointer=1`
-// tells VisualTestPause to hold the capture until the spec has moved the
-// pointer and the spotlight has settled on it: the light eases its position
-// and presence and then lands exactly on both, so the frame is the same
-// however many frames the settle took.
 const PAGE_URL = '/components/cursor-spotlight?visualTest=1&pointer=1';
 
-// Left of and above center, so the light sits off the gradient's own bright
-// core and reads as a separate highlight. Fractions of the canvas box.
 const POINTER_AT = [0.3, 0.4] as const;
 
 async function openLit(page: Page) {
@@ -42,12 +35,6 @@ test('CursorSpotlight — lit under a still pointer', async ({ page }) => {
   await expect(canvas).toHaveScreenshot('cursor-spotlight-lit.png');
 });
 
-// A regenerated baseline of an unlit frame would pass its own screenshot,
-// so this checks the light is there at all. The default RadialGradient is
-// symmetric about the canvas center, so without the spotlight the pixel
-// under the pointer and its mirror through the center read the same. Lit,
-// the pointer's side reads about 30% brighter at intensity 0.75; 15
-// levels is far below that and far above any precision drift.
 test('CursorSpotlight — brightens under the pointer', async ({ page }) => {
   const canvas = await openLit(page);
   const shot = await canvas.screenshot();

@@ -7,7 +7,6 @@ export interface PaletteMapParams {
 export const MIN_COLORS = 2;
 export const MAX_COLORS = 8;
 
-// Keep in sync with the PaletteMap defaults.
 export const INITIAL: PaletteMapParams = {
   colors: [
     'oklch(0.25 0.06 280)',

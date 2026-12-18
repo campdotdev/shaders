@@ -15,8 +15,6 @@ export default function ConicGradientScene({
   params?: Params;
   children?: ReactNode;
 } = {}) {
-  // colorRamp bakes stop colors and the color-space choice into the compiled
-  // shader, so those changes need a remount rather than a uniform write.
   const remountKey = `${params.colorSpace}-${params.hueInterpolation}-${params.stops
     .map((stop) => `${stop.color}@${stop.position}`)
     .join(',')}`;

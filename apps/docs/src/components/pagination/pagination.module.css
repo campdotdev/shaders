@@ -1,16 +1,8 @@
-/* The foot-of-page prev and next nav. The mock draws the buttons as the
-   page header's Copy React button, so each is the site's boxed text button
-   (text-button.module.css), the one the control panel's Reset uses too. */
-
-/* Previous against the left edge, next against the right. */
 .pagination {
   display: flex;
   justify-content: space-between;
 }
 
-/* The glyph points down; a quarter turn each way gives the left and right
-   arrows, which on the 16-unit pixel grid match the mock's own exports
-   exactly. */
 .chevronPrevious {
   transform: rotate(90deg);
 }

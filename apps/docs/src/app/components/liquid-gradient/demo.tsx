@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * LiquidGradient demo island: the interactive slice of the LiquidGradient
- * page — control store, shader preview, and control panel for the bands,
- * the current that streaks them, mixing, and the color stops. The shared
- * components/[slug] template renders this between its static header and
- * prose sections.
- */
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -49,7 +42,6 @@ function LiquidGradientDemo() {
   );
 }
 
-/** The panel's controls without the panel around them. */
 function LiquidGradientFields() {
   return (
     <>

@@ -1,7 +1,3 @@
-// Unit tests for the mesh pass, through a stub renderer: what the pass asks
-// the renderer to draw and when, never what the texture holds. What it holds
-// is the Ribbon's visual spec. Modelled on the texture pass's tests, which
-// cover the target handling the two passes share.
 import {
   Color,
   HalfFloatType,
@@ -19,17 +15,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { createMeshPass } from './mesh-pass.js';
 
 interface StubOptions {
-  /** WebGL2: whether EXT_color_buffer_float lets it render to float targets. */
   floatTargets?: boolean;
-  /** Whether three has recorded a lost device. */
   deviceLost?: boolean;
 }
 
-/**
- * A WebGL2 renderer with a white, opaque clear color, so a test can see the
- * pass swap it out and put it back. `render` records the target and the
- * clear color it was called under.
- */
 function makeRenderer({ floatTargets = true, deviceLost = false }: StubOptions = {}) {
   let boundTarget: RenderTarget | null = null;
   const clearColor = new Color(1, 1, 1);
@@ -84,9 +73,6 @@ describe('createMeshPass', () => {
     expect(pass.texture?.format).toBe(RGBAFormat);
   });
 
-  // The Ribbon has no way to draw its strands without the pass, so where
-  // the renderer can't draw into floats the pass draws into 8 bits instead
-  // of going inert (ADR 0008).
   it('falls back to an 8-bit target where the renderer cannot draw into floats', () => {
     const pass = createMeshPass(makeRenderer({ floatTargets: false }).renderer, makeOptions());
 
@@ -119,8 +105,6 @@ describe('render', () => {
     expect(renderer.getRenderTarget()).toBeNull();
   });
 
-  // Additive light sums from whatever the target was cleared to, so the
-  // pass clears to nothing whatever clear color the scene uses.
   it('clears to transparent black for its draw, then restores the clear color', () => {
     const { renderer, draws, clearColor } = makeRenderer();
     const pass = createMeshPass(renderer, makeOptions());
@@ -135,7 +119,6 @@ describe('render', () => {
   it('goes inert when a draw throws, without rethrowing, and restores the clear color', () => {
     const { renderer, clearColor, stub } = makeRenderer();
     const pass = createMeshPass(renderer, makeOptions());
-    // The pass target logs a throw with the device intact, as this one is.
     const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     stub.render.mockImplementationOnce(() => {

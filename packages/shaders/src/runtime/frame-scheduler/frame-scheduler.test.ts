@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FrameScheduler } from './frame-scheduler.js';
 
-/** Stubs requestAnimationFrame/cancelAnimationFrame and returns shared state for tests. */
 function setupRafMocks() {
   let rafCallbacks: FrameRequestCallback[] = [];
   let nextRafId = 0;
@@ -22,7 +21,6 @@ function setupRafMocks() {
     vi.unstubAllGlobals();
   });
 
-  /** Drive one frame: invoke every queued rAF callback exactly once. */
   const tickFrame = (now = performance.now()) => {
     const callbacks = rafCallbacks;
 
@@ -64,7 +62,7 @@ describe('FrameScheduler', () => {
 
     scheduler.remove(client);
     tickFrame(16);
-    expect(client).toHaveBeenCalledTimes(1); // unchanged
+    expect(client).toHaveBeenCalledTimes(1);
   });
 
   it('passes the timestamp delta (in seconds) to each client', () => {
@@ -74,8 +72,8 @@ describe('FrameScheduler', () => {
     scheduler.add(client);
     scheduler.start();
 
-    tickFrame(1000); // first frame establishes the baseline
-    tickFrame(1016); // 16ms later
+    tickFrame(1000);
+    tickFrame(1016);
 
     expect(client).toHaveBeenLastCalledWith(expect.objectContaining({ delta: 0.016 }));
   });
@@ -91,7 +89,7 @@ describe('FrameScheduler', () => {
 
     scheduler.pause();
     tickFrame(16);
-    expect(client).toHaveBeenCalledTimes(1); // paused, no call
+    expect(client).toHaveBeenCalledTimes(1);
   });
 
   it('resumes invoking clients after resume()', () => {
@@ -106,9 +104,6 @@ describe('FrameScheduler', () => {
     expect(client).toHaveBeenCalledTimes(1);
   });
 
-  // A paused scene is frozen, so the time it spends paused must not reach
-  // the clients: the first tick after a resume carries no delta, and elapsed
-  // counts only the time the scheduler ran.
   it('leaves the paused gap out of delta and elapsed', () => {
     const scheduler = new FrameScheduler();
     const client = vi.fn();
@@ -129,8 +124,6 @@ describe('FrameScheduler', () => {
     );
   });
 
-  // The pause watcher calls resume() on every visibility change, paused or
-  // not, and a scheduler that is already running must keep its timing.
   it('keeps its timing when resume() runs while not paused', () => {
     const scheduler = new FrameScheduler();
     const client = vi.fn();
@@ -166,8 +159,6 @@ describe('FrameScheduler', () => {
     expect(listener).toHaveBeenCalledTimes(2);
   });
 
-  // A start() that ends a pause is a resume too, so a clock that holds its
-  // time while paused hears of it, and the paused gap stays out of the tick.
   it('resumes, telling pause listeners, when start() runs while paused', () => {
     const scheduler = new FrameScheduler();
     const client = vi.fn();
@@ -203,9 +194,6 @@ describe('FrameScheduler', () => {
     expect(getRafCallbacks().length).toBe(1);
   });
 
-  // A prepare client advances a value the draw reads, so it has to run
-  // first however late it registered. The scene's render client registers
-  // before any child mounts.
   it('runs prepare clients before draw clients, whatever order they registered in', () => {
     const scheduler = new FrameScheduler();
     const calls: string[] = [];
@@ -256,9 +244,9 @@ describe('setIdle (render-on-demand)', () => {
     expect(client).toHaveBeenCalledTimes(2);
 
     scheduler.setIdle(true);
-    tickFrame(32); // final flush tick
+    tickFrame(32);
     expect(client).toHaveBeenCalledTimes(3);
-    tickFrame(48); // no further ticks
+    tickFrame(48);
     expect(client).toHaveBeenCalledTimes(3);
     tickFrame(64);
     expect(client).toHaveBeenCalledTimes(3);
@@ -271,9 +259,9 @@ describe('setIdle (render-on-demand)', () => {
     scheduler.add(client);
     scheduler.start();
     scheduler.setIdle(true);
-    tickFrame(0); // final flush
+    tickFrame(0);
     expect(client).toHaveBeenCalledTimes(1);
-    tickFrame(16); // no tick (idle)
+    tickFrame(16);
     expect(client).toHaveBeenCalledTimes(1);
 
     scheduler.setIdle(false);
@@ -299,7 +287,7 @@ describe('setIdle (render-on-demand)', () => {
     expect(scheduler.requestRender()).toBe(false);
     tickFrame(32);
     expect(client).toHaveBeenCalledTimes(2);
-    tickFrame(48); // back to idle
+    tickFrame(48);
     expect(client).toHaveBeenCalledTimes(2);
   });
 
@@ -320,13 +308,13 @@ describe('setIdle (render-on-demand)', () => {
     expect(client).toHaveBeenCalledTimes(3);
 
     releaseAnimated();
-    tickFrame(48); // final flush after animated vote removed
+    tickFrame(48);
     expect(client).toHaveBeenCalledTimes(4);
-    tickFrame(64); // halted — static vote wins now
+    tickFrame(64);
     expect(client).toHaveBeenCalledTimes(4);
 
     releaseStatic();
-    tickFrame(80); // no more votes → runs again
+    tickFrame(80);
     expect(client).toHaveBeenCalledTimes(5);
   });
 });
@@ -334,8 +322,6 @@ describe('setIdle (render-on-demand)', () => {
 describe('setMaxFPS (frame cap)', () => {
   const { getRafCallbacks, tickFrame } = setupRafMocks();
 
-  // Animation frame timestamps of a 120 Hz display, in milliseconds, from
-  // the given frame number on.
   const at120Hz = (frameNumber: number) => 1000 + (frameNumber * 1000) / 120;
 
   it('runs its clients on every other animation frame at 120 Hz under a 60 cap', () => {
@@ -355,8 +341,6 @@ describe('setMaxFPS (frame cap)', () => {
     ]);
   });
 
-  // With no frame cap a scene draws at the display's refresh rate, and a
-  // value that names no cap behaves the same.
   it.each([undefined, 0, -30, Number.NaN, Number.POSITIVE_INFINITY])(
     'runs its clients on every animation frame with a cap of %s',
     (maxFPS) => {
@@ -372,8 +356,6 @@ describe('setMaxFPS (frame cap)', () => {
     },
   );
 
-  // Timestamps jitter, and some browsers round them to the millisecond, so
-  // a frame a hair under one interval after the last still ticks.
   it('ticks on a frame that arrives a little early', () => {
     const scheduler = new FrameScheduler();
     const client = vi.fn();
@@ -388,9 +370,6 @@ describe('setMaxFPS (frame cap)', () => {
     expect(client).toHaveBeenCalledTimes(3);
   });
 
-  // A cap that does not divide the refresh rate waits for the first frame
-  // after its interval, so a 100 cap at 120 Hz ticks less often than asked
-  // rather than on every frame.
   it('ticks on every other frame at 120 Hz under a 100 cap', () => {
     const scheduler = new FrameScheduler();
     const client = vi.fn();
@@ -407,8 +386,6 @@ describe('setMaxFPS (frame cap)', () => {
     ]);
   });
 
-  // Speed-driven phases add speed x delta each tick, so delta must span the
-  // skipped frames for a capped scene to keep its pace.
   it('measures delta from the last tick, across skipped frames', () => {
     const scheduler = new FrameScheduler();
     const client = vi.fn();
@@ -432,15 +409,15 @@ describe('setMaxFPS (frame cap)', () => {
     scheduler.add(client);
     scheduler.start();
     scheduler.setIdle(true);
-    tickFrame(at120Hz(0)); // the idle flush
+    tickFrame(at120Hz(0));
     expect(client).toHaveBeenCalledTimes(1);
 
     scheduler.requestRender();
-    tickFrame(at120Hz(1)); // too soon after the flush
+    tickFrame(at120Hz(1));
     expect(client).toHaveBeenCalledTimes(1);
     tickFrame(at120Hz(2));
     expect(client).toHaveBeenCalledTimes(2);
-    tickFrame(at120Hz(3)); // parked again
+    tickFrame(at120Hz(3));
     tickFrame(at120Hz(4));
     expect(client).toHaveBeenCalledTimes(2);
   });
@@ -452,7 +429,7 @@ describe('setMaxFPS (frame cap)', () => {
     scheduler.add(client);
     scheduler.start();
     scheduler.setIdle(true);
-    tickFrame(1000); // the idle flush, then the loop parks
+    tickFrame(1000);
     expect(getRafCallbacks()).toHaveLength(0);
 
     scheduler.setMaxFPS(30);
@@ -476,9 +453,6 @@ describe('setMaxFPS (frame cap)', () => {
     expect(client).toHaveBeenCalledTimes(1);
   });
 
-  // The pause watcher can pause and resume within one frame, as a canvas
-  // scrolls out of view and straight back, and that must not let a frame
-  // tick early.
   it('holds the first frame after a short pause to the cap', () => {
     const scheduler = new FrameScheduler();
     const client = vi.fn();
@@ -504,7 +478,7 @@ describe('setMaxFPS (frame cap)', () => {
     scheduler.add(client);
     scheduler.start();
     tickFrame(at120Hz(0));
-    tickFrame(at120Hz(1)); // skipped under the 60 cap
+    tickFrame(at120Hz(1));
 
     scheduler.setMaxFPS(undefined);
     tickFrame(at120Hz(2));
@@ -563,13 +537,10 @@ describe('dispose invariants', () => {
     scheduler.add(client);
     scheduler.start();
     scheduler.dispose();
-    // even if a leftover rAF callback fires, client should not be called
     rafCallbacks.forEach((cb) => cb(performance.now()));
     expect(client).not.toHaveBeenCalled();
   });
 
-  // An Effect's cleanup asks for a frame, and when a whole scene unmounts it
-  // can run after the scene has disposed its scheduler.
   it('queues no frame for a requestRender after dispose', () => {
     const scheduler = new FrameScheduler();
 

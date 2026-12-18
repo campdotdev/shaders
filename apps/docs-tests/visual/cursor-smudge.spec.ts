@@ -1,12 +1,8 @@
-// Exercise the mounted effect through pointer input and the real GPU.
-// The browser clock fixes stroke timing; no displacement-field internals
-// are exposed to the test or used to seed the image.
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { changedPixels } from './helpers';
 
-// ---- Controlled browser input and image comparison
 async function openProbe(page: Page, source = 'LiquidGradient') {
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.goto('/dev/cursor-smudge-probe');
@@ -20,7 +16,6 @@ async function openProbe(page: Page, source = 'LiquidGradient') {
   }
   await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));
   await page.clock.runFor(64);
-  // The HTML monitor overlaps the canvas but is not part of the GPU output.
   await page.addStyleTag({ content: '[data-testid="shaders-monitor"] { visibility: hidden; }' });
 
   return canvas;
@@ -34,11 +29,9 @@ async function swipe(page: Page) {
     await page.mouse.move(box.x + box.width * (0.2 + step * 0.05), box.y + box.height * 0.6);
     await page.clock.runFor(16);
   }
-  // Input is gathered after drawing, so let the last stroke reach the image.
   await page.clock.runFor(32);
 }
 
-// ---- GPU output through the mounted component
 test('CursorSmudge pulls a still LiquidGradient along a swipe', async ({ page }) => {
   const canvas = await openProbe(page);
 
@@ -77,7 +70,6 @@ test('zero decay holds the GPU distortion until recovery or clearing is requeste
   const canvas = await openProbe(page);
   const decay = page.getByRole('slider', { name: 'Decay', exact: true });
 
-  // Keep rendering to prove persistence also holds beside an animated Source.
   await page.getByRole('checkbox', { name: 'Keep drawing for GPU measurement' }).check();
   await decay.press('Home');
   await expect(decay).toHaveAttribute('aria-valuenow', '0');

@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * Swells demo island: the interactive slice of the Swells page, with its
- * control store, shader preview, and control panel for the camera, the swells'
- * shape, the light and the colors it blends, the sheen and haze, the
- * glide, the swells' travel, the parallax sway toward the pointer,
- * and the intro. The shared components/[slug] template renders this
- * between its static header and prose sections.
- */
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -46,7 +38,6 @@ function SwellsDemo() {
   );
 }
 
-/** The panel's controls without the panel around them. */
 function SwellsFields() {
   return (
     <>

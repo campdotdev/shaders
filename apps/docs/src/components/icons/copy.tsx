@@ -1,10 +1,3 @@
-/**
- * Pixel-style copy glyph from the Figma icon set (component "icons"): two
- * overlapping sheets on a 12-unit grid, the size the color picker's copy
- * button draws it at. The path is the export's data, already on whole
- * units. The fill is swapped for currentColor so the icon takes its color
- * from the surrounding button.
- */
 import type { SVGProps } from 'react';
 
 export function CopyIcon(props: SVGProps<SVGSVGElement>) {

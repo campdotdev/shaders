@@ -8,10 +8,6 @@ import type { PrePass, SchedulerTick } from '../../engine.js';
 import { ShaderContext, type ShaderContextValue } from '../../react/context/shader-context.js';
 import { LiquidGradient } from './liquid-gradient.js';
 
-// When LiquidGradient's pre-passes draw, never what the liquid looks like.
-// The look is the demo page and apps/docs-tests/visual/liquid-gradient.spec.ts,
-// which can't tell a texture drawn once from one drawn every frame. A stub
-// renderer stands in for three's, as in aurora.test.tsx.
 beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', () => 0);
   vi.stubGlobal('cancelAnimationFrame', () => {});
@@ -22,11 +18,9 @@ afterEach(() => {
 });
 
 interface StubOptions {
-  /** WebGL2: whether EXT_color_buffer_float lets the renderer draw into float targets. */
   floatTargets?: boolean;
 }
 
-/** A WebGL2 renderer on a device that allows textures 4096 texels a side. */
 function makeRenderer({ floatTargets = true }: StubOptions = {}) {
   let boundTarget: RenderTarget | null = null;
 
@@ -47,10 +41,6 @@ function makeRenderer({ floatTargets = true }: StubOptions = {}) {
   } as unknown as WebGPURenderer;
 }
 
-/**
- * A scene context whose registerPrePass records what LiquidGradient draws
- * before the scene, and whose scheduler ticks only when a test says so.
- */
 function makeScene(renderer: WebGPURenderer) {
   const scene = new Scene();
   const prePasses: PrePass[] = [];
@@ -97,30 +87,24 @@ function makeScene(renderer: WebGPURenderer) {
     );
   }
 
-  /** Advance every scheduler client by one frame of `delta` seconds. */
   const tick = (delta: number) => {
     for (const client of clients) client({ delta, elapsed: delta } as SchedulerTick);
   };
 
-  /** The pre-passes still registered: added and not yet removed. */
   const livePrePasses = () => prePasses.filter((prePass) => !removedPrePasses.includes(prePass));
 
   return { Wrapper, scene, tick, livePrePasses };
 }
 
-/** Run a pre-pass and return the textures it drew into, none if it skipped. */
 function drawPrePass(renderer: WebGPURenderer, prePass: PrePass): Texture[] {
   vi.mocked(renderer.setRenderTarget).mockClear();
   prePass();
 
-  // A draw binds its target, then puts back the one bound before, which is
-  // none here.
   return vi
     .mocked(renderer.setRenderTarget)
     .mock.calls.flatMap(([target]) => (target ? [target.texture] : []));
 }
 
-// Each pass draws into a texture of its own size, which names it.
 const PASS_BY_SIZE: Record<string, string> = {
   '257x257': 'flow',
   '1025x1025': 'paint',
@@ -128,10 +112,6 @@ const PASS_BY_SIZE: Record<string, string> = {
   '1x1': 'average',
 };
 
-/**
- * Run every live pre-pass once, as the first frame does, and name each by
- * the texture it drew.
- */
 function drawFirstFrame(renderer: WebGPURenderer, live: PrePass[]) {
   const passes: Record<string, PrePass> = {};
 
@@ -148,7 +128,6 @@ function drawFirstFrame(renderer: WebGPURenderer, live: PrePass[]) {
   return passes;
 }
 
-/** How many times each named pre-pass draws on one frame. */
 function drawCounts(renderer: WebGPURenderer, passes: Record<string, PrePass>) {
   return Object.fromEntries(
     Object.entries(passes).map(([name, prePass]) => [name, drawPrePass(renderer, prePass).length]),
@@ -156,8 +135,6 @@ function drawCounts(renderer: WebGPURenderer, passes: Record<string, PrePass>) {
 }
 
 describe('LiquidGradient with half-float targets', () => {
-  // Strict Mode mounts, unmounts, and mounts again, so a leaked
-  // registration from the first mount would draw every texture twice.
   it('registers one pre-pass each for the flow, the paint, the ramp, and the average', () => {
     const renderer = makeRenderer();
     const scene = makeScene(renderer);
@@ -178,8 +155,6 @@ describe('LiquidGradient with half-float targets', () => {
     expect(scene.scene.children).toHaveLength(0);
   });
 
-  // Other layers can keep the scene drawing while the liquid holds still,
-  // and each skipped draw saves a render pass.
   it('skips every draw while nothing a texture depends on has changed', () => {
     const renderer = makeRenderer();
     const scene = makeScene(renderer);
@@ -229,8 +204,6 @@ describe('LiquidGradient with half-float targets', () => {
   });
 });
 
-// Without half-float targets every read works its value out inline, so
-// LiquidGradient still draws, only slower.
 describe('LiquidGradient without half-float targets', () => {
   it('registers no pre-pass and still draws its mesh', () => {
     const renderer = makeRenderer({ floatTargets: false });

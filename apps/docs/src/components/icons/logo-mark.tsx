@@ -1,11 +1,3 @@
-/**
- * The Shaders logo mark from the Figma file (component "logo/mark"): five
- * lime bars stacked in a slight twist. The viewBox is the export's own
- * 24 by 25.83 box, so the mark keeps its proportions at any rendered size.
- * Coordinates are the export's data rounded to two decimals, which is exact
- * to a hundredth of a unit and well below anything visible. The fill is
- * currentColor so the link that wraps it decides the color.
- */
 import type { SVGProps } from 'react';
 
 export function LogoMark(props: SVGProps<SVGSVGElement>) {

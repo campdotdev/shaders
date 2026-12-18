@@ -24,8 +24,6 @@ describe('extrudeStrand', () => {
     expect(node.position).toBeDefined();
   });
 
-  // The tangent comes from the points just before and just after the vertex,
-  // and the vertex sits on the point between them.
   it('evaluates the path at three points along the strand', () => {
     const path = vi.fn(wave);
 

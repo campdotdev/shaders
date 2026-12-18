@@ -12,7 +12,7 @@ describe('bundlePoster', () => {
     const result = await bundlePoster({
       from: `${FIXTURE_DIR}trivial.tsx`,
       exportName: 'default',
-      projectRoot: new URL('../../', import.meta.url).pathname, // shaders-cli's own root, has react installed
+      projectRoot: new URL('../../', import.meta.url).pathname,
     });
 
     expect(result.js).toContain('hello');
@@ -30,12 +30,7 @@ describe('bundlePoster', () => {
   });
 });
 
-// A docs scene can draw a photo, such as FlutedGlass's demo, and the poster
-// server has no route for image files. The bundle carries each imported
-// image inline as a data URL instead.
 describe('bundlePoster — image imports', () => {
-  // Binary, as an image is: a PNG's signature. esbuild writes text-like
-  // bytes percent-encoded rather than as base64.
   const imageBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff]);
   let dir: string;
 
@@ -70,10 +65,6 @@ describe('bundlePoster — image imports', () => {
   );
 });
 
-// A docs scene imports `@camp-dev/shaders` through its tsconfig's path
-// mapping, so it gets the package's source. The harness has to land on that
-// same copy of the engine, or its paused policy pauses a copy the scene never
-// reads.
 describe('bundlePoster — one engine', () => {
   let dir: string;
 
@@ -112,12 +103,8 @@ describe('bundlePoster — one engine', () => {
   });
 });
 
-// The workspace's @camp-dev/shaders. esbuild follows the source maps in its
-// dist, so a bundled copy of the package shows up as files under src/ here.
 const SHADERS_PACKAGE_DIR = new URL('../../../shaders/', import.meta.url).pathname;
 
-// The modules in a bundle, read from the inline source map bundlePoster
-// writes. Each path is relative to the project root.
 function bundledSources(js: string): string[] {
   const prefix = '//# sourceMappingURL=data:application/json;base64,';
   const line = js.split('\n').find((candidate) => candidate.startsWith(prefix));

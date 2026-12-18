@@ -25,11 +25,6 @@ import type { ResizeValue } from '../../react/hooks/use-resize/use-resize.js';
 import { createSignal } from '../../react/internal/create-signal.js';
 import type { SchedulerClient } from '../../runtime/frame-scheduler/frame-scheduler.js';
 
-// What the Effect asks of the scene, never what the shimmer looks like. The
-// look is the demo page. A fake context counts what HeatShimmer registers on
-// the output stage and how it votes. A stub renderer stands in for three's,
-// the way the Aurora tests do: the shift texture's pass only binds its
-// target and draws a quad into it.
 beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', () => 0);
   vi.stubGlobal('cancelAnimationFrame', () => {});
@@ -39,10 +34,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/**
- * A WebGPU renderer at pixel ratio 2, on a device that allows textures 8192
- * texels a side, that remembers which target is bound.
- */
 function makeRenderer() {
   let boundTarget: RenderTarget | null = null;
 
@@ -58,11 +49,6 @@ function makeRenderer() {
   } as unknown as WebGPURenderer;
 }
 
-/**
- * A scene context whose canvas starts at 800 by 400 CSS pixels and can be
- * resized by hand. It records every resample, color transform, and pre-pass
- * HeatShimmer registers, and every one it removes.
- */
 function makeScene() {
   const clients: SchedulerClient[] = [];
   const resamples: Resample[] = [];
@@ -132,10 +118,8 @@ function makeScene() {
     for (const listener of sizeListeners) listener(next);
   };
 
-  /** The pre-passes still registered: added and not yet removed. */
   const livePrePasses = () => prePasses.filter((prePass) => !removedPrePasses.includes(prePass));
 
-  /** Run every scheduler client once, as one frame of `delta` seconds. */
   const tick = (delta: number) => {
     for (const client of [...clients]) client({ delta, elapsed: 0, now: 0 });
   };
@@ -154,7 +138,6 @@ function makeScene() {
   };
 }
 
-/** Run a pre-pass and return the texture it drew into. */
 function drawPrePass(renderer: WebGPURenderer, prePass: PrePass) {
   vi.mocked(renderer.setRenderTarget).mockClear();
   prePass();
@@ -165,7 +148,6 @@ function drawPrePass(renderer: WebGPURenderer, prePass: PrePass) {
   return target.texture;
 }
 
-/** The one live pre-pass, which the test fails without. */
 function onlyPrePass(scene: ReturnType<typeof makeScene>) {
   const live = scene.livePrePasses();
 
@@ -174,10 +156,6 @@ function onlyPrePass(scene: ReturnType<typeof makeScene>) {
   return live[0]!;
 }
 
-/**
- * One resample, no color transform, and one pre-pass, none of them removed
- * or registered again.
- */
 function expectStableRegistrations(scene: ReturnType<typeof makeScene>) {
   expect(scene.resamples).toHaveLength(1);
   expect(scene.overlays).toHaveLength(0);
@@ -186,7 +164,6 @@ function expectStableRegistrations(scene: ReturnType<typeof makeScene>) {
   expect(scene.livePrePasses()).toHaveLength(1);
 }
 
-/** A hand-driven animation signal, the shape a MotionValue has. */
 function makeSignal(initial: number) {
   let value = initial;
   const channel = createSignal<number>(() => value);
@@ -201,9 +178,6 @@ function makeSignal(initial: number) {
 }
 
 describe('HeatShimmer', () => {
-  // The public shape: three animatable dials for the shimmer, and the
-  // band's toggle and its three animatable dials. pnpm typecheck runs this
-  // file too, so a missing export or a narrowed prop fails there as well.
   it('takes the shimmer and the band from the package root', () => {
     expectTypeOf<HeatShimmerProps>().toEqualTypeOf<{
       strength?: AnimatableProp<number>;
@@ -216,8 +190,6 @@ describe('HeatShimmer', () => {
     }>();
   });
 
-  // A UV warp and nothing else: it moves where the image beneath is
-  // sampled, and adds no light or color of its own.
   it('registers one resample and no color transform, and removes it on unmount', () => {
     const scene = makeScene();
     const { unmount } = render(<HeatShimmer />, { wrapper: scene.Wrapper });
@@ -228,8 +200,6 @@ describe('HeatShimmer', () => {
     expect(scene.unregisters).toEqual({ resample: 1, overlay: 0 });
   });
 
-  // A UV warp samples the image beneath once, at the moved coordinate. A
-  // second read would multiply the cost of every resample beneath it.
   it('samples the image beneath it once', () => {
     const scene = makeScene();
     let samples = 0;
@@ -259,8 +229,6 @@ describe('HeatShimmer', () => {
     expect(scene.overlays).toHaveLength(0);
   });
 
-  // Every dial rides a stable uniform, so a new value is a uniform write
-  // and a repaint, never a recompile of the output chain.
   it('changes its dials without registering again', () => {
     const scene = makeScene();
     const { rerender } = render(<HeatShimmer scale={12} strength={0.5} />, {
@@ -274,9 +242,6 @@ describe('HeatShimmer', () => {
     expect(scene.scheduler.requestRender).toHaveBeenCalled();
   });
 
-  // Speed feeds a clock the CPU sums each frame, so a new speed, a speed
-  // signal's tick, and a frame of the clock all leave the registrations as
-  // they were.
   it('changes its speed without registering again', () => {
     const scene = makeScene();
     const speed = makeSignal(1);
@@ -310,8 +275,6 @@ describe('HeatShimmer', () => {
     expectStableRegistrations(scene);
   });
 
-  // `band` writes a uniform that blends between the whole canvas and the
-  // band's mask, so switching it on and off never builds a new warp.
   it('toggles the band without registering again, and repaints', () => {
     const scene = makeScene();
     const { rerender } = render(<HeatShimmer />, { wrapper: scene.Wrapper });
@@ -344,9 +307,6 @@ describe('HeatShimmer', () => {
     expectStableRegistrations(scene);
   });
 
-  // The clock moves the shimmer at its defaults, so it keeps the scene
-  // drawing. ./idle.test.ts covers every case of the vote, and these two
-  // check that the wrapper casts it.
   it('votes animated at its defaults', () => {
     const scene = makeScene();
 
@@ -356,8 +316,6 @@ describe('HeatShimmer', () => {
     expect(scene.scheduler.setIdle).not.toHaveBeenCalledWith(true);
   });
 
-  // With nothing to move, or no clock to move it, a scene of still Sources
-  // under it can park.
   it('votes idle at a strength of 0 or a speed of 0', () => {
     const offScene = makeScene();
 
@@ -372,8 +330,6 @@ describe('HeatShimmer', () => {
     expect(stillScene.scheduler.setIdle).not.toHaveBeenCalledWith(false);
   });
 
-  // Mode 1 only: outside a scene there is no output stage to warp, so the
-  // shimmer follows its signals without a scheduler to wake.
   it('does nothing outside a ShaderScene', () => {
     const strength = makeSignal(0.5);
 
@@ -383,11 +339,7 @@ describe('HeatShimmer', () => {
   });
 });
 
-// The two noise reads run once per texel of a small texture, drawn before
-// the scene each frame, and each pixel reads one texel.
 describe('HeatShimmer shift texture', () => {
-  // Strict Mode mounts, unmounts, and mounts again, so a leaked
-  // registration from the first mount would draw a second texture each frame.
   it('draws the shift in one pre-pass, into an 8-bit four-channel texture it filters', () => {
     const scene = makeScene();
     const { unmount } = render(
@@ -406,8 +358,6 @@ describe('HeatShimmer shift texture', () => {
     expect(scene.livePrePasses()).toHaveLength(0);
   });
 
-  // One texel covers 4 by 4 device pixels: the canvas's CSS size times the
-  // renderer's pixel ratio, over 4 on each side.
   it('sizes the texture to a quarter of the canvas in device pixels on each side', () => {
     const scene = makeScene();
 
@@ -417,9 +367,6 @@ describe('HeatShimmer shift texture', () => {
     expect([shift.image.width, shift.image.height]).toEqual([400, 200]);
   });
 
-  // The texture keeps its object through a resize, so the warp stays bound
-  // to it. A parked scene would otherwise keep the old frame (the
-  // bare-uniform-write gotcha in docs/agents/tsl.md).
   it('follows a resize without registering again, and asks for a frame', () => {
     const scene = makeScene();
 
@@ -437,8 +384,6 @@ describe('HeatShimmer shift texture', () => {
     expectStableRegistrations(scene);
   });
 
-  // A collapsed canvas reports a size of 0, and a texture needs at least one
-  // texel a side.
   it('keeps at least one texel a side on a collapsed canvas', () => {
     const scene = makeScene();
 

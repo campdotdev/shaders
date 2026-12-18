@@ -1,10 +1,5 @@
 'use client';
 
-// Hand-written scene that proves composition 1's direction, "Reeded glass"
-// (SHA-292): slow color behind fluted glass, with the pointer pulling the
-// color. SHA-300 lifted it into compositions/reeded-glass/composition.ts.
-// The frame keeps the homepage hero's 1636 by 696 CSS pixel proportions, the
-// size the Gallery's GPU budget is measured at.
 import { useState } from 'react';
 
 import {
@@ -21,8 +16,6 @@ import {
   type VignetteProps,
 } from '@camp-dev/shaders';
 
-// Shaped like a composition document's stack and presets, keyed by entry id,
-// so the assembly ticket can lift these values straight into one.
 interface StackProps {
   gradient: LiquidGradientProps;
   smudge: CursorSmudgeProps;
@@ -36,12 +29,7 @@ interface Preset {
   props: { [Id in keyof StackProps]?: Partial<StackProps[Id]> };
 }
 
-// ---------------------------------------------
-// The stack's props
-// ---------------------------------------------
-// The Default look. Each preset below overrides some of these.
 const STACK_PROPS: StackProps = {
-  // Plum to rose to apricot: 60° of hue, with depth carried by lightness.
   gradient: {
     angle: 20,
     speed: 0.12,
@@ -52,25 +40,17 @@ const STACK_PROPS: StackProps = {
     ],
     swirl: 1.1,
   },
-  // A slightly wider, weaker brush than the default (radius and pull in canvas
-  // heights), which also eases back a little slower.
   smudge: { decay: 0.35, radius: 0.2, strength: 0.1 },
-  // Flutes widened from 30 to 44 CSS px for a hero-sized canvas, with a little
-  // more color fringing, wall highlight, and groove shadow than the defaults.
   glass: { dispersion: 0.25, fluteWidth: 44, highlight: 0.2, shadow: 0.25 },
   grain: { intensity: 0.06 },
   vignette: { intensity: 0.35 },
 };
 
-// ---------------------------------------------
-// Presets
-// ---------------------------------------------
 const DEFAULT_PRESET: Preset = { name: 'Default', props: {} };
 
 const PRESETS: Preset[] = [
   DEFAULT_PRESET,
   {
-    // Cool, wide, soft panes: bottle glass worn smooth.
     name: 'Sea glass',
     props: {
       gradient: {
@@ -85,7 +65,6 @@ const PRESETS: Preset[] = [
     },
   },
   {
-    // Hot and sharp: narrow prism ribs that split the color hard.
     name: 'Ember',
     props: {
       gradient: {
@@ -102,7 +81,6 @@ const PRESETS: Preset[] = [
     },
   },
   {
-    // Near-neutral and slow: horizontal flat-topped ribs over smoke.
     name: 'Graphite',
     props: {
       gradient: {
@@ -119,8 +97,6 @@ const PRESETS: Preset[] = [
   },
 ];
 
-// Loading a preset starts from the stack's props and applies its override, the
-// rule composition presets follow, so every preset is complete.
 const resolve = ({ props }: Preset): StackProps => ({
   gradient: { ...STACK_PROPS.gradient, ...props.gradient },
   smudge: { ...STACK_PROPS.smudge, ...props.smudge },
@@ -129,9 +105,6 @@ const resolve = ({ props }: Preset): StackProps => ({
   vignette: { ...STACK_PROPS.vignette, ...props.vignette },
 });
 
-// ---------------------------------------------
-// Scene
-// ---------------------------------------------
 export default function RoughScene() {
   const [preset, setPreset] = useState(DEFAULT_PRESET);
   const { gradient, smudge, glass, grain, vignette } = resolve(preset);

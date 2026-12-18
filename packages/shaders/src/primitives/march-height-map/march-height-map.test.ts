@@ -30,8 +30,6 @@ describe('marchHeightMap', () => {
     expect(march.hit).toBeDefined();
   });
 
-  // A uniform node's generic doesn't fit ShaderNodeObject<Node> (TSLNode's
-  // JSDoc says why), so this fails pnpm typecheck if the ray narrows again.
   it('accepts a ray from vector uniforms', () => {
     const march = marchHeightMap(
       { origin: uniform(new Vector3(0, 1, 0)), direction: uniform(new Vector3(0, 0, 1)) },
@@ -62,9 +60,6 @@ describe('marchHeightMap', () => {
     expect(nodes.normal).toBeDefined();
   });
 
-  // The step count becomes a literal loop bound in the shader. WebGL2 needs
-  // it to be a whole number fixed at build time, so anything else throws
-  // here instead of failing to compile on the GPU.
   it.each([0, -4, 2.5, Number.NaN, Number.POSITIVE_INFINITY])(
     'throws on a step count of %s',
     (steps) => {

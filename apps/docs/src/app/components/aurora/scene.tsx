@@ -15,10 +15,6 @@ export default function AuroraScene({
 }: {
   params?: AuroraParams;
   children?: ReactNode;
-  /**
-   * Freezes the scene on its current frame, passed to ShaderScene. The
-   * homepage hero pauses it while a favorite plays (home-hero/hero-pause.ts).
-   */
   paused?: boolean;
 } = {}) {
   const stops: ColorStop[] = params.stops.map((stop) => ({

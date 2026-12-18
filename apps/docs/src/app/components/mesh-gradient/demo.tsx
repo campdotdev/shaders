@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * MeshGradient demo island: the interactive slice of the MeshGradient page —
- * control store, shader preview, and control panel for motion, palette
- * cycling, and the two four-color palettes the gradient crossfades between.
- * The shared components/[slug] template renders this between its static
- * header and prose sections.
- */
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -31,7 +24,6 @@ import { INITIAL, PALETTE_SIZE, type Params } from './params';
 
 const MeshGradientScene = dynamic(() => import('./scene'), { ssr: false });
 
-/** A new palette color clones the last one in its list so the addition is visible. */
 const createColor = (colors: readonly string[]): string =>
   colors[colors.length - 1] ?? 'oklch(0.6 0.15 250)';
 
@@ -50,7 +42,6 @@ function MeshGradientDemo() {
   );
 }
 
-/** The panel's controls without the panel around them. */
 function MeshGradientFields() {
   return (
     <>

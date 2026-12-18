@@ -1,9 +1,3 @@
-/**
- * Pixel-style GitHub glyph from the Figma icon set (component "icons"), on
- * the same 24-unit grid the site header draws it at. The path is the
- * export's data, which is already on whole units. The fill is swapped for
- * currentColor so the icon takes its color from the surrounding link.
- */
 import type { SVGProps } from 'react';
 
 export function GitHubIcon(props: SVGProps<SVGSVGElement>) {

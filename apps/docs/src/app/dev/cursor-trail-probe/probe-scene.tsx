@@ -1,9 +1,5 @@
 'use client';
 
-// One scene for CursorTrail phase reviews, at the homepage hero's 1636 by
-// 696 CSS pixel proportions, the size composition 2 is measured at. The
-// sources show the trail over a flat field and over a dark LED wall, where
-// each cell reads one heat value.
 import { useMemo, useState } from 'react';
 
 import {
@@ -26,7 +22,6 @@ import {
 
 import { MotionPolicyPicker } from '../motion-policy-picker';
 
-// ---- Probe settings
 interface ProbeParams {
   radius: number;
   intensity: number;
@@ -47,7 +42,6 @@ const INITIAL: ProbeParams = {
   smoothing: 0.05,
 };
 
-// A dark blue-gray ramp, so added light shows at every point.
 const DARK_STOPS = [{ color: 'oklch(0.18 0.03 260)' }, { color: 'oklch(0.28 0.05 250)' }];
 
 function LiveScene({ paused }: { paused: boolean }) {
@@ -72,7 +66,6 @@ function LiveScene({ paused }: { paused: boolean }) {
   );
 }
 
-// ---- Effect controls
 function Controls() {
   return (
     <ControlPanel>
@@ -103,7 +96,6 @@ function Controls() {
   );
 }
 
-// ---- Review layout and scene policies
 export default function ProbeScene() {
   const store = useMemo(() => createControlStore<ProbeParams>(INITIAL), []);
   const [paused, setPaused] = useState(false);

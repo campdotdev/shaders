@@ -1,9 +1,6 @@
 import { ScrollArea } from '@/components/scroll-area/scroll-area';
 import type { DocsHeading } from '@/content/types';
 
-// The guide pages' "On this page" list, sticky beside the article. The
-// nav's height cap flows into the shared ScrollArea, which scrolls the list
-// once it outgrows the viewport.
 export function TableOfContents({ headings }: { headings: DocsHeading[] }) {
   if (headings.length === 0) return null;
 

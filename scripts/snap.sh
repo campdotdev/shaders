@@ -31,18 +31,10 @@ echo "==> Linux baseline (Docker)"
 PLAYWRIGHT_VERSION=$(node -p \
   "require('./apps/docs-tests/node_modules/@playwright/test/package.json').version")
 
-# Read the pnpm spec ("pnpm@x.y.z") from the root packageManager field so the
-# container always runs the same pnpm the repo pins — a hardcoded copy here
-# drifted behind a packageManager bump once already.
 PNPM_SPEC=$(node -p "require('./package.json').packageManager")
 
 IMAGE="mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-jammy"
 
-# Force amd64 so locally-generated "linux" baselines match CI (ubuntu-latest =
-# amd64). Without this, Docker on Apple Silicon transparently pulls the arm64
-# variant of the multi-arch image, and the resulting Chromium/SwiftShader pixels
-# drift from CI just enough to push noise-heavy shaders (grain) past the
-# 0.02 maxDiffPixelRatio threshold.
 PLATFORM_FLAG=(--platform linux/amd64)
 docker pull "${PLATFORM_FLAG[@]}" "$IMAGE"
 
@@ -52,10 +44,6 @@ for arg in "${PW_ARGS[@]}"; do
   PW_ARGS_INNER+=" $(printf %q "$arg")"
 done
 
-# Mask every node_modules with an anonymous volume so the container's Linux
-# install does not overwrite the host's darwin-arm64 binaries (e.g. pagefind,
-# esbuild). Without this, the next host-side `pnpm snap` fails because the
-# .pnpm store ends up populated with the wrong-platform binaries.
 NM_MOUNTS=(-v /work/node_modules)
 for dir in apps/docs apps/docs-tests packages/shaders \
            packages/shaders-cli tooling/tsconfig; do

@@ -13,10 +13,6 @@ const CONTENT_ROOT = path.join(process.cwd(), 'content', 'docs');
 async function walkMdx(dir: string): Promise<string[]> {
   const entries = await fs.readdir(dir, { withFileTypes: true });
 
-  // Subdirectories walk independently, so descend into all of them together
-  // instead of one at a time. Each entry maps to its list of .mdx paths
-  // (empty for skips), and flat() stitches them back in readdir order —
-  // though callers sort by frontmatter anyway, so order carries no meaning.
   const nested = await Promise.all(
     entries.map(async (entry) => {
       if (entry.name.startsWith('_')) return [];
@@ -51,8 +47,6 @@ export const getMdxDocsPages = cache(async (): Promise<DocsPage[]> => {
     throw caughtError;
   }
 
-  // Every page parses independently, so read them all concurrently; the
-  // sort below is what establishes page order, not the read order.
   const pages: DocsPage[] = await Promise.all(
     files.map(async (filePath) => {
       const raw = await fs.readFile(filePath, 'utf8');

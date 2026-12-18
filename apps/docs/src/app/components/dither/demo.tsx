@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * Dither demo island: the interactive slice of the Dither page — control
- * store, shader preview, and control panel for the threshold pattern, cell
- * size, and quantization levels. The shared components/[slug] template
- * renders this between its static header and prose sections.
- */
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -37,11 +31,6 @@ const PATTERN_OPTIONS = [
   { label: 'Gradient noise', value: 'gradient-noise' },
 ] as const;
 
-/**
- * Reads the live params and renders the scene. Split out from the island so
- * it subscribes to the store on its own — the island component itself never
- * re-renders during a drag, only this and the moved control do.
- */
 function DitherDemo() {
   const params = useSnapshot<DitherParams>();
 
@@ -57,7 +46,6 @@ function DitherDemo() {
   );
 }
 
-/** The panel's controls without the panel around them. */
 function DitherFields() {
   return (
     <>

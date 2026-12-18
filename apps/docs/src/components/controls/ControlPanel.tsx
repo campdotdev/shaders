@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * The panel shell: the title row with its Reset button, then whatever
- * controls the page puts inside it. Demo pages keep the "Shader Controls"
- * title, and a composition's page titles its panel "Customize". The title
- * also names the panel's group for a screen reader.
- */
 import { type ReactNode, useId } from 'react';
 
 import { ResetIcon } from '@/components/icons/reset';

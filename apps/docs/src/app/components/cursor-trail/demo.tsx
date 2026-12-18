@@ -1,7 +1,5 @@
 'use client';
 
-// The interactive part of the Cursor Trail page owns its control store.
-// The scene loads in the browser because three's renderer cannot run in SSR.
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -22,8 +20,6 @@ import { type CursorTrailParams, INITIAL } from './params';
 
 const CursorTrailScene = dynamic(() => import('./scene'), { ssr: false });
 
-// ---- Live preview
-// Only this subscriber and the changed control rerender during a slider drag.
 function CursorTrailDemo() {
   const params = useSnapshot<CursorTrailParams>();
 
@@ -39,8 +35,6 @@ function CursorTrailDemo() {
   );
 }
 
-// ---- Controls and page layout
-/** The panel's controls without the panel around them. */
 function CursorTrailFields() {
   return (
     <>

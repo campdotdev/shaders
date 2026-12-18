@@ -1,36 +1,18 @@
 'use client';
 
-// Records what scroll push did with each touch on the probe's top scene, for
-// the device report (SHA-225). It only watches: it reads the scene's shared
-// cursor Input once per frame, after the Input has worked out the push, and
-// listens passively for where each contact starts, on the canvas, and for
-// second fingers and lifts, on the window.
 import { useEffect, useRef } from 'react';
 
 import { useShaderContext } from '@camp-dev/shaders';
 
-/**
- * - `idle`: no contact.
- * - `down`: one finger down on the canvas.
- * - `fling`: the finger lifted and the push runs on until the page stops.
- * - `pinch`: a second finger came down.
- */
 export type PushPhase = 'idle' | 'down' | 'fling' | 'pinch';
 
-/** What one contact did, from its first finger down until the push settled. */
 export interface PushContactRecord {
   index: number;
-  /** Each phase the contact entered, in ms from the first touch. */
   phases: Array<{ phase: PushPhase; at: number }>;
-  /** How far the canvas moved on screen while the finger was down, in CSS pixels. */
   travelDown: number;
-  /** How far the canvas moved on screen during the fling, in CSS pixels. */
   travelFling: number;
-  /** Frames that pushed with the brush on the canvas. */
   pushFrames: number;
-  /** The longest push in one frame, in CSS pixels. */
   maxPush: number;
-  /** How far the brush moved across the canvas in push frames, summed, in CSS pixels. */
   fingerDrift: number;
   pointerCancel: boolean;
 }
@@ -38,7 +20,6 @@ export interface PushContactRecord {
 interface PushRecorderProps {
   onPhaseChange: (phase: PushPhase) => void;
   onContact: (record: PushContactRecord) => void;
-  /** Called with each push start and push end the Input reports (SHA-229). */
   onInputPush: (event: 'start' | 'end') => void;
 }
 
@@ -70,8 +51,6 @@ export function PushRecorder({ onPhaseChange, onContact, onInputPush }: PushReco
     const canvas = shaderContext?.renderer.three.domElement;
 
     if (!shaderContext || !(canvas instanceof HTMLCanvasElement)) return undefined;
-    // Asking for the Input here creates it if no effect has yet, and with
-    // it the scene's tick for it, which then runs ahead of this recorder.
     const input = shaderContext.getCursorInput();
     const { scheduler } = shaderContext;
 
@@ -99,23 +78,16 @@ export function PushRecorder({ onPhaseChange, onContact, onInputPush }: PushReco
       startTime = performance.now();
     };
 
-    // --- Contact boundaries, from passive touch listeners -------------------
     const handleTouchStart = (event: TouchEvent) => {
-      // A lone finger during a fling stops the page and starts a new
-      // contact, as it does in the Input.
       if (event.touches.length === 1 && phase === 'fling') close();
       if (!record) open();
       enter(event.touches.length > 1 ? 'pinch' : 'down');
     };
 
-    // A second finger that lands off the canvas sends the canvas no
-    // touchstart, so the window watches for it, as the Input does.
     const handleAnyTouchStart = (event: TouchEvent) => {
       if (event.touches.length > 1 && phase === 'down') enter('pinch');
     };
 
-    // On the window, because a finger's touchend goes where it landed, and
-    // the last finger to lift may have landed off the canvas.
     const handleTouchEnd = (event: TouchEvent) => {
       if (event.touches.length > 0) return;
       if (phase === 'down') enter('fling');
@@ -126,7 +98,6 @@ export function PushRecorder({ onPhaseChange, onContact, onInputPush }: PushReco
       if (event.pointerType === 'touch' && record) record.pointerCancel = true;
     };
 
-    // --- One frame: read the canvas and the Input's push --------------------
     const recordFrame = () => {
       const rect = canvas.getBoundingClientRect();
       const canvasX = previousRect ? rect.left - previousRect.left : 0;
@@ -139,9 +110,6 @@ export function PushRecorder({ onPhaseChange, onContact, onInputPush }: PushReco
       if (phase === 'down') record.travelDown += travel;
       if (phase === 'fling') record.travelFling += travel;
 
-      // The push, split into the canvas's movement and the finger's drift
-      // across the canvas. During a plain vertical scroll the finger is
-      // pinned to the canvas, so a large drift there is jitter.
       const push = input.getPush();
 
       if (push && push.presence > 0) {
@@ -161,8 +129,6 @@ export function PushRecorder({ onPhaseChange, onContact, onInputPush }: PushReco
     window.addEventListener('touchcancel', handleTouchEnd, { passive: true });
     canvas.addEventListener('pointercancel', handlePointerCancel);
     scheduler.add(recordFrame);
-    // The Input's own account of each contact, which the page shows as a
-    // count so a tester can see every start get its end.
     const stopWatchingStart = input.onPushStart(() => onInputPushRef.current('start'));
     const stopWatchingEnd = input.onPushEnd(() => onInputPushRef.current('end'));
 

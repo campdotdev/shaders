@@ -1,10 +1,3 @@
-/**
- * API Reference rows for a component page: one accordion row per prop showing
- * the name, a one-line default, and the type, expanding to the full
- * description plus the type and default as code. Rows come from
- * content/props.ts, which extracts them from the registry wrapper at build
- * time. Layout follows the Figma "api section" mock.
- */
 import { Accordion } from '@base-ui/react/accordion';
 
 import { CodeBlock } from '@/components/code-block/code-block';
@@ -66,17 +59,12 @@ export function PropsTable({ rows }: PropsTableProps) {
   );
 }
 
-// JSDoc marks code spans with backticks; render them as <code> so `center`
-// and `oklch()` read as identifiers rather than punctuation.
 function Description({ text }: { text: string }) {
   return splitInlineCode(text).map((segment, index) =>
     segment.code ? <code key={index}>{segment.text}</code> : segment.text,
   );
 }
 
-// The collapsed row shows the default only when it fits on one line. A large
-// default (a stops array) gets a bracket hint so the reader knows to expand,
-// and a prop with no default gets a dash with no chip around it.
 function DefaultSummary({ row }: { row: PropRow }) {
   if (row.defaultSummary !== undefined) return <code>{row.defaultSummary}</code>;
   if (row.defaultValue !== undefined) return <code>[…]</code>;

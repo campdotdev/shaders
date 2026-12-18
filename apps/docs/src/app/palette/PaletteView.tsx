@@ -24,12 +24,9 @@ const {
   magenta: magentaOklch,
 } = paletteOklch;
 
-// ───────────────────────── Accent data ─────────────────────────
-
 interface AccentEntry {
   name: string;
   angle: number;
-  /** Twelve steps, darkest first, in their wide-gamut oklch form. */
   oklch: readonly string[];
 }
 
@@ -48,33 +45,19 @@ const ACCENTS: AccentEntry[] = [
   { name: 'magenta', angle: 343.895, oklch: magentaOklch },
 ];
 
-// ───────────────────────── Aurora old → new ─────────────────────────
-//
-// Aurora originally shipped four hand-picked hexes. It now defaults to four
-// stops pulled from the palette instead — but not one rung of one hue: the
-// stops sit at different rungs (green[10], teal[9], sky[9], magenta[8]) and
-// two of the four hues (teal, sky) didn't exist in the old lineup at all. So
-// there's no hue-for-hue pairing to draw anymore, just two independent
-// four-color sets to compare side by side.
-
-/** Aurora's four original hand-picked default hexes. */
 const AURORA_OLD_HEXES = ['#09E24B', '#1837E6', '#661ACC', '#CC1A99'];
 
 interface AuroraStop {
-  /** Palette reference this stop pulls its color from. */
   ref: string;
   color: string;
 }
 
-/** Aurora's current default stops (see `DEFAULT_STOPS` in `registry/aurora/aurora.tsx`), in curtain order. */
 const AURORA_NEW_STOPS: AuroraStop[] = [
   { ref: 'green[10]', color: greenOklch[10] },
   { ref: 'teal[9]', color: tealOklch[9] },
   { ref: 'sky[9]', color: skyOklch[9] },
   { ref: 'magenta[8]', color: magentaOklch[8] },
 ];
-
-// ───────────────────────── Components ─────────────────────────
 
 function Section({
   title,
@@ -112,11 +95,6 @@ function ScaleRow({
 }: {
   name: string;
   sub?: string;
-  /**
-   * The twelve colors to paint, darkest first. Neutrals pass their hex form;
-   * accents pass oklch so a wide-gamut display shows the chroma the scale
-   * actually reaches.
-   */
   swatches: readonly string[];
   bg: string;
   brandStep?: number;
@@ -247,8 +225,6 @@ function GradientBlock({
   );
 }
 
-// ───────────────────────── Page ─────────────────────────
-
 export function PaletteView() {
   const [bg, setBg] = useState<'dark' | 'light'>('dark');
   const pageBg = bg === 'dark' ? black : white;
@@ -258,7 +234,6 @@ export function PaletteView() {
 
   const auroraNew = AURORA_NEW_STOPS.map((stop) => stop.color);
 
-  // Brand lime mid step: index 9 of the 12-step brand scale (limeScale[9]).
   const brandLimeMid = limeScaleOklch[9];
 
   return (
@@ -304,7 +279,6 @@ export function PaletteView() {
             {bg === 'dark' ? 'Light bg' : 'Dark bg'}
           </button>
         </header>
-        {/* ── Everything, on one axis ── */}
         <Section
           bg={bg}
           subtitle="Every scale on a shared lightness axis. Neutrals and every accent land on the same twelve-step ladder; the brand lime scale runs a ladder of its own."
@@ -312,7 +286,6 @@ export function PaletteView() {
         >
           <LightnessGrid bg={bg} />
         </Section>
-        {/* ── Brand foundation ── */}
         <Section
           bg={bg}
           subtitle="Two neutrals on one lightness ladder: gray is untinted and serves the shader palette, moss carries the brand hue and dresses the site. Brand black/white are the moss end steps."
@@ -341,7 +314,6 @@ export function PaletteView() {
             <ColorBlock bg={bg} color={white} label="white" sub={white} />
           </div>
         </Section>
-        {/* ── Accent palette ── */}
         <Section
           bg={bg}
           subtitle="Twelve hues on the same twelve-step lightness ladder as the neutrals, so red[8] and gray[8] are the same brightness. Chroma at each step is as much as Display-P3 holds there, tapering away from each hue's own most-saturated step — which is why the vivid step sits at a different index per hue."
@@ -359,7 +331,6 @@ export function PaletteView() {
             ))}
           </div>
         </Section>
-        {/* ── Aurora comparison ── */}
         <Section
           bg={bg}
           subtitle="Aurora's four launch hexes against the palette stops its defaults use today — four independent picks each, not a hue-for-hue swap."
@@ -383,7 +354,6 @@ export function PaletteView() {
             </div>
           </div>
         </Section>
-        {/* ── Sample gradients ── */}
         <Section
           bg={bg}
           subtitle="A few useful gradients drawn from the palette."
@@ -436,7 +406,6 @@ export function PaletteView() {
             />
           </div>
         </Section>
-        {/* ── Stress test ── */}
         <Section
           bg={bg}
           subtitle="Stress test — do all 12 rung-8 accents and brand lime read on both brand backgrounds?"
@@ -471,8 +440,6 @@ export function PaletteView() {
                       background: color,
                       height: 56,
                       borderRadius: 6,
-                      // The panel is a fixed black/white, independent of the page
-                      // theme, so the border follows the panel, not `bg`.
                       border: swatchBorder(bgName === 'black' ? 'dark' : 'light'),
                       display: 'flex',
                       alignItems: 'center',

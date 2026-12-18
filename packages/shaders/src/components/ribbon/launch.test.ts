@@ -2,14 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { createHoverSweep, strokePoint, type SweepGuards } from './launch.js';
 
-// A pulse that follows the cursor for 0.06 seconds, every slot free, and a
-// ribbon that reaches 0.3 units from its axis.
 const guards: SweepGuards = { follow: 0.06, keep: 1, nextSlotAge: 10, farthest: 0.3 };
 
-// No slot free: the next slot's pulse was let go half a life ago.
 const full: SweepGuards = { ...guards, nextSlotAge: 0.5 };
 
-/** A stroke along the ribbon's axis, from one x to another. */
 const along = (from: number, to: number) => ({ from: [from, 0], to: [to, 0] }) as const;
 
 describe('createHoverSweep', () => {
@@ -87,7 +83,6 @@ describe('createHoverSweep', () => {
     sweep.step(along(0, 0.1), 0, guards);
 
     expect(sweep.step(null, 0.2, guards)).toBeNull();
-    // The next move starts a pulse of its own, at once.
     expect(sweep.step(along(0.1, 0.12), 0.25, guards)).toEqual({
       kind: 'start',
       from: [0.1, 0],
@@ -100,7 +95,6 @@ describe('createHoverSweep', () => {
 
     sweep.step(along(0, 0.1), 0, guards);
 
-    // The stroke that leaves still counts: its first part is on the ribbon.
     expect(sweep.step({ from: [0.1, 0], to: [0.1, 0.4] }, 0.02, guards)).toEqual({
       kind: 'extend',
       to: [0.1, 0.4],
@@ -124,7 +118,6 @@ describe('strokePoint', () => {
   it('puts the canvas center at the origin, with y up, in canvas heights', () => {
     expect(strokePoint([0.5, 0.5], 2, 0)).toEqual([0, 0]);
 
-    // The top-right corner of a canvas twice as wide as it is tall.
     const [x, y] = strokePoint([1, 0], 2, 0);
 
     expect(x).toBeCloseTo(1);
@@ -132,8 +125,6 @@ describe('strokePoint', () => {
   });
 
   it('turns the point back by the angle the ribbon is turned', () => {
-    // A ribbon turned 90 degrees counter-clockwise runs up the canvas, so
-    // the top of the canvas is half a unit along the ribbon.
     const [x, y] = strokePoint([0.5, 0], 2, 90);
 
     expect(x).toBeCloseTo(0.5);

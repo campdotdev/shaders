@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * Heat Shimmer demo island: the interactive slice of the Heat Shimmer page,
- * holding the control store, the shader preview, and the control panel for
- * the shimmer and the band. The shared components/[slug] template renders
- * this between its static header and prose sections.
- */
 import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 
@@ -27,11 +21,6 @@ import { type HeatShimmerParams, INITIAL } from './params';
 
 const HeatShimmerScene = dynamic(() => import('./scene'), { ssr: false });
 
-/**
- * Reads the live params and renders the scene. Split out from the island so
- * it subscribes to the store on its own: the island never re-renders during
- * a drag, only this and the moved control do.
- */
 function HeatShimmerDemo() {
   const params = useSnapshot<HeatShimmerParams>();
 
@@ -47,12 +36,6 @@ function HeatShimmerDemo() {
   );
 }
 
-/**
- * The band's three sliders, shown only while the band is on, since they
- * change nothing with it off. Subscribes to the `band` leaf alone, so a
- * drag on another control never re-renders it (the demo-store gotcha in
- * docs/agents/docs-site.md).
- */
 function BandSliders() {
   const band = usePropValue<boolean>('band');
 
@@ -67,7 +50,6 @@ function BandSliders() {
   );
 }
 
-/** The panel's controls without the panel around them. */
 function HeatShimmerFields() {
   return (
     <>

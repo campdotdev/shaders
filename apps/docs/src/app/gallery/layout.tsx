@@ -1,9 +1,3 @@
-/**
- * The Gallery's frame: the section banner and the docs shell that the
- * components pages use, with no design of its own until the author designs
- * the Gallery. The sidebar lists the components, which a composition is
- * built from.
- */
 import type { ReactNode } from 'react';
 
 import { DocsShell } from '@/components/docs-shell/docs-shell';

@@ -2,32 +2,11 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-/**
- * The docs search (SHA-155): the search trigger in the header and the search
- * panel it opens. Everything here goes through roles and accessible names,
- * and the results come from the real Pagefind index the Playwright web
- * server builds, so swapping the dialog primitive or the styling cannot
- * silently break the reader's path from Cmd+k to a page.
- *
- * Every test opens the panel from the same static guide, never from a
- * component page. The component routes render two scenes, the banner and
- * the demo, and CI's headless Chromium has no GPU, so each of their frames
- * holds the main thread for most of a second. Every Playwright step waits
- * on that thread, and from /components/aurora the first rows arrived just
- * past the 5s expect budget (SHA-163). Nothing here depends on the route:
- * the trigger is in the site header, the panel is fixed at the same top
- * edge everywhere, and the index is global.
- */
-
 const SEARCH_PAGE = '/getting-started';
 
 const trigger = (page: Page) => page.getByRole('button', { name: 'Open search' });
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Search', exact: true });
 const input = (page: Page) => page.getByRole('combobox', { name: 'Search query' });
-
-// ---------------------------------------------
-// Opening and querying
-// ---------------------------------------------
 
 test('the trigger opens the panel with the input focused and nothing listed', async ({ page }) => {
   await page.goto(SEARCH_PAGE);
@@ -38,8 +17,6 @@ test('the trigger opens the panel with the input focused and nothing listed', as
 
   await expect(panel(page)).toBeVisible();
   await expect(input(page)).toBeFocused();
-  // A fresh panel is the input alone: no rows, and no "no results" line for
-  // a query nobody has typed.
   await expect(panel(page).getByRole('option')).toHaveCount(0);
   await expect(panel(page).getByText(/no results/i)).toHaveCount(0);
 });
@@ -47,9 +24,6 @@ test('the trigger opens the panel with the input focused and nothing listed', as
 test('typing lists results from the index, and Enter opens the highlighted one', async ({
   page,
 }) => {
-  // If Pagefind fails to load or initialize, search normally falls back to
-  // this endpoint. Blocking it here makes visible rows proof that the built
-  // Pagefind index, rather than the fallback document, answered the query.
   await page.route('**/api/search', (route) => route.abort());
   await page.goto(SEARCH_PAGE);
   await page.waitForLoadState('networkidle');
@@ -67,8 +41,6 @@ test('typing lists results from the index, and Enter opens the highlighted one',
   await expect(rows.first()).toBeVisible();
   await expect(rows.first()).toHaveAttribute('aria-selected', 'true');
 
-  // The highlight follows the arrow keys while focus stays on the input,
-  // which is what aria-activedescendant reports to a screen reader.
   await page.keyboard.press('ArrowDown');
 
   const highlighted = rows.nth(1);
@@ -80,10 +52,6 @@ test('typing lists results from the index, and Enter opens the highlighted one',
 
   await page.keyboard.press('Enter');
 
-  // Enter lands on the highlighted page with the panel gone. Pagefind's
-  // title for a page is its first h1, so the row's text starts with the
-  // heading the reader arrives at; that ties the navigation to the row
-  // without the test knowing any URL in advance.
   await expect(page).not.toHaveURL(SEARCH_PAGE);
   await expect(panel(page)).toBeHidden();
 
@@ -189,10 +157,6 @@ test('repeating a query after reopening loads before exposing results', async ({
   expect(events.indexOf('loading')).toBeLessThan(events.indexOf('option'));
 });
 
-// ---------------------------------------------
-// Navigation
-// ---------------------------------------------
-
 test('a click on a row opens it', async ({ page }) => {
   await page.goto(SEARCH_PAGE);
   await page.waitForLoadState('networkidle');
@@ -217,39 +181,30 @@ test('a click on a row opens it', async ({ page }) => {
   expect(rowText).toContain(heading!.trim());
 });
 
-// ---------------------------------------------
-// Dismissal and focus restoration
-// ---------------------------------------------
-
 test('the shortcut toggles the panel, and every close returns focus to the trigger', async ({
   page,
 }) => {
   await page.goto(SEARCH_PAGE);
   await page.waitForLoadState('networkidle');
 
-  // Cmd+k opens from anywhere, with nothing focused, and a second press
-  // closes: the shortcut is a toggle.
   await page.keyboard.press('ControlOrMeta+k');
   await expect(panel(page)).toBeVisible();
   await expect(input(page)).toBeFocused();
   await page.keyboard.press('ControlOrMeta+k');
   await expect(panel(page)).toBeHidden();
 
-  // Escape.
   await page.keyboard.press('ControlOrMeta+k');
   await expect(panel(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(panel(page)).toBeHidden();
   await expect(trigger(page)).toBeFocused();
 
-  // The esc hint is a real close control.
   await trigger(page).click();
   await expect(panel(page)).toBeVisible();
   await panel(page).getByRole('button', { name: 'Close search' }).click();
   await expect(panel(page)).toBeHidden();
   await expect(trigger(page)).toBeFocused();
 
-  // A press on the backdrop, clear of the panel.
   await trigger(page).click();
   await expect(panel(page)).toBeVisible();
 
@@ -301,15 +256,6 @@ test('a trigger-opened panel restores visible focus after the viewport narrows',
   await expect(homeLink).toBeFocused();
 });
 
-// ---------------------------------------------
-// Accessibility and layout
-// ---------------------------------------------
-
-// The panel opens in a portal the a11y suite never opens, so its axe pass
-// lives here, with rows showing so the combobox, listbox, and options are
-// all in the tree. The scan is scoped to the panel. The page under it is
-// the a11y suite's job, and the guide this file opens from has prose links
-// that fail axe's link-in-text-block rule on their own (SHA-164).
 test('@a11y the open panel is axe-clean', async ({ page }) => {
   await page.goto(SEARCH_PAGE);
   await page.waitForLoadState('networkidle');

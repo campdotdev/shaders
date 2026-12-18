@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-// Import through the barrel deliberately: this test pins the PUBLIC surface,
-// via a relative path so it runs against src without a build.
 import * as shaders from '../../index.js';
 
 describe('color-space public surface', () => {

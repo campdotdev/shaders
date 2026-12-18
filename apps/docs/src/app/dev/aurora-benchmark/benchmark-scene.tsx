@@ -1,10 +1,5 @@
 'use client';
 
-// Benchmark for Aurora at the homepage hero's pinned size, 1636 by 696 CSS
-// pixels, with its default props and ShaderMonitor's GPU readout (SHA-204).
-// `?dpr=2` caps the canvas at two pixels per CSS pixel, the hero's target,
-// and anything else at one, as the pinned hero does today. Below the scene
-// it prints Aurora's fragment shader, the per-pixel program three compiled.
 import { useEffect, useState } from 'react';
 
 import { Aurora, ShaderMonitor, ShaderScene, useShaderContext } from '@camp-dev/shaders';
@@ -13,24 +8,15 @@ import { Vector2 } from 'three/webgpu';
 const HERO_WIDTH = 1636;
 const HERO_HEIGHT = 696;
 
-// The links between ratios are full page loads, so each measurement starts
-// from a fresh renderer.
 const readPixelRatio = () =>
   new URLSearchParams(window.location.search).get('dpr') === '2' ? 2 : 1;
 
 interface CompiledAurora {
-  /** The renderer's backend, which decides the shader language: WGSL on WebGPU, GLSL on WebGL2. */
   backend: string;
-  /** The canvas's drawing buffer, in device pixels: what the GPU shades each frame. */
   drawingBuffer: { width: number; height: number };
-  /** Null when the read failed, which logs the error to the console. */
   fragmentShader: string | null;
 }
 
-/**
- * Reads the backend, the drawing-buffer size, and Aurora's compiled fragment
- * shader once Aurora's mesh is in the scene, and hands them to `onCompiled`.
- */
 function AuroraShaderReader({ onCompiled }: { onCompiled: (compiled: CompiledAurora) => void }) {
   const shaderContext = useShaderContext();
 
@@ -38,9 +24,6 @@ function AuroraShaderReader({ onCompiled }: { onCompiled: (compiled: CompiledAur
     if (!shaderContext) return;
 
     const { renderer, scene, camera } = shaderContext;
-    // React runs sibling effects in order, and a component's children's
-    // effects before its own. Aurora sits before this component, so its mesh
-    // is in the scene by now.
     const auroraMesh = scene.children[0];
 
     if (!auroraMesh) return;
@@ -48,11 +31,6 @@ function AuroraShaderReader({ onCompiled }: { onCompiled: (compiled: CompiledAur
     let cancelled = false;
     const three = renderer.three;
 
-    // getShaderAsync compiles the scene, then returns the shader three built
-    // for this mesh's material. Aurora is transparent, so the compile would
-    // throw and blank the canvas without the flag flip (the
-    // transparent-compile gotcha in docs/agents/tsl.md). The finally puts
-    // back the value it found.
     const wasTransparent = three.transparent;
 
     three.transparent = false;

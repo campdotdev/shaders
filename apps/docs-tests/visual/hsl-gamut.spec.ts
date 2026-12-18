@@ -2,12 +2,6 @@ import { expect, test } from '@playwright/test';
 
 import { waitForShader } from './helpers';
 
-/**
- * Regression for the WGSL compile crash: mixing out-of-sRGB colors in HSL/HSV
- * routed through the sRGB transfer's `pow()`, which WGSL can't const-evaluate on
- * a negative base — the fragment shader failed to compile and the canvas went
- * black. Asserts both spaces render a non-black gradient with no shader error.
- */
 test('HSL/HSV mixing of wide-gamut colors compiles and renders', async ({ page }) => {
   const shaderErrors: string[] = [];
 
@@ -39,7 +33,6 @@ test('HSL/HSV mixing of wide-gamut colors compiles and renders', async ({ page }
       return (pixel[0] ?? 0) + (pixel[1] ?? 0) + (pixel[2] ?? 0);
     }, shot.toString('base64'));
 
-    // A failed-compile canvas is black/transparent; a real gradient is not.
     expect(brightness, `${space} center brightness`).toBeGreaterThan(30);
   }
 

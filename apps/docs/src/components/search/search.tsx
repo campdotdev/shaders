@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * The docs search after the Figma mock (SHA-155): the search trigger in the
- * header and the search panel it opens over the blurred page. Base UI Dialog
- * owns modal behavior. use-panel-open.ts owns the open state, the shortcut,
- * and focus return, use-highlight.ts the selected row, search-results.tsx
- * what shows under the input, and use-search-backend.ts Pagefind and its
- * fallback. Names follow GLOSSARY.md: trigger and panel.
- */
 import { useRouter } from 'next/navigation';
 import { useCallback, useRef, useState } from 'react';
 
@@ -46,12 +38,6 @@ export function Search() {
     selectedIndex,
   } = useHighlight(results, navigate);
 
-  // A fresh panel is the input alone, so the query and the highlight reset
-  // between opens. That happens after the exit has finished rather than
-  // when the close starts: the panel fades and scales out over 150ms, and
-  // emptying the list at the first frame of that would collapse the card
-  // mid-exit. A reopen inside that window keeps the query, which is what a
-  // reader who closed by accident wants.
   const resetAfterClose = (isOpen: boolean) => {
     if (isOpen) return;
     setQuery('');
@@ -72,8 +58,6 @@ export function Search() {
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Backdrop className={`${backdropStyles.backdrop} ${styles.backdrop}`} />
-        {/* The input takes focus on every open, a shortcut open included.
-            finalFocus in use-panel-open.ts picks where it goes on close. */}
         <Dialog.Popup className={styles.panel} finalFocus={finalFocus} initialFocus={inputRef}>
           <Dialog.Title className={visuallyHiddenStyles.srOnly}>Search</Dialog.Title>
           <div className={styles.inputRow}>

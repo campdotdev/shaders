@@ -1,18 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-/**
- * The Gallery grid at /gallery: a card per composition, each with its
- * poster, its title, and its description, linking to the composition's
- * page. A composition whose poster scripts/build-posters.sh never wrote
- * shows a broken image here and fails the poster test, the way
- * components-index.spec.ts catches a missing thumbnail.
- *
- * The card tests read every card in one evaluate rather than stepping card by
- * card, because the section banner's live scene slows every Playwright step
- * on CI's software renderer.
- */
-
 test.use({ viewport: { width: 1280, height: 2000 } });
 
 interface Card {
@@ -27,9 +15,6 @@ async function open(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle');
 }
 
-// A card is the only link in the page's article that carries a
-// description. Its title and description are the elements its
-// aria-labelledby and aria-describedby name.
 async function readCards(page: Page): Promise<Card[]> {
   return page.locator('article a[aria-describedby]').evaluateAll((links) =>
     links.map((link) => {
@@ -61,9 +46,6 @@ test('each card links to its composition, titled and described from the registry
 
   expect(cards.length).toBeGreaterThan(0);
 
-  // The composition pages are fetched inside the browser in one step, which
-  // shows each link leads to a page whose title and meta description match
-  // the card's.
   const pages = await page.evaluate(
     (hrefs) =>
       Promise.all(
@@ -109,7 +91,6 @@ test('the Gallery fills the content column with at least three tracks on a wide 
   const articleWidth = await article.evaluate((element) => element.clientWidth);
   const { width, columns } = await grid.evaluate((element) => ({
     width: element.clientWidth,
-    // auto-fill includes empty tracks when there are fewer cards than columns.
     columns: getComputedStyle(element).gridTemplateColumns.split(' ').length,
   }));
 

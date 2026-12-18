@@ -34,10 +34,6 @@ function Steps({ children }: { children: ReactNode }) {
   );
 }
 
-// A fenced code block. The outer div carries the block's margin and rounds
-// the ScrollArea's clip, and the <pre> is as wide as its longest line and
-// never narrower than the block, so its background covers a line that
-// scrolls sideways.
 function Pre(props: HTMLAttributes<HTMLPreElement>) {
   return (
     <div style={{ margin: '1rem 0', borderRadius: '0.5rem', overflow: 'hidden' }}>
@@ -59,10 +55,6 @@ function Pre(props: HTMLAttributes<HTMLPreElement>) {
   );
 }
 
-// A single components map is the shape next-mdx-remote's MDXRemote consumes —
-// splitting it into per-component exports would just move the object literal
-// to every call site. Fast Refresh falling back to a full reload on edits to
-// this file is the accepted cost.
 // react-doctor-disable-next-line react-doctor/only-export-components
 export const mdxComponents = {
   Callout,

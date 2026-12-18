@@ -18,11 +18,6 @@ import { ShaderContext, type ShaderContextValue } from '../../react/context/shad
 import type { ResizeValue } from '../../react/hooks/use-resize/use-resize.js';
 import { Ribbon } from './ribbon.js';
 
-// What the Ribbon asks of the scene for its strand pre-pass, never what the
-// strands look like. The look is the demo page and its visual spec. A stub
-// renderer stands in for three's, the way Aurora's tests do: the mesh pass
-// only binds a target and draws a scene into it, and reads the backend to
-// learn which float targets the renderer can draw into.
 beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', () => 0);
   vi.stubGlobal('cancelAnimationFrame', () => {});
@@ -34,16 +29,9 @@ afterEach(() => {
 });
 
 interface StubOptions {
-  /** WebGL2: whether EXT_color_buffer_float lets the renderer draw into float targets. */
   floatTargets?: boolean;
 }
 
-/**
- * A WebGL2 renderer at pixel ratio 2, on a device that allows textures 4096
- * texels a side. Its drawing buffer stays at its first size: a browser zoom
- * tells the scene's size signal before the renderer has resized, so a
- * listener that reads the drawing buffer then reads a stale one.
- */
 function makeRenderer({ floatTargets = true }: StubOptions = {}) {
   let boundTarget: RenderTarget | null = null;
 
@@ -68,11 +56,6 @@ function makeRenderer({ floatTargets = true }: StubOptions = {}) {
   } as unknown as WebGPURenderer;
 }
 
-/**
- * A scene context whose canvas starts at 800 by 400 CSS pixels and can be
- * resized by hand, and whose registerPrePass records what the Ribbon
- * draws before the scene.
- */
 function makeScene(renderer: WebGPURenderer) {
   const scene = new Scene();
   const prePasses: PrePass[] = [];
@@ -128,13 +111,11 @@ function makeScene(renderer: WebGPURenderer) {
     for (const listener of sizeListeners) listener(next);
   };
 
-  /** The pre-passes still registered: added and not yet removed. */
   const livePrePasses = () => prePasses.filter((prePass) => !removedPrePasses.includes(prePass));
 
   return { Wrapper, scene, scheduler, livePrePasses, resizeCanvas };
 }
 
-/** Run a pre-pass and return the texture it drew into and the scene it drew. */
 function drawPrePass(renderer: WebGPURenderer, prePass: PrePass) {
   vi.mocked(renderer.setRenderTarget).mockClear();
   vi.mocked(renderer.render).mockClear();
@@ -147,7 +128,6 @@ function drawPrePass(renderer: WebGPURenderer, prePass: PrePass) {
   return { texture: target.texture, drawn };
 }
 
-/** How many strands a drawn strand mesh holds, from its vertex count. */
 const SAMPLE_COUNT = 361;
 const strandsIn = (drawn: { children: unknown[] }) => {
   const mesh = drawn.children[0] as {
@@ -158,8 +138,6 @@ const strandsIn = (drawn: { children: unknown[] }) => {
 };
 
 describe('Ribbon', () => {
-  // Strict Mode mounts, unmounts, and mounts again, so a leaked
-  // registration from the first mount would draw the strands twice a frame.
   it('draws its strands in one pre-pass, into a four-channel half-float texture', () => {
     const renderer = makeRenderer();
     const scene = makeScene(renderer);
@@ -172,7 +150,6 @@ describe('Ribbon', () => {
     expect(texture.type).toBe(HalfFloatType);
     expect(texture.format).toBe(RGBAFormat);
     expect(strandsIn(drawn)).toBe(64);
-    // The scene pass holds the Ribbon's one quad, never its strands.
     expect(scene.scene.children).toHaveLength(1);
 
     unmount();
@@ -193,7 +170,6 @@ describe('Ribbon', () => {
     expect(scene.scheduler.requestRender).toHaveBeenCalled();
     expect(scene.livePrePasses()).toEqual([prePass]);
 
-    // Three compiles a mesh only when it takes part in a draw.
     prePass();
     const orbs = strands.children[0];
 
@@ -202,7 +178,6 @@ describe('Ribbon', () => {
     expect(orbs?.visible).toBe(false);
   });
 
-  // The canvas's CSS size times the renderer's pixel ratio: 800 by 400 at 2x.
   it('sizes the texture to the canvas in device pixels, on every resize', () => {
     const renderer = makeRenderer();
     const scene = makeScene(renderer);
@@ -223,8 +198,6 @@ describe('Ribbon', () => {
     });
   });
 
-  // A resize while the scene is parked would otherwise leave the old strands
-  // on screen (the bare-uniform-write gotcha in docs/agents/tsl.md).
   it('asks for a frame after it refits the texture', () => {
     const renderer = makeRenderer();
     const scene = makeScene(renderer);
@@ -253,8 +226,6 @@ describe('Ribbon', () => {
     expect(strandsIn(drawPrePass(renderer, live[0]!).drawn)).toBe(12);
   });
 
-  // The colors and the stripe count ride uniforms, so a color picked in a
-  // panel recompiles nothing and the strand mesh stays as it is.
   it('keeps the strand mesh and the quad material when the colors or stripeCount change', () => {
     const scene = makeScene(makeRenderer());
     const { rerender } = render(<Ribbon colors={['#ff0000', '#0000ff']} stripeCount={2} />, {
@@ -268,13 +239,9 @@ describe('Ribbon', () => {
 
     expect(scene.livePrePasses()).toEqual([first]);
     expect((scene.scene.children[0] as Mesh).material).toBe(material);
-    // A parked scene repaints nothing on a bare uniform write.
     expect(scene.scheduler.requestRender).toHaveBeenCalled();
   });
 
-  // three draws transparent meshes in the order they were created when
-  // nothing else separates them. A strand rebuild that made a new quad would
-  // move the Ribbon in front of a later Source that the JSX order put on top.
   it('keeps the same quad when the strand mesh rebuilds', () => {
     const scene = makeScene(makeRenderer());
     const { rerender } = render(<Ribbon strandCount={8} />, { wrapper: scene.Wrapper });
@@ -287,8 +254,6 @@ describe('Ribbon', () => {
     expect(quad.material).not.toBe(material);
   });
 
-  // Glow and ink are two different outputs of the quad, so the mode is
-  // baked into its material. The quad itself stays, for the draw order.
   it('builds a new quad material when the mode changes, on the same quad', () => {
     const scene = makeScene(makeRenderer());
     const { rerender } = render(<Ribbon mode="glow" />, { wrapper: scene.Wrapper });
@@ -302,9 +267,6 @@ describe('Ribbon', () => {
   });
 });
 
-// The scene parks when every component votes still. The Ribbon moves by
-// three rates and by its intro, so it is still only when all three rates
-// are a literal 0 and the intro has landed.
 describe('Ribbon idle vote', () => {
   it('votes animated at its defaults', () => {
     const scene = makeScene(makeRenderer());
@@ -336,8 +298,6 @@ describe('Ribbon idle vote', () => {
     expect(scene.scheduler.setIdle).toHaveBeenLastCalledWith(false);
   });
 
-  // With the intro off there is nothing to play, so the Ribbon never votes
-  // animated, not even for its first frame.
   it('votes idle from the start when every rate is 0 and the intro is off', () => {
     setReducedMotionPolicy('off');
     const scene = makeScene(makeRenderer());
@@ -351,15 +311,9 @@ describe('Ribbon idle vote', () => {
   });
 });
 
-// The intro runs on the clock Swells' intro runs on, and Swells' tests
-// cover the clock's own rules. These cover what the Ribbon does with it:
-// its vote, and that a prop change leaves a landed intro landed. They run
-// the clients the Ribbon registered by hand, as the scene's frame loop
-// would. Every rate is 0, so the intro alone decides the vote.
 describe('Ribbon intro', () => {
   const still = { speed: 0, stripeDrift: 0, twistRoll: 0 } as const;
 
-  /** Runs `seconds` of scheduler ticks, 0.05 seconds apiece, through every client the Ribbon added. */
   const run = (scene: ReturnType<typeof makeScene>, seconds: number) => {
     for (let elapsed = 0; elapsed < seconds; elapsed += 0.05) {
       act(() => {
@@ -388,8 +342,6 @@ describe('Ribbon intro', () => {
     expect(scene.scheduler.requestRender, 'frames after the intro lands').not.toHaveBeenCalled();
   });
 
-  // The intro plays once per mount. A prop change, the intro switched off
-  // and on again included, and a strand rebuild leave a landed intro landed.
   it('does not replay the intro on a prop change', () => {
     setReducedMotionPolicy('off');
     const scene = makeScene(makeRenderer());
@@ -406,9 +358,6 @@ describe('Ribbon intro', () => {
     expect(scene.scheduler.requestRender).not.toHaveBeenCalled();
   });
 
-  // A strandCount or mode change rebuilds the strands' material partway
-  // through. The clock is not part of that material, so the intro carries
-  // on from where it was: it neither lands at the rebuild nor starts over.
   it('carries the intro on through a strand rebuild', () => {
     setReducedMotionPolicy('off');
     const scene = makeScene(makeRenderer());
@@ -418,14 +367,10 @@ describe('Ribbon intro', () => {
     rerender(<Ribbon {...still} mode="ink" strandCount={12} />);
     expect(scene.scheduler.setIdle, 'vote after the rebuild').toHaveBeenLastCalledWith(false);
 
-    // The intro takes 1.8 seconds, so one more second lands it. An intro
-    // that started over would still be playing.
     run(scene, 1);
     expect(scene.scheduler.setIdle, 'vote two seconds in').toHaveBeenLastCalledWith(true);
   });
 
-  // Posters and visual tests load under the paused policy, and the Ribbon's
-  // baselines are captures of the finished ribbon.
   it.each(['slow', 'paused'] as const)('skips the intro under the %s policy', (policy) => {
     setReducedMotionPolicy(policy);
     const scene = makeScene(makeRenderer());
@@ -437,8 +382,6 @@ describe('Ribbon intro', () => {
   });
 });
 
-// The Ribbon has no other way to draw its strands, so without float targets
-// it draws them into 8 bits, where a crossing clips at 1 (ADR 0008).
 describe('Ribbon without half-float targets', () => {
   it('still draws its strands, into an 8-bit texture', () => {
     const renderer = makeRenderer({ floatTargets: false });

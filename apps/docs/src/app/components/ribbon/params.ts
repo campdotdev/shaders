@@ -21,11 +21,8 @@ export interface RibbonParams {
   intro: boolean;
 }
 
-// The poster the demo shows before the scene's first frame.
 export const POSTER_SRC = '/posters/ribbon.jpg';
 
-// Set by eye at the defaults gate (SHA-337). Keep in sync with the Ribbon
-// defaults.
 export const INITIAL: RibbonParams = {
   strandCount: 64,
   strandWidth: 3,
@@ -42,7 +39,6 @@ export const INITIAL: RibbonParams = {
   speed: 1,
   twistRoll: 0.12,
   depthContrast: 0.7,
-  // The demo enables both interactions. The package leaves both off.
   hoverPulse: true,
   pressPulse: true,
   intro: true,

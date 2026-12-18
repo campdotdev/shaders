@@ -27,8 +27,6 @@ export default defineConfig({
     __VERSION__: JSON.stringify(pkg.version),
   },
   async onSuccess() {
-    // Copy harness sources verbatim — they get bundled on demand against the
-    // user's node_modules at poster time, so they must NOT be pre-compiled.
     const srcDir = new URL('./src/harness/', import.meta.url).pathname;
     const dstDir = new URL('./dist/harness/', import.meta.url).pathname;
 

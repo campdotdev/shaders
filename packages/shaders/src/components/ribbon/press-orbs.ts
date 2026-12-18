@@ -1,6 +1,3 @@
-// A handful of press trails have round heads. Each head gets a small
-// square in the strand pass so its glow can reach beyond the strand.
-// The square follows the same path, clock and color as its strand.
 import {
   attribute,
   cameraProjectionMatrix,
@@ -41,21 +38,14 @@ import {
 
 type TSLValue = ShaderNodeObject<Node>;
 
-// More heads fill in the gaps between the trails. Keep the two sides on
-// different strands so they travel at different speeds.
 const HEADS_PER_SIDE = 4;
 
-// Start dimming each orb 55% of the way from release to the canvas edge.
 const ORB_FADE_START = 0.55;
 
-// Largest halo radius in CSS pixels. Allow this much space past the
-// edge so even the widest glow can travel completely out of view.
 const BASE_RADIUS = 26;
 const CHARGE_GROWTH = 1.25;
 
 export const MAX_ORB_RADIUS = BASE_RADIUS * CHARGE_GROWTH;
-
-// ---- One square per head
 
 function orbGeometry(strands: BufferGeometry, strandCount: number, sampleCount: number) {
   const geometry = new BufferGeometry();
@@ -83,8 +73,6 @@ function orbGeometry(strands: BufferGeometry, strandCount: number, sampleCount: 
   for (let slot = 0; slot < PULSE_SLOT_COUNT; slot += 1) {
     for (const direction of [-1, 1]) {
       for (let head = 0; head < heads; head += 1) {
-        // Sample opposite quarters of each band. Copy the strand's seed
-        // and stripe position so even its small wobble lines up.
         const fraction = (head + 0.5 + direction * 0.25) / heads;
         const first = Math.floor(fraction * strandCount) * sampleCount * 2;
 
@@ -97,8 +85,6 @@ function orbGeometry(strands: BufferGeometry, strandCount: number, sampleCount: 
       }
     }
   }
-  // Just one extra square follows the pointer. It takes the middle
-  // stripe's color and stays independent of the traveling pulse slots.
   addSquare(PULSE_SLOT_COUNT, 1, 0.5, 0.5);
 
   geometry.setAttribute('orbCorner', new BufferAttribute(new Float32Array(corners), 2));
@@ -125,9 +111,6 @@ interface OrbInputs {
   drawnAt: (distance: TSLValue) => TSLValue;
 }
 
-// The orthographic camera puts each canvas edge at -1 or 1. Measure
-// the fraction of the trip toward each edge from the release point.
-// A press right on an edge can leave zero distance on that side.
 function edgeProgress(from: TSLValue, to: TSLValue) {
   const delta = to.sub(from);
 
@@ -150,12 +133,8 @@ export function createPressOrbs({
   const geometry = orbGeometry(strands, strandCount, sampleCount);
   const material = new NodeMaterial();
 
-  // ---- Follow the head of this strand's trail
-
   const corner = attribute('orbCorner', 'vec2');
   const direction = attribute('orbDirection', 'float');
-  // The last square uses the charge uniform. Keep its unused array
-  // index in bounds since mix evaluates both inputs.
   const row = attribute('orbSlot', 'float');
   const held = step(PULSE_SLOT_COUNT, row);
   const slot = int(min(row, PULSE_SLOT_COUNT - 1));
@@ -175,24 +154,17 @@ export function createPressOrbs({
   const along = distance.div(ribbonLength).add(0.5);
   const strand = positionAt(along);
 
-  // Both axes of the press matter. At release all heads share the same
-  // pointer position. As they move along x, ease their y onto their own
-  // moving strands, even when the release was far above the ribbon.
   const y = mix(float(point.y), strand.y, travel.launch);
   const moving = vec3(distance, y, strand.z);
   const pointer = vec3(float(charge.x), float(charge.y), 0);
   const center = mix(moving, pointer, held);
 
-  // Fade each head on its own final stretch, even on a tilted ribbon.
-  // The first axis to reach an edge ends the trip.
   const project = cameraProjectionMatrix.mul(modelViewMatrix);
   const release = project.mul(vec4(float(point.x), float(point.y), 0, 1)).toVar();
   const head = project.mul(vec4(moving, 1)).toVar();
   const trip = max(edgeProgress(release.x, head.x), edgeProgress(release.y, head.y));
   const exitFade = smoothstep(ORB_FADE_START, 1, trip).oneMinus();
 
-  // Collapse inactive squares so they cost no pixels. The single charge
-  // grows from a pinprick to a broad glow, bounded in CSS pixels.
   const traveling = travel.age
     .div(PULSE_LIFE)
     .oneMinus()
@@ -209,27 +181,12 @@ export function createPressOrbs({
   material.name = 'RibbonPressOrbs';
   material.vertexNode = project.mul(vec4(position, 1));
 
-  // ---- A tight core and a broad halo
-
-  // The corners run from -1 to 1. Interpolating between them puts (0, 0)
-  // at the center. The dot product gives squared distance from there.
-  // Each exp falls from 1 at the center toward 0 in every direction.
-  // A larger multiplier makes a smaller spot.
   const offset = varying(corner);
   const squared = dot(offset, offset);
   const core = exp(squared.mul(-64)).mul(6);
-  // Fade the last of the halo to zero before the square ends.
   const edge = smoothstep(0.48, 1, squared).oneMinus();
   const halo = exp(squared.mul(-5)).mul(0.52).mul(edge);
-  // Follow the bend back toward the launch point. A second sample on
-  // the same strand gives a short arrow that normalize makes one unit
-  // long. The dot product measures how far behind the head a pixel is.
-  // Squared distance minus that length squared leaves the distance
-  // across the trail squared, so the streak only extends backward.
-  // During the split, point the tail back toward the press. Blend into
-  // the strand tangent once the head is riding the ribbon.
   const previous = positionAt(along.sub(direction.mul(0.012).div(ribbonLength)));
-  // Leave a small nonzero x at launch so normalize has a direction.
   const towardPress = vec3(
     direction.negate().mul(max(travel.run, 0.001)),
     float(point.y).sub(y),
@@ -254,7 +211,6 @@ export function createPressOrbs({
 
   const mesh = new Mesh(geometry, material);
 
-  // Only the shader knows where the squares will land.
   mesh.frustumCulled = false;
 
   return mesh;

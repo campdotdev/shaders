@@ -1,19 +1,4 @@
-/**
- * The shiki theme for every CodeBlock on the site. Instead of hex colors it
- * emits `var(--code-*)` references, so the palette lives with the rest of
- * the semantic tokens in globals.css and the theme only decides which
- * TextMate scope maps to which role. Registered by lib/shiki.ts.
- */
 import type { ThemeRegistration } from 'shiki';
-
-// ----------------------------------------------------------------------------
-// Role model
-// ----------------------------------------------------------------------------
-// One hue, stepped by lightness. The language itself (keywords) sits at full
-// lime, names you call (tags, functions) one step lighter, literal values
-// (strings, numbers, booleans) palest, prop names in white so a JSX line
-// keeps its tag and props apart, and the structure (punctuation, operators,
-// comments) recedes into gray. Identifiers and object keys stay plain.
 
 const plain = 'var(--code-plain)';
 const keyword = 'var(--code-keyword)';
@@ -22,14 +7,6 @@ const literal = 'var(--code-literal)';
 const prop = 'var(--code-prop)';
 const punctuation = 'var(--code-punctuation)';
 const comment = 'var(--code-comment)';
-
-// ----------------------------------------------------------------------------
-// Scope rules
-// ----------------------------------------------------------------------------
-// TextMate picks the most specific matching selector, so `keyword.operator`
-// beats `keyword` and `keyword.operator.new` beats both. Rule order only
-// breaks ties. Symbol operators (`=`, `|`, `<` in a generic) read as
-// structure, while wordlike ones (`new`, `typeof`, `keyof`) read as keywords.
 
 export const CODE_THEME_NAME = 'shaders';
 

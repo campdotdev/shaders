@@ -1,7 +1,3 @@
-// Unit tests for the wave field, through a stub renderer: what the field
-// asks the renderer to draw and when, never what the water looks like. The
-// look is the dev probe route and its visual spec (apps/docs-tests/visual/
-// wave-field.spec.ts). Modelled on the output-stage tests next door.
 import { HalfFloatType, type RenderTarget, type WebGPURenderer } from 'three/webgpu';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,11 +10,6 @@ import {
   strokeStrength,
 } from './wave-field.js';
 
-// The field only asks the renderer to bind a target and draw one quad into
-// it, and reads the backend to find out whether half-float targets can be
-// rendered to, so a plain object stands in. `backend` mirrors the two shapes
-// three's renderer can hold: the WebGPU backend (always supports them) and
-// the WebGL2 fallback, which needs the EXT_color_buffer_float extension.
 interface StubOptions {
   backend?: 'webgpu' | 'webgl2';
   floatTargets?: boolean;
@@ -45,7 +36,6 @@ function makeRenderer({ backend = 'webgpu', floatTargets = true }: StubOptions =
   } as unknown as WebGPURenderer;
 }
 
-// three's renderer records a lost device on a private flag.
 const loseDevice = (renderer: WebGPURenderer) => {
   (renderer as unknown as { _isDeviceLost: boolean })._isDeviceLost = true;
 };
@@ -71,8 +61,6 @@ describe('createWaveField', () => {
     expect(field.texture).not.toBeNull();
   });
 
-  // ADR 0003: where the extension or the device is missing the caller renders
-  // as identity, so the module has to go quiet rather than throw.
   it('is inert without float render-target support: texture is null and step never draws', () => {
     const renderer = makeRenderer({ backend: 'webgl2', floatTargets: false });
     const field = createWaveField(renderer, 1280, 720);
@@ -123,18 +111,12 @@ describe('createWaveField', () => {
   });
 });
 
-// A stroke that moves with the pointer over the canvas. Every step test that
-// needs the field awake pushes this one in first.
 const movingStroke = { from: [0.2, 0.5], to: [0.4, 0.5], presence: 1 } as const;
 
-/** Every target the field bound, in order, including the restore at the end. */
 const boundTargets = (renderer: WebGPURenderer) =>
   vi.mocked(renderer.setRenderTarget).mock.calls.map(([target]) => target);
 
 describe('step', () => {
-  // A frame with a stroke draws the stamp pass and then its substeps. The
-  // substep is 1/120 s and a frame at 60Hz holds two of them, so three
-  // passes, each into the target the previous one read from.
   it('swaps two targets every pass, exposes the last written one, and restores the bound target', () => {
     const renderer = makeRenderer();
     const field = createWaveField(renderer, 1280, 720);
@@ -157,9 +139,6 @@ describe('step', () => {
     expect(field.texture).toBe(first?.texture);
   });
 
-  // A tab that comes back after a second away must not try to run 120
-  // substeps in one frame. The excess is dropped, not banked: the next
-  // ordinary frame runs its own two, not the cap again.
   it('clamps a long delta to the maximum substeps and drops the excess', () => {
     const renderer = makeRenderer();
     const field = createWaveField(renderer, 1280, 720);
@@ -171,9 +150,6 @@ describe('step', () => {
     expect(renderer.render).toHaveBeenCalledTimes(1 + 4 + 2);
   });
 
-  // 240Hz frames are half a substep each: the first banks its time and the
-  // second spends it, so the wave runs at the same speed as at 60Hz. The
-  // stroke still lands on its own frame, so a fast pointer leaves no gaps.
   it('carries a short delta into the next frame but stamps a stroke at once', () => {
     const renderer = makeRenderer();
     const field = createWaveField(renderer, 1280, 720);
@@ -187,7 +163,6 @@ describe('step', () => {
 });
 
 describe('strokeStrength', () => {
-  // A fifth of the canvas in one 60Hz frame is 12 canvas widths per second.
   it('scales with pointer speed and the presence gate', () => {
     expect(strokeStrength([0.2, 0.5], [0.4, 0.5], 1 / 60, 1, 1)).toBeCloseTo(12);
     expect(strokeStrength([0.2, 0.5], [0.4, 0.5], 1 / 60, 0.5, 1)).toBeCloseTo(6);
@@ -234,8 +209,6 @@ describe('slowestModeDamping', () => {
 });
 
 describe('dampingForLifetime', () => {
-  // A lifetime is the time a dent takes to shrink to 1/e of its size, so
-  // one lifetime's worth of 1/120 s substeps multiplies height by 1/e.
   it('shrinks a dent to 1/e over one lifetime of substeps', () => {
     const seconds = 0.5;
 
@@ -260,8 +233,6 @@ describe('tune', () => {
     return frames;
   };
 
-  // Stronger damping on both is calmer water, and the settle model follows
-  // it, so the scene idles sooner.
   it('settles sooner after both dampings are lowered', () => {
     const calm = createWaveField(makeRenderer(), 1280, 720);
     const damping = dampingForLifetime(0.05);
@@ -285,8 +256,6 @@ describe('tune', () => {
     expect(field.atRest).toBe(true);
   });
 
-  // The push cap is the brush width, so a wider brush lets a sweep push
-  // deeper.
   it('widens the push cap with strokeRadius', () => {
     expect(strokePushForFrame(10, 1 / 60, 1, 0.06)).toBeGreaterThan(
       strokePushForFrame(10, 1 / 60, 1, 0.03),
@@ -325,11 +294,6 @@ describe('injection', () => {
 });
 
 describe('settling', () => {
-  // Energy is never read back, so the settle window is a clock: the time
-  // the slowest clamped-edge mode takes to shrink a brush-width push below
-  // one 8-bit step. On the capped 512-texel edge that is about 8.6 s, or 516
-  // 60Hz frames of two substeps. This stroke crosses enough of the wide
-  // canvas to hit the brush-width injection limit.
   it('steps through the settle window, then clears both targets and rests', () => {
     const renderer = makeRenderer();
     const field = createWaveField(renderer, 4000, 2000);
@@ -345,7 +309,6 @@ describe('settling', () => {
 
     expect(frames).toBeGreaterThan(500);
     expect(frames).toBeLessThan(530);
-    // One stamp, two substeps per frame, and one clear draw into each target.
     expect(renderer.render).toHaveBeenCalledTimes(1 + 2 * frames + 2);
 
     const drawsAtRest = vi.mocked(renderer.render).mock.calls.length;
@@ -367,8 +330,6 @@ describe('settling', () => {
 
     field.step(1 / 60, onePixelStroke);
 
-    // The stamp and two substeps run, but the field waits one frame in case
-    // another small segment follows and adds to this one.
     expect(renderer.render).toHaveBeenCalledTimes(1 + 2);
     expect(field.atRest).toBe(false);
 
@@ -394,8 +355,6 @@ describe('settling', () => {
       pointerY = nextY;
     }
 
-    // Two 0.0025 pushes combine above the 1/256 settle threshold. The first
-    // frame stamps only; the second stamps and spends one fixed substep.
     expect(renderer.render).toHaveBeenCalledTimes(3);
     expect(field.atRest).toBe(false);
   });
@@ -412,9 +371,6 @@ describe('settling', () => {
     expect(field.atRest).toBe(false);
   });
 
-  // Repeated strokes can hold more energy than one stroke. The settle model
-  // must carry that accumulation past the last stroke rather than restart the
-  // same one-stroke window every frame.
   it('takes longer to settle after strokes accumulate', () => {
     const settleFramesAfter = (strokeFrames: number) => {
       const field = createWaveField(makeRenderer(), 1280, 720);
@@ -457,9 +413,6 @@ describe('lost device', () => {
     expect(onInert).toHaveBeenCalledTimes(1);
   });
 
-  // three's renderer turns every draw into a silent no-op once the device is
-  // lost, and flags it on a private field. The field goes inert on either
-  // signal: the flag, or a draw that throws.
   it('goes inert when the renderer reports a lost device', () => {
     const renderer = makeRenderer();
     const field = createWaveField(renderer, 1280, 720);
@@ -474,8 +427,6 @@ describe('lost device', () => {
     expect(renderer.render).toHaveBeenCalledTimes(3);
   });
 
-  // A resting field is not stepped, so the loss has to show on the reads a
-  // consumer still makes.
   it('reports a null texture after a lost device without waiting for a step', () => {
     const renderer = makeRenderer();
     const field = createWaveField(renderer, 1280, 720);
@@ -533,8 +484,6 @@ describe('reduced motion', () => {
     setReducedMotionPolicy('auto');
   });
 
-  // Under "paused" the factor is 0: the field neither steps nor takes the
-  // stroke, so it stays at rest and the scene can idle.
   it('neither steps nor injects when the factor is 0', () => {
     setReducedMotionPolicy('paused');
     const renderer = makeRenderer();
@@ -546,9 +495,6 @@ describe('reduced motion', () => {
     expect(field.atRest).toBe(true);
   });
 
-  // Switching to "paused" while water is moving must not freeze the ripple
-  // on screen: paused is identity. The field clears both targets once and
-  // reports at rest, so the caller stops asking for frames.
   it('clears a moving field and rests when the factor drops to 0', () => {
     const renderer = makeRenderer();
     const field = createWaveField(renderer, 1280, 720);
@@ -567,8 +513,6 @@ describe('reduced motion', () => {
     expect(renderer.render).toHaveBeenCalledTimes(drawsBeforePause + 2);
   });
 
-  // "slow" is 0.3: four substeps of frame time become 1.2, so one runs,
-  // after the stroke's own stamp pass.
   it('scales the simulated time by the factor', () => {
     setReducedMotionPolicy('slow');
     const renderer = makeRenderer();

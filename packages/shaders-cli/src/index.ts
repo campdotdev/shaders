@@ -1,12 +1,5 @@
-// The CLI's entry point: one command, `poster`. The action lazy-imports its
-// implementation so `shaders-cli --help` stays instant and poster's heavy
-// dependencies (esbuild, the user's playwright) load only when actually used.
-// The real logic lives in ./commands/poster.ts, whose runPoster takes an
-// injectable IO (cwd + log) so tests can run it against a temp directory and
-// capture output.
 import { Command } from 'commander';
 
-// Stamped with the package version by tsup at build time.
 declare const __VERSION__: string;
 
 function fail(caughtError: unknown): never {

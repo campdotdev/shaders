@@ -1,15 +1,4 @@
-/* The demo page's two-column grid (shader beside controls) and the sticky
-   controls column with its scroll fade. The Playwright fixture pins
-   [data-shader-demo] to 560px under ?visualTest=1, so nothing in here can
-   move the visual baselines; only the shader wrapper's own aspect can. */
-
-/* Shader column at 4xl and the control panel at 2xs, the mock's widths.
-   The horizontal inset comes from the docs shell, so the grid pads only
-   vertically. */
 .layout {
-  /* What the shader column resolves to: the 4xl cap, or whatever is left
-     after the controls column and the gap. Mirrors the grid's track sizing
-     below, and the controls column reads it to match the shader's height. */
   --stage-width: min(var(--container-4xl), calc(100cqw - var(--spacing-4) - var(--container-2xs)));
 
   container-type: inline-size;
@@ -20,48 +9,18 @@
   padding: var(--spacing-6) 0;
 }
 
-/* Sticks 24px below the top of the viewport and never grows past the
-   shader beside it, whose height is 3:2 of the column's width (the ratio
-   [data-shader-demo] sets in globals.css), or past the viewport, whichever
-   is shorter. Sized from the grid's width rather than measured, so the cap
-   holds from the first paint with no jump. The overflow belongs to the
-   scroller inside, not to this element, so the fade can sit on top of the
-   column without scrolling away with the panel. */
 .controls {
   position: sticky;
   top: var(--spacing-6);
   max-height: min(calc(var(--stage-width) * 2 / 3), calc(100vh - var(--spacing-12)));
 }
 
-/* The scroll area root. The cap reaches it through max-height: inherit in
-   the shared ScrollArea's styles (scroll-area.module.css), and the bar, the
-   two edge fades, and the isolation that keeps the panel's title row
-   (controls.module.css), those fades, and the bar under the site nav's
-   overlay once the column stops being sticky under 53.5rem all come from
-   there too. What this rule adds is the fades' look and where the top one
-   sits. They start from the panel's own color, since the panel is what
-   sits behind the rows, and the bottom one's corners match the panel's
-   radius so the gradient stays inside its outline. The top one is pushed
-   down by the title row's height, so it starts at the row's rule and fades
-   the controls scrolling under it rather than painting over the row
-   itself. The height is the row's box written out (16px of padding above
-   and below the 32px Reset button, then the 1px rule), because the row
-   sets no height of its own and a custom property set on .titleRow cannot
-   reach this ancestor. Keep it in step with .titleRow's padding, the
-   button's height, and its border. */
 .scroller {
   --scroll-fade-color: var(--bg-muted);
   --scroll-fade-radius: var(--radius-xl);
   --scroll-fade-start-inset: calc(2 * var(--spacing-4) + var(--spacing-8) + var(--border-width-1));
 }
 
-/* The panel's hairline, drawn over the scroll area rather than as a border
-   on the panel, the same overlay the nav dropdown uses for the same kind of
-   box (docs-nav-dropdown.module.css). A border on the panel scrolls away
-   with it, sits under the edge fades, and loses its corners to the sticky
-   title row's square ones. A border on this root instead would add 2px to a
-   box whose max-height the viewport inherits, so the viewport would overflow
-   it. Above the fades so the line shows through them. */
 .scroller::after {
   content: '';
   position: absolute;
@@ -72,39 +31,10 @@
   pointer-events: none;
 }
 
-/* The element that scrolls. It carries the panel's corner radius so the
-   panel's sticky title row, which sits at this element's top edge once the
-   panel has scrolled, is clipped to the same rounded corners the panel
-   itself has. Deliberately no overscroll-behavior: contain. The cap above
-   is the shader's height or the viewport's, never the panel's own content,
-   so at ordinary widths the panel really does overflow, and the range it
-   has is spent in one flick. Contain it and every tick after that flick is
-   swallowed by a panel that has stopped moving, so the page will not scroll
-   on until the pointer leaves the panel. The reader's pointer crosses this
-   column on the way down the page; it is not a region they came to scroll.
-   The docs sidebar is the opposite case and does contain its overscroll
-   (docs-sidebar.module.css): a tall tree behind a measured cap, which the
-   reader scrolls on purpose. */
 .viewport {
   border-radius: var(--radius-xl);
 }
 
-/* The grid stacks the controls under the shader once the shader track would
-   fall below the lg container, 512px. The docs shell's 40px inset counts in
-   the column because the shell drops it on this same query, so the floor is
-   512 shader + 16 gap + 288 panel + 40 inset = 856px, 53.5rem of the
-   column, about a 1208px viewport with the sidebar up. Stacked, the
-   controls column stops being sticky and its cap changes rather than coming
-   off: 384px, the cap the nav dropdown's open box takes
-   (docs-nav-dropdown.module.css), so the two capped boxes on a narrow page
-   are the same height and the reader sees the shader with the top of the
-   panel under it rather than a panel that pushes the Usage section a screen
-   down. The cap reaches the element that scrolls through max-height:
-   inherit on the scroll area's root and viewport (scroll-area.module.css),
-   the chain the sticky column uses too. The page TOC hides on the same
-   query. Playwright's 1280px viewport leaves a 928px column, so the visual
-   suites still see two columns. The gap closes to 12px with the stack,
-   which is the mock's gap between the shader and the panel under it. */
 @container docs-main (width < 53.5rem) {
   .layout {
     grid-template-columns: minmax(0, 1fr);

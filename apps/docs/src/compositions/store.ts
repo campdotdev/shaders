@@ -1,41 +1,16 @@
-/**
- * The state behind a composition's Customize panel. It is the demo pages'
- * control store, shaped `{ [entryId]: props }`, plus the name of the loaded
- * preset, which the picker shows. Each entry's props start from the library
- * defaults that props.ts reads, with the stack's props on top, and a preset
- * adds its override on top of those. Pure and three-free, so the docs' Node
- * vitest covers it.
- */
 import { type ControlStore, createControlStore } from '@/components/controls/store';
 import { isRecord } from '@/lib/is-record';
 
 import type { ComponentName, Composition, EntryProps, StackEntry } from './define';
 
-/**
- * Every preset the picker offers, the default first: the stack's own props,
- * under the name the document gives them. Each also gets a golden file.
- */
 export function presetNames(composition: Composition): string[] {
   return [composition.defaultPresetName, ...composition.presets.map(({ name }) => name)];
 }
 
-/** Each entry's props, keyed by entry id. */
 export type CompositionState = Record<string, Record<string, unknown>>;
 
-/** The library defaults for each entry's component, keyed by entry id. */
 export type CompositionDefaults = Readonly<Record<string, EntryProps>>;
 
-// ----------------------------------------------------------------------------
-// The shape the controls edit
-// ----------------------------------------------------------------------------
-// The library's default stops for the gradients leave positions out and space
-// them evenly, so those stops get the positions the library would give them:
-// index / (count - 1), as toColorRampStops in
-// packages/shaders/src/components/shared/color.ts spaces them. A control can
-// then edit a stop's position, the picture doesn't change, and the generator
-// compares against the same shape.
-
-/** The components whose color stops get their positions written out. */
 const POSITIONED_STOP_COMPONENTS: ReadonlySet<ComponentName> = new Set([
   'Aurora',
   'ConicGradient',
@@ -44,7 +19,6 @@ const POSITIONED_STOP_COMPONENTS: ReadonlySet<ComponentName> = new Set([
   'RadialGradient',
 ]);
 
-/** A component's props with each color stop's position written out. */
 export function withStopPositions(
   component: ComponentName,
   props: EntryProps,
@@ -65,16 +39,6 @@ export function withStopPositions(
   };
 }
 
-// ----------------------------------------------------------------------------
-// Presets
-// ----------------------------------------------------------------------------
-
-/**
- * Every entry's props under one preset: the library defaults, then the
- * stack's props, then the preset's override, with stop positions written
- * out. Built from scratch each time, so loading a preset never keeps an
- * earlier edit.
- */
 export function presetProps(
   composition: Composition,
   defaults: CompositionDefaults,
@@ -101,35 +65,16 @@ export function presetProps(
   );
 }
 
-// ----------------------------------------------------------------------------
-// The store
-// ----------------------------------------------------------------------------
-
 export interface CompositionStore extends ControlStore<CompositionState> {
-  /** The name of the loaded preset. An edit doesn't change it. */
   getPreset: () => string;
-  /** What the store runs on each entry's props when it loads them. The generator runs it too. */
   seed: SeedFields;
-  /** Loads a preset, which also makes it what Reset returns to. */
   loadPreset: (presetName: string) => void;
 }
 
-/**
- * Whether a published control store is a composition's. The page header
- * reads the island's store through the copy source, which only knows it as a
- * control store.
- */
 export function isCompositionStore(store: ControlStore<object>): store is CompositionStore {
   return 'getPreset' in store && 'loadPreset' in store;
 }
 
-/**
- * Fills in what a control needs beyond the library defaults, such as
- * FractalNoise's contrast and balance, whose defaults follow its style, and
- * puts a prop a control can't edit as written, such as FlutedGlass's named
- * cross-section, into a shape it can. seed-fields.ts holds the one the page
- * and the golden test share.
- */
 export type SeedFields = (
   entry: StackEntry,
   props: Record<string, unknown>,
@@ -158,8 +103,6 @@ export function createCompositionStore(
     loadPreset: (presetName) => {
       const loaded = loadedProps(presetName);
 
-      // Set before load() notifies, so a subscriber reading it sees it agree
-      // with the snapshot.
       preset = presetName;
       store.load(loaded);
     },

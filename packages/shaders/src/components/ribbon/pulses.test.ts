@@ -12,7 +12,6 @@ import {
   toRibbonSpace,
 } from './pulses.js';
 
-// The vectors behind a uniform array, which three types as unknown.
 const vectors = (list: { array: unknown[] }) => list.array as Vector4[];
 
 const launchAt = (
@@ -82,7 +81,6 @@ describe('createPulseSlots', () => {
     slots.clock.value = 1;
     slots.extend(slot, { x: 0.6, y: 0.1, driftPhase: 5, twistPhase: 8 });
 
-    // The start of the path keeps its place and its time, and the kind stays.
     expect(vectors(slots.points)[slot]?.toArray()).toEqual([0.6, 0.1, 1, HOVER_PULSE]);
     expect(vectors(slots.starts)[slot]?.toArray()).toEqual([0.2, 0.05, 0, 0]);
     expect(vectors(slots.phases)[slot]?.toArray()).toEqual([5, 8, 0, 0]);
@@ -108,7 +106,6 @@ describe('createPulseSlots', () => {
     for (let launch = 0; launch < PULSE_SLOT_COUNT; launch += 1) launchAt(slots, launch);
     slots.clock.value = 5;
 
-    // The ring is back at the first slot, launched 2 seconds ago.
     expect(slots.nextSlotAge()).toBe(2);
   });
 
@@ -158,8 +155,6 @@ describe('createPulseSlots', () => {
       launchAt(slots, launch);
     }
 
-    // Two launches more than there are slots: the last two took the first
-    // two slots, and the rest hold their own launch.
     const expected = Array.from({ length: PULSE_SLOT_COUNT }, (_, slot) =>
       slot < 2 ? PULSE_SLOT_COUNT + slot : slot,
     );
@@ -174,8 +169,6 @@ describe('toRibbonSpace', () => {
   });
 
   it('turns a point back by the angle the ribbon is turned', () => {
-    // A ribbon turned 90 degrees counter-clockwise runs up the canvas, so a
-    // point straight above the center is a point along the ribbon.
     const [x, y] = toRibbonSpace(0, 0.5, 90);
 
     expect(x).toBeCloseTo(0.5);

@@ -1,11 +1,3 @@
-// @vitest-environment node
-/**
- * The Customize panel's store: library defaults, then the stack's props, then
- * the loaded preset. These cover what a visitor sees through the panel:
- * loading a preset starts from the defaults rather than from earlier edits,
- * the picker keeps naming the loaded preset after an edit, and Reset goes
- * back to that preset rather than to Default.
- */
 import { describe, expect, it } from 'vitest';
 
 import { defineComposition } from './define';
@@ -119,7 +111,6 @@ describe('withStopPositions', () => {
     });
   });
 
-  // Blobs' fields edit colors only, so its stops keep the shape they came in.
   it('leaves a component whose fields edit no stop position alone', () => {
     const stops = [{ color: '#000' }, { color: '#fff' }];
 
