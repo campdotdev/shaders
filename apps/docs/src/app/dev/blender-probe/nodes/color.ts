@@ -1,10 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-//
-// Blender's color nodes, ported to TSL from Blender 5.2.3's
-// gpu_shader_common_color_utils.glsl, gpu_shader_material_mix_color.glsl,
-// gpu_shader_material_hue_sat_val.glsl, gpu_shader_material_gamma.glsl, and
-// gpu_shader_material_bright_contrast.glsl. Colors are vec4 in Blender's
-// scene-linear space; alpha rides along as the fourth channel.
 import {
   abs,
   clamp,
@@ -24,20 +17,12 @@ import {
 
 import { gpuFunction, type TSLNode } from './gpu-function';
 
-// The luma weights of Blender's default color config (config.ocio, `luma`),
-// which its RGB to BW node and its color-to-float conversion both use.
 const LUMINANCE = [0.2126, 0.7152, 0.0722] as const;
 
-/** RGB to BW: the color's luminance. */
 export function rgbToBw(color: TSLNode): TSLNode {
   return dot(color.rgb, vec3(...LUMINANCE));
 }
 
-// ----------------------------------------------------------------------------
-// HSV
-// ----------------------------------------------------------------------------
-
-/** Blender's rgb_to_hsv: hue in [0, 1), saturation, and value, alpha kept. */
 export const rgbToHsv = gpuFunction('blenderRgbToHsv', 'vec4', [['rgb', 'vec4']], ([rgb]) => {
   const cmax = max(rgb.x, max(rgb.y, rgb.z)).toVar();
   const cmin = min(rgb.x, min(rgb.y, rgb.z));
@@ -69,7 +54,6 @@ export const rgbToHsv = gpuFunction('blenderRgbToHsv', 'vec4', [['rgb', 'vec4']]
   return vec4(h, s, cmax, rgb.w);
 });
 
-/** Blender's hsv_to_rgb, the inverse of rgbToHsv. */
 const hsvToRgb = gpuFunction('blenderHsvToRgb', 'vec4', [['hsv', 'vec4']], ([hsv]) => {
   const h = hsv.x.toVar();
   const s = hsv.y;
@@ -81,8 +65,6 @@ const hsvToRgb = gpuFunction('blenderHsvToRgb', 'vec4', [['hsv', 'vec4']], ([hsv
       h.assign(0);
     });
     h.mulAssign(6);
-    // The hue's sextant picks which channel is full, which is empty, and
-    // which ramps.
     const i = floor(h).toVar();
     const f = h.sub(i).toVar();
     const p = v.mul(float(1).sub(s)).toVar();
@@ -112,11 +94,6 @@ const hsvToRgb = gpuFunction('blenderHsvToRgb', 'vec4', [['hsv', 'vec4']], ([hsv
   return vec4(rgb, hsv.w);
 });
 
-/**
- * The Hue/Saturation/Value node. A hue of 0.5 leaves the hue unchanged.
- * The blend and the clamp at 0 follow Cycles' svm_node_hsv, which renders
- * the reference. Blender's GLSL leaves the clamp out.
- */
 export function hueSaturationValue(
   color: TSLNode,
   hue: TSLNode,
@@ -137,14 +114,8 @@ export function hueSaturationValue(
   return vec4(max(blended, 0), color.a);
 }
 
-// ----------------------------------------------------------------------------
-// Gamma and Bright/Contrast
-// ----------------------------------------------------------------------------
-
-/** Blender's compatible_pow: pow that accepts a negative base. */
 export function compatiblePow(x: TSLNode, y: TSLNode): TSLNode {
   const magnitude = pow(abs(x), y);
-  // An even exponent of a negative base is positive, an odd one negative.
   const negativeBase = select(y.negate().mod(2).equal(0), magnitude, magnitude.negate());
 
   return select(
@@ -167,14 +138,8 @@ export function brightContrast(color: TSLNode, brightness: TSLNode, contrast: TS
   return vec4(max(a.mul(color.rgb).add(b), 0), color.a);
 }
 
-// ----------------------------------------------------------------------------
-// Mix Color blend modes
-// ----------------------------------------------------------------------------
-// col1 is the Mix node's A, col2 its B, and fac its already-clamped Factor.
-
 type Blend = (fac: TSLNode, col1: TSLNode, col2: TSLNode) => TSLNode;
 
-// Applies a per-channel rule to rgb and keeps col1's alpha.
 function perChannel(col1: TSLNode, col2: TSLNode, rule: (c1: TSLNode, c2: TSLNode) => TSLNode) {
   return vec4(rule(col1.r, col2.r), rule(col1.g, col2.g), rule(col1.b, col2.b), col1.a);
 }
@@ -183,7 +148,6 @@ function withAlpha(rgb: TSLNode, col1: TSLNode): TSLNode {
   return vec4(rgb.xyz, col1.a);
 }
 
-// Hue, Saturation, Value, and Color swap HSV components from col2 into col1.
 const blendHue: Blend = (fac, col1, col2) => {
   const hsv2 = rgbToHsv(col2).toVar();
   const hsv = rgbToHsv(col1).toVar();
@@ -295,7 +259,6 @@ const BLENDS: Record<string, Blend> = {
     withAlpha(col1.add(fac.mul(float(2).mul(col2.sub(vec4(0.5))))), col1),
 };
 
-/** The Mix node in Color mode. */
 export function mixColor(
   blendType: string,
   fac: TSLNode,

@@ -29,7 +29,7 @@ Git ignores `apps/docs/public/blender-probe/`. A material from an asset library,
 
 Start the dev server with `pnpm dev:docs` and open `/dev/blender-probe`. To pick an export, add `?material=<name>`. To see where the port differs, select **Difference**: matching pixels cancel to black, and **Gain** brightens what's left.
 
-To bring the material to life, check **Animate**. The slice drifts through Blender's 3D textures, so the veins form and dissolve in place, and **Swirl** carries them along a slow flow around eddies. The sliders' units and defaults are in the `Motion` comments in `probe-scene.tsx`. **Realtime**, on by default, drops the fBM octaves finer than 2 canvas pixels, so the green marble draws a frame in about 11 ms instead of 18 on an M1 Max. The veins stay where Blender puts them, and only the finest grain changes. **Difference** puts the marble back where Blender rendered it: still, unswirled, at full detail, at depth 0.
+To bring the material to life, check **Animate**. The slice drifts through Blender's 3D textures, so the veins form and dissolve in place, and **Swirl** carries them along a slow flow around eddies. The sliders show their units. See `DEFAULT_MOTION` in `probe-scene.tsx` for the defaults. **Realtime**, on by default, drops the fBM octaves finer than 2 canvas pixels, so the green marble draws a frame in about 11 ms instead of 18 on an M1 Max. The veins stay where Blender puts them, and only the finest grain changes. **Difference** puts the marble back where Blender rendered it: still, unswirled, at full detail, at depth 0.
 
 ## Measure the difference
 
@@ -46,11 +46,9 @@ The script prints the mean and maximum error in 8-bit levels and the share of pi
 To compare one node's output instead of the Base Color, tap it. A tap names the group nodes to open from the material's tree, then the node and its output socket:
 
 ```bash
-# Render Blender's side of the tap.
 Blender ... -- --material "Polished Jade Marble" --name green-marble \
 	--out apps/docs/public/blender-probe --tap "Group/Wave Texture:Fac"
 
-# Compare the TSL side.
 node scripts/compare-blender-probe.mjs green-marble --tap "Group/Wave Texture:Fac"
 ```
 

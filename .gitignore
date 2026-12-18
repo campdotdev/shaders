@@ -1,8 +1,6 @@
-# Dependencies
 node_modules/
 .pnpm-store/
 
-# Build output
 dist/
 build/
 out/
@@ -11,12 +9,10 @@ out/
 next-env.d.ts
 *.tsbuildinfo
 
-# Environment
 .env
 .env.local
 .env.*.local
 
-# Editor / OS
 .DS_Store
 Thumbs.db
 .vscode/*
@@ -24,41 +20,31 @@ Thumbs.db
 !.vscode/settings.json
 .idea/
 
-# Logs
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Caches
 .cache/
 .eslintcache
 .fallow/
 
-# Git worktrees
 .worktrees/
 
-# Playwright
 test-results/
 playwright-report/
 blob-report/
 
-# Vite+ (M7)
 .viteplus/
 **/.viteplus/
 .vp-cache/
 **/.vp-cache/
 
-# Local-only design docs and plans (kept off GitHub)
 .planning/
 
-# Local-only agent memory (kept off GitHub); AGENTS.md + the CLAUDE.md pointer are tracked
 MEMORY.md
 
-# Machine-local Claude Code permission state
 .claude/settings.local.json
 
-# Blender probe exports. Asset-library materials often forbid redistribution,
-# as apps/docs/src/app/dev/blender-probe/README.md explains.
 apps/docs/public/blender-probe/

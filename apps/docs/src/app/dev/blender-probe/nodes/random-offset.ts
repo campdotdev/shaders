@@ -1,11 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-//
-// The Noise texture's channel offsets, from Blender 5.2.3's random_vec3_offset
-// and the lookup3 hash_uint2 it calls. The seeds are constants, so the probe
-// hashes them once here, with Math.fround standing in for 32-bit floats, and
-// hands the shader the results. Nothing here imports three, so the test runs
-// in plain Node.
-
 function rotateJs(x: number, k: number): number {
   return ((x << k) | (x >>> (32 - k))) >>> 0;
 }
@@ -42,24 +34,11 @@ function floatBits(value: number): number {
   return view.getUint32(0);
 }
 
-/** Blender's hash_vec2_to_float on a constant pair. */
 function hashVec2ToFloatJs(x: number, y: number): number {
-  // float(0xFFFFFFFFu) rounds to 2^32, so the division is exact.
   return Math.fround(Math.fround(hashUint2Js(floatBits(x), floatBits(y))) / 2 ** 32);
 }
 
-/**
- * Blender's random_vec3_offset: three offsets in [100, 200] for a seed.
- *
- * `100 + h * 100` rounds once here, as one fused multiply-add, not twice.
- * Clang fuses that expression in Cycles' CPU kernels on Apple Silicon, where
- * the reference renders, and the two roundings differ in the last bit for
- * seed 3's z offset. The last bit matters: fBM scales the offset point by
- * up to 2^15, which turns one bit at 193 into half a lattice cell. Rounding
- * twice put more than half the marble's pixels over a level off.
- */
 export function randomVec3Offset(seed: number): [number, number, number] {
-  // h * 100 is exact in a JS double, so one Math.fround is one rounding.
   const offset = (axis: number) => Math.fround(100 + hashVec2ToFloatJs(seed, axis) * 100);
 
   return [offset(0), offset(1), offset(2)];

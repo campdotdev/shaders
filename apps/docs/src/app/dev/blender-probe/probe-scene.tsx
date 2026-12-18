@@ -1,10 +1,5 @@
 'use client';
 
-// The Blender probe: a material rebuilt in TSL from its node graph, beside
-// Blender's own render of the same color. It reads what
-// blender/export_material.py writes to public/blender-probe/, which git
-// ignores. `?material=<name>` picks an export, and `?view=tsl` draws only the
-// canvas, for scripts/compare-blender-probe.mjs to capture.
 import Image from 'next/image';
 import {
   type CSSProperties,
@@ -31,63 +26,27 @@ import { buildMaterialColor, type OctavePlan } from './graph/evaluate';
 import { parseTap, tapSlug } from './graph/tap';
 import type { MaterialGraph } from './graph/types';
 
-// Where the export script's output is served from.
 const MATERIAL_ROOT = '/blender-probe';
-// The reference render's edge in pixels, export_material.py's --size. The
-// canvas draws the same number of device pixels, so the two line up pixel
-// for pixel.
 const SIZE = 1024;
-// ShaderScene's own cap on canvas pixels per CSS pixel.
 const MAX_DPR = 2;
 
-// ----------------------------------------------------------------------------
-// Motion
-// ----------------------------------------------------------------------------
-// Every motion setting rides a uniform, so the sliders move without
-// rebuilding the shader.
-
 interface Motion {
-  // How fast the slice drifts through the marble, in object units per
-  // second. The plane spans 2 units and the Voronoi cells are about 0.17
-  // across, so 0.015 renews a cell about every 11 seconds. 0 holds still.
   speed: number;
-  // How far each point is carried back along the flow, in object units. 0
-  // is Blender's marble untouched. 0.06 bends the veins along the flow and
-  // keeps them marble; by 0.4 they smear into brushed streaks.
   swirl: number;
-  // Eddies per object unit. At 1.2, the 2-unit plane holds two or three
-  // eddies across. Higher makes smaller, tighter eddies.
   eddies: number;
-  // How fast the eddies reshape, as flow time per unit of slice depth, so
-  // the swirl and the drift keep their tempo together as speed changes. At
-  // 6 and the default speed, an eddy reshapes over about 10 seconds.
   pace: number;
 }
 
 const DEFAULT_MOTION: Motion = { speed: 0.015, swirl: 0.06, eddies: 1.2, pace: 6 };
 
-// Real-time mode drops every fBM octave finer than this many canvas pixels
-// per cycle. 2 pixels is the finest pattern a grid of pixels can show, so
-// below it an octave only adds grain that sparkles as the marble moves. On
-// the green marble at 1024px, it cuts a frame from about 18 ms to 11 ms on
-// an M1 Max. 4 pixels saves only another millisecond and softens the grain.
 const MIN_WAVELENGTH_PIXELS = 2;
-// The finest pattern worth drawing in real time, in cycles per object unit.
-// The plane spans 2 object units across SIZE canvas pixels.
 const REALTIME_MAX_FREQUENCY = SIZE / 2 / MIN_WAVELENGTH_PIXELS;
-
-// ----------------------------------------------------------------------------
-// The TSL side
-// ----------------------------------------------------------------------------
 
 interface MaterialMeshProps {
   graph: MaterialGraph;
   tap: string | null;
   motion: Motion;
-  // True while the page compares with Blender's render, which shows the
-  // marble unmoved and unswirled.
   comparing: boolean;
-  // True drops the fBM octaves finer than the canvas can show.
   realtime: boolean;
   onOctaves: (octaves: OctavePlan[]) => void;
 }
@@ -95,19 +54,13 @@ interface MaterialMeshProps {
 function MaterialMesh({ graph, tap, motion, comparing, realtime, onOctaves }: MaterialMeshProps) {
   const shaderContext = useShaderContext();
   const speed = comparing ? 0 : motion.speed;
-  // The depth the slice has drifted to: speed x frame time, summed on the
-  // CPU every frame and handed to the shader as one uniform.
   const depthUniform = useAnimatableSpeed(speed);
   const swirlUniform = useAnimatableUniform(comparing ? 0 : motion.swirl);
   const eddiesUniform = useAnimatableUniform(motion.eddies);
   const paceUniform = useAnimatableUniform(motion.pace);
 
-  // At speed 0 the marble holds still, so the scene draws once and parks.
   useStaticSceneHint(speed === 0);
 
-  // A comparison puts the slice back at depth 0, where Blender rendered it.
-  // A raw uniform write repaints nothing on a parked scene, so it asks for a
-  // frame (the bare-uniform-write gotcha in docs/agents/tsl.md).
   useEffect(() => {
     if (!comparing || !shaderContext) return;
 
@@ -119,11 +72,6 @@ function MaterialMesh({ graph, tap, motion, comparing, realtime, onOctaves }: Ma
     if (!shaderContext) return;
 
     const material = new MeshBasicNodeMaterial();
-    // Blender's noise fills a 3D volume, and the plane is a slice through
-    // it at depth z. Moving the slice along z makes the veins form and
-    // dissolve in place. The swirl first carries each point back along a
-    // slow flow, so the veins also stream around eddies. With depth 0 and
-    // swirl 0, the slice is the one Blender rendered.
     const swirled = swirl(positionLocal.xy, {
       amount: swirlUniform,
       eddiesPerUnit: eddiesUniform,
@@ -131,9 +79,6 @@ function MaterialMesh({ graph, tap, motion, comparing, realtime, onOctaves }: Ma
     });
     const objectCoordinate = vec3(swirled, depthUniform);
 
-    // The graph evaluates to scene-linear color, the same space Blender
-    // renders in. The scene's output stage applies the sRGB transfer, as
-    // Blender's Standard view transform does.
     material.colorNode = vec4(
       buildMaterialColor(graph, {
         tap: tap === null ? null : parseTap(tap),
@@ -144,13 +89,10 @@ function MaterialMesh({ graph, tap, motion, comparing, realtime, onOctaves }: Ma
       1,
     );
 
-    // A 2x2 plane fills the scene's -1..1 camera, and its local position is
-    // the Object coordinate the graph's Texture Coordinate node reads.
     const mesh = new Mesh(new PlaneGeometry(2, 2), material);
 
     shaderContext.scene.add(mesh);
     shaderContext.scheduler.requestRender();
-    // scripts/compare-blender-probe.mjs reports which backend drew the capture.
     document.documentElement.dataset.probeBackend = shaderContext.renderer.backend;
 
     return () => {
@@ -159,7 +101,7 @@ function MaterialMesh({ graph, tap, motion, comparing, realtime, onOctaves }: Ma
         material.dispose();
         mesh.geometry.dispose();
       } catch {
-        // three/webgpu can throw during dispose under Strict Mode double-invoke
+        return;
       }
     };
   }, [
@@ -177,18 +119,12 @@ function MaterialMesh({ graph, tap, motion, comparing, realtime, onOctaves }: Ma
   return null;
 }
 
-// ----------------------------------------------------------------------------
-// Loading the export
-// ----------------------------------------------------------------------------
-
 type Load =
   | { status: 'loading' }
   | { status: 'failed'; message: string }
   | { status: 'missing'; name: string }
   | { status: 'ready'; name: string; graph: MaterialGraph; materials: string[] };
 
-// A shallow check that a fetched file is an export, not a 404 page or an
-// older format.
 function isMaterialGraph(value: unknown): value is MaterialGraph {
   return (
     typeof value === 'object' &&
@@ -202,9 +138,6 @@ function isMaterialGraph(value: unknown): value is MaterialGraph {
 function useExport(requested: string | null): Load {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
 
-  // The site is a static export, so the exports exist only as files the
-  // browser fetches. There is no server or data layer to move this into. The
-  // cancelled flag drops a stale run's result.
   // react-doctor-disable-next-line react-doctor/no-fetch-in-effect
   useEffect(() => {
     let cancelled = false;
@@ -240,10 +173,6 @@ function useExport(requested: string | null): Load {
   return load;
 }
 
-// ----------------------------------------------------------------------------
-// The page
-// ----------------------------------------------------------------------------
-
 type View = 'tsl' | 'difference';
 
 const pageStyle: CSSProperties = {
@@ -267,7 +196,6 @@ function MaterialScene({
   );
 }
 
-// Turns real-time mode on and off and lists what it dropped.
 function RealtimeControls({
   realtime,
   octaves,
@@ -300,7 +228,6 @@ function RealtimeControls({
   );
 }
 
-// The tuning sliders, one per Motion setting.
 const SLIDERS: Array<{
   key: keyof Motion;
   label: string;
@@ -315,7 +242,6 @@ const SLIDERS: Array<{
   { key: 'pace', label: 'Flow pace', min: 0, max: 20, step: 0.5, unit: 'x drift' },
 ];
 
-// Turns the motion on and off and tunes it.
 function MotionControls({
   animate,
   motion,
@@ -364,7 +290,6 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-// The live canvas, which can also show its difference from Blender's render.
 function TslPanel({
   canvas,
   reference,
@@ -386,9 +311,6 @@ function TslPanel({
 
   return (
     <Panel title={view === 'tsl' ? 'TSL (live)' : `Difference x${gain} (black is a match)`}>
-      {/* Difference mode lays Blender's render over the canvas with a
-          difference blend, so matching pixels cancel to black, then
-          brightens the result so small errors show. */}
       <div
         data-probe-ready={ready || undefined}
         style={{
@@ -445,12 +367,8 @@ function TslPanel({
   );
 }
 
-// The page reads the URL and the pixel ratio once. Neither has a change
-// event the probe needs, so the subscription does nothing, and the server
-// snapshots are what a server render would see.
 const subscribeNever = () => () => undefined;
 
-// One loaded export: the comparison, the live canvas, and its controls.
 function LoadedProbe({
   load,
   params,
@@ -470,9 +388,6 @@ function LoadedProbe({
   const tap = params.get('tap');
   const stem = tap === null ? name : `${name}@${tapSlug(tap)}`;
   const reference = `${MATERIAL_ROOT}/${stem}.reference.png`;
-  // The capture view and the difference view compare with Blender, so they
-  // show the marble still, unswirled, at full detail, at the depth Blender
-  // rendered. Switching real-time mode recompiles the shader.
   const captureView = params.get('view') === 'tsl';
   const comparing = captureView || view === 'difference';
   const canvas = (
@@ -580,6 +495,5 @@ export default function ProbeScene() {
     );
   }
 
-  // CSS pixels that hold SIZE device pixels on this display.
   return <LoadedProbe load={load} params={params} size={SIZE / Math.min(pixelRatio, MAX_DPR)} />;
 }

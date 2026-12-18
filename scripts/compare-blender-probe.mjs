@@ -1,14 +1,3 @@
-// Captures the Blender probe's TSL canvas and measures how far it sits from
-// Blender's reference render, pixel by pixel. Needs the docs dev server.
-//
-//   node scripts/compare-blender-probe.mjs green-marble --port 3000
-//
-// It writes <name>.tsl.png, the capture, and <name>.diff.png, the per-pixel
-// error brightened 16 times, beside the export in apps/docs/public/blender-probe/,
-// then prints the error statistics. The browser runs WebGPU on the Mac's GPU
-// (Metal), the way docs/agents/tsl.md describes for GPU timing. --webgl runs
-// Playwright's headless shell instead, where WebGPU fails to start and three
-// falls back to WebGL2.
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -19,8 +8,6 @@ const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
     port: { type: 'string', default: '3000' },
-    // A node output to compare instead of the Base Color, as in
-    // export_material.py's --tap.
     tap: { type: 'string' },
     webgl: { type: 'boolean', default: false },
   },
@@ -30,10 +17,6 @@ const exportDir = join(
   dirname(fileURLToPath(import.meta.url)),
   '../apps/docs/public/blender-probe',
 );
-
-// ----------------------------------------------------------------------------
-// Capture
-// ----------------------------------------------------------------------------
 
 const browser = await chromium.launch(
   values.webgl
@@ -60,7 +43,6 @@ const tapQuery = values.tap ? `&tap=${encodeURIComponent(values.tap)}` : '';
 await page.goto(
   `http://localhost:${values.port}/dev/blender-probe?material=${name}&view=tsl${tapQuery}`,
 );
-// The first frame compiles the whole graph, which can take a while.
 await page.waitForSelector('[data-probe-ready]', { timeout: 600_000 });
 
 const backend = await page.evaluate(() => document.documentElement.dataset.probeBackend);
@@ -68,10 +50,6 @@ const capture = await page.locator('[data-probe-canvas] canvas').screenshot();
 
 await browser.close();
 console.log(`Captured on ${backend} in ${((Date.now() - started) / 1000).toFixed(1)}s`);
-
-// ----------------------------------------------------------------------------
-// Compare
-// ----------------------------------------------------------------------------
 
 async function decodeRgb(input) {
   const { data, info } = await sharp(input)
@@ -83,7 +61,6 @@ async function decodeRgb(input) {
 }
 
 const tsl = await decodeRgb(capture);
-// export_material.py's slug for a tap, as graph/tap.ts's tapSlug makes it.
 const stem = values.tap
   ? `${name}@${values.tap
       .replace(/[^A-Za-z0-9]+/g, '-')
@@ -100,7 +77,6 @@ if (tsl.width !== reference.width || tsl.height !== reference.height) {
 
 const pixelCount = tsl.width * tsl.height;
 const diff = Buffer.alloc(pixelCount * 3);
-// Pixels by their worst channel's error, in 8-bit levels.
 const histogram = new Map();
 let sumError = 0;
 let maxError = 0;

@@ -17,7 +17,6 @@ describe('parseTap', () => {
 });
 
 describe('tapSlug', () => {
-  // export_material.py named its tap renders with these slugs.
   it('matches the file names the export script writes', () => {
     expect(tapSlug('Group/Wave Texture:Fac')).toBe('group-wave-texture-fac');
     expect(tapSlug('Group/Mix.002:Result_Color')).toBe('group-mix-002-result-color');

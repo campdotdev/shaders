@@ -1,8 +1,3 @@
-// Turns an exported Blender node graph into one TSL color node. It walks
-// upstream from the tapped socket, opens node groups as it meets them, and
-// builds each node from the TSL ports in ../nodes. A node that no path from
-// the tap reaches is never built, so the lighting half of a material costs
-// nothing.
 import { float, Fn, mix, positionLocal, vec3, vec4 } from 'three/tsl';
 
 import {
@@ -21,25 +16,14 @@ import { waveTexture } from '../nodes/wave';
 import type { TapPath } from './tap';
 import type { GraphNode, GraphSocket, GraphTree, MaterialGraph, SocketDefault } from './types';
 
-// ----------------------------------------------------------------------------
-// Values and Blender's implicit conversions
-// ----------------------------------------------------------------------------
-
 type Kind = 'float' | 'vec3' | 'vec4';
 
 interface SocketValue {
   kind: Kind;
   node: TSLNode;
-  // The float's value when the build can know it: an unlinked socket, a
-  // group input passed straight through, or Math on those. Loop counts such
-  // as a texture's Detail have to be numbers when the shader is built, and
-  // the real-time octave cap reads a texture's Scale from here. The shader
-  // still computes the value itself, so Blender's float rounding stays.
   constant?: number;
 }
 
-// Math folded on the CPU, for the constants above. Operations missing here
-// leave their result unknown, which only keeps an octave cap off.
 const FOLD: Record<string, (a: number, b: number, c: number) => number> = {
   ADD: (a, b) => a + b,
   SUBTRACT: (a, b) => a - b,
@@ -51,7 +35,6 @@ const FOLD: Record<string, (a: number, b: number, c: number) => number> = {
   RADIANS: (a) => (a * Math.PI) / 180,
 };
 
-/** How many fBM octaves one texture keeps under a real-time cap. */
 export interface OctavePlan {
   node: string;
   kept: number;
@@ -73,10 +56,6 @@ function kindOf(socketType: string): Kind {
   }
 }
 
-// Blender converts a link's value to the type of the socket it plugs into,
-// with the rules in gpu_shader_codegen_lib.glsl: a color becomes its
-// luminance, a vector the mean of its components, and a float fills every
-// component, with alpha 1.
 function convert(value: SocketValue, to: Kind): SocketValue {
   if (value.kind === to) return value;
 
@@ -120,12 +99,6 @@ function defaultValue(socket: GraphSocket): SocketValue {
     : { kind, node: vec4(value[0], value[1], value[2], value[3]) };
 }
 
-// ----------------------------------------------------------------------------
-// Frames: one per open node group
-// ----------------------------------------------------------------------------
-// The same group can sit in a material twice with different inputs, so every
-// open group gets a frame keyed by its path from the material's tree.
-
 interface Frame {
   key: string;
   tree: GraphTree;
@@ -134,19 +107,11 @@ interface Frame {
 
 interface NodeContext {
   node: GraphNode;
-  // An input socket's value, converted to the socket's own type.
   input: (id: string) => SocketValue;
-  // A texture's Vector input. Unlinked, Blender fills it with Generated
-  // coordinates, which the probe's plane doesn't have, so that throws.
   vector: () => TSLNode;
-  // A node setting, such as a Math node's operation.
   option: (name: string) => string;
   flag: (name: string) => boolean;
-  // Where the pixel sits in the object's space, the Texture Coordinate
-  // node's Object output.
   objectCoordinate: TSLNode;
-  // The highest fBM octave worth drawing for a texture whose first octave
-  // runs at `baseFrequency` cycles per object unit. Infinity keeps them all.
   maxOctave: (detail: number, baseFrequency?: number, lacunarity?: number) => number;
 }
 
@@ -156,15 +121,12 @@ type NodeBuilder = (context: NodeContext) => NodeOutputs;
 class GraphEvaluator {
   private readonly graph: MaterialGraph;
   private readonly cache = new Map<string, SocketValue>();
-  // Every output a node builds, so a texture with two linked outputs runs
-  // its noise once.
   private readonly nodeOutputs = new Map<string, NodeOutputs>();
   private readonly objectCoordinate: TSLNode;
   private readonly maxFrequency: number;
   readonly octaves: OctavePlan[] = [];
 
   constructor(graph: MaterialGraph, objectCoordinate: TSLNode, maxFrequency: number) {
-    // The luma weights in nodes/color.ts are Rec.709's.
     if (graph.workingSpace !== 'Linear Rec.709') {
       throw new Error(`Working space ${graph.workingSpace} is not ported`);
     }
@@ -173,9 +135,6 @@ class GraphEvaluator {
     this.maxFrequency = maxFrequency;
   }
 
-  // Octave k of an fBM runs at baseFrequency x lacunarity^k. It is worth
-  // drawing while that stays at or under maxFrequency, the finest pattern
-  // the canvas can show. With the scale unknown, every octave stays.
   private maxOctaveFor(
     frame: Frame,
     node: GraphNode,
@@ -209,7 +168,6 @@ class GraphEvaluator {
     return maxOctave;
   }
 
-  /** The Base Color input the export tapped, as a vec3 in scene-linear sRGB. */
   evaluateBaseColor(): TSLNode {
     const frame = this.openPath(this.graph.tap.groupPath);
     const tapNode = findNode(frame.tree, this.graph.tap.node);
@@ -218,7 +176,6 @@ class GraphEvaluator {
     return convert(this.input(frame, tapNode, socket.id), 'vec3').node;
   }
 
-  /** One node's output, converted to a color the way an Emission input would. */
   evaluateOutput(tap: TapPath): TSLNode {
     const frame = this.openPath(tap.groupPath);
     const node = findNode(frame.tree, tap.node);
@@ -249,7 +206,6 @@ class GraphEvaluator {
     return { key: `${frame.key}>${groupNode.name}`, tree, parent: { frame, groupNode } };
   }
 
-  // The value arriving at a node's input socket.
   private input(frame: Frame, node: GraphNode, socketId: string): SocketValue {
     const socket = node.inputs.find((s) => s.id === socketId);
 
@@ -262,7 +218,6 @@ class GraphEvaluator {
     return convert(this.output(frame, link.from, link.fromSocket), kindOf(socket.type));
   }
 
-  // The value a node puts on one output socket, built once per frame.
   private output(frame: Frame, nodeName: string, socketId: string): SocketValue {
     const key = `${frame.key}/${nodeName}/${socketId}`;
     const cached = this.cache.get(key);
@@ -291,7 +246,6 @@ class GraphEvaluator {
         return this.input(inner, groupOutput, socketId);
       }
       case 'NodeGroupInput': {
-        // Inside a group, its inputs are the group node's inputs outside.
         if (!frame.parent) throw new Error('A group input outside any group');
 
         return this.input(frame.parent.frame, frame.parent.groupNode, socketId);
@@ -395,16 +349,11 @@ function findNode(tree: GraphTree, name: string): GraphNode {
   return node;
 }
 
-// A float input that has to be a number when the shader is built.
 function constantOf(value: SocketValue, what: string): number {
   if (value.constant === undefined) throw new Error(`${what} must be a constant to port`);
 
   return value.constant;
 }
-
-// ----------------------------------------------------------------------------
-// Node builders
-// ----------------------------------------------------------------------------
 
 const textureBuilders: Record<string, NodeBuilder> = {
   ShaderNodeTexCoord: ({ node, flag, objectCoordinate }) => {
@@ -466,8 +415,6 @@ const textureBuilders: Record<string, NodeBuilder> = {
       distortion: input('Distortion').node,
       distortionIsZero: input('Distortion').constant === 0,
       detail,
-      // The distortion's fBM reads the point at Scale x Detail Scale, with a
-      // lacunarity of 2.
       maxOctave: maxOctave(
         detail,
         scale === undefined || detailScale === undefined ? undefined : scale * detailScale,
@@ -620,30 +567,12 @@ const NODE_BUILDERS: Record<string, NodeBuilder> = {
 };
 
 export interface BuildOptions {
-  /** A node output to build instead of the Base Color. */
   tap?: TapPath | null;
-  /**
-   * The Texture Coordinate node's Object output. Defaults to the mesh's local
-   * position, which on the probe's 2x2 plane matches the Blender reference
-   * plane's object space, -1..1 on x and y.
-   */
   objectCoordinate?: TSLNode;
-  /**
-   * The finest pattern worth drawing, in cycles per object unit. fBM octaves
-   * finer than it are dropped. Defaults to Infinity, which keeps every octave,
-   * as Blender does.
-   */
   maxFrequency?: number;
-  /** Hears which octaves each texture kept, once the shader builds. */
   onOctaves?: (octaves: OctavePlan[]) => void;
 }
 
-/**
- * Build the material's Base Color, or the output a tap names, as a TSL
- * node. Runs inside an inline Fn so the ports' .toVar() and loops have a
- * statement list to write to. three runs the Fn when it compiles the
- * material, so the graph is walked then, not here.
- */
 export function buildMaterialColor(graph: MaterialGraph, options: BuildOptions = {}): TSLNode {
   const { tap = null, objectCoordinate = positionLocal, maxFrequency = Infinity } = options;
 

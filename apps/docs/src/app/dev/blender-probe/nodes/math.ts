@@ -1,10 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-//
-// Blender's Math, Map Range, Clamp, Vector Math, and Vector Rotate nodes,
-// ported to TSL from Blender 5.2.3's GLSL for each node and its safe helpers
-// in gpu_shader_math_safe_lib.glsl. Blender's "safe" variants return 0 where
-// plain GLSL would divide by zero or take a log of a negative, and the port
-// keeps each guard.
 import {
   abs,
   acos,
@@ -41,15 +34,10 @@ import {
 import { compatiblePow } from './color';
 import type { TSLNode } from './gpu-function';
 
-// ----------------------------------------------------------------------------
-// Safe helpers
-// ----------------------------------------------------------------------------
-
 function safeDivide(a: TSLNode, b: TSLNode): TSLNode {
   return select(b.notEqual(0), a.div(b), float(0));
 }
 
-// C's fmod: the remainder after truncating the quotient toward zero.
 function compatibleMod(a: TSLNode, b: TSLNode): TSLNode {
   return select(b.notEqual(0), a.sub(trunc(a.div(b)).mul(b)), float(0));
 }
@@ -77,10 +65,6 @@ function smoothMin(a: TSLNode, b: TSLNode, c: TSLNode): TSLNode {
   );
 }
 
-// ----------------------------------------------------------------------------
-// Math
-// ----------------------------------------------------------------------------
-
 type MathOp = (a: TSLNode, b: TSLNode, c: TSLNode) => TSLNode;
 
 const MATH: Record<string, MathOp> = {
@@ -90,7 +74,6 @@ const MATH: Record<string, MathOp> = {
   DIVIDE: (a, b) => safeDivide(a, b),
   MULTIPLY_ADD: (a, b, c) => a.mul(b).add(c),
   POWER: (a, b) => {
-    // A negative base takes only a near-integer exponent, rounded.
     const fraction = abs(b).sub(floor(abs(b)));
     const nearInteger = fraction.greaterThan(0.999).or(fraction.lessThan(0.001));
 
@@ -145,7 +128,6 @@ const MATH: Record<string, MathOp> = {
   DEGREES: (a) => degrees(a),
 };
 
-/** The Math node. With useClamp, the result is clamped to [0, 1]. */
 export function mathNode(
   operation: string,
   a: TSLNode,
@@ -162,15 +144,6 @@ export function mathNode(
   return useClamp ? clamp(result, 0, 1) : result;
 }
 
-// ----------------------------------------------------------------------------
-// Map Range and Clamp
-// ----------------------------------------------------------------------------
-
-// Blender's smootherstep: Perlin's quintic fade over the edge range.
-// GLSL's smoothstep, written out: 3t^2 - 2t^3 over the edge range. WGSL
-// rejects a smoothstep() whose constant edges are equal, as the
-// reversed-clamp gotcha in docs/agents/tsl.md describes, and a Map Range
-// with From Min equal to From Max has them.
 function smoothstepCurve(edge0: TSLNode, edge1: TSLNode, x: TSLNode): TSLNode {
   const t = clamp(x.sub(edge0).div(edge1.sub(edge0)), 0, 1);
 
@@ -195,7 +168,6 @@ export interface MapRangeInputs {
   steps: TSLNode;
 }
 
-/** The Map Range node in Float mode. */
 export function mapRange(
   interpolation: string,
   inputs: MapRangeInputs,
@@ -237,7 +209,6 @@ export function mapRange(
 
   const result = select(fromMax.notEqual(fromMin), toMin.add(factor.mul(toRange)), float(0));
 
-  // Only Linear and Stepped clamp; the smooth curves already stay in range.
   if (useClamp && (interpolation === 'LINEAR' || interpolation === 'STEPPED')) {
     return clampNode('RANGE', result, toMin, toMax);
   }
@@ -245,18 +216,11 @@ export function mapRange(
   return result;
 }
 
-/** The Clamp node. Range mode accepts min and max in either order. */
 export function clampNode(clampType: string, value: TSLNode, low: TSLNode, high: TSLNode): TSLNode {
   if (clampType === 'MINMAX') return min(max(value, low), high);
 
-  // min(max()) rather than clamp(), because the unpicked branch has its
-  // bounds backwards: the reversed-clamp gotcha in docs/agents/tsl.md.
   return select(high.greaterThan(low), min(max(value, low), high), min(max(value, high), low));
 }
-
-// ----------------------------------------------------------------------------
-// Vector Math
-// ----------------------------------------------------------------------------
 
 type VectorOp = (a: TSLNode, b: TSLNode, c: TSLNode, scale: TSLNode) => TSLNode;
 
@@ -289,7 +253,6 @@ const VECTOR_VALUE_OPS: Record<string, VectorOp> = {
   LENGTH: (a) => length(a),
 };
 
-/** The Vector Math node. Returns its Vector and Value outputs. */
 export function vectorMath(
   operation: string,
   a: TSLNode,
@@ -306,12 +269,6 @@ export function vectorMath(
   throw new Error(`Vector Math operation ${operation} is not ported`);
 }
 
-// ----------------------------------------------------------------------------
-// Vector Rotate
-// ----------------------------------------------------------------------------
-
-// Rodrigues' rotation of p around a unit axis by angle radians, written out
-// term by term as Blender's rotate_around_axis is.
 function rotateAroundAxis(p: TSLNode, axis: TSLNode, angle: TSLNode): TSLNode {
   const cosTheta = cos(angle).toVar();
   const sinTheta = sin(angle).toVar();
@@ -341,7 +298,6 @@ function rotateAroundAxis(p: TSLNode, axis: TSLNode, angle: TSLNode): TSLNode {
   );
 }
 
-/** The Vector Rotate node, in its axis modes. */
 export function vectorRotate(
   rotationType: string,
   vector: TSLNode,
