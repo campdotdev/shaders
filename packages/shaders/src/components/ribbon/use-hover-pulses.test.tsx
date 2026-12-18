@@ -23,7 +23,8 @@ afterEach(() => {
 // When the Ribbon launches a hover pulse and how long it keeps the scene
 // drawing, never what a pulse looks like. A stub scene stands in for the
 // real one: its scheduler records the client the hook adds, and its cursor
-// Input tracks the mouse independently of the scripted point.
+// Input hands back whatever scripted stroke the test sets. Once a test
+// calls `move`, the Input reports a mouse at that point instead.
 function makeScene() {
   const clients = new Set<(tick: { delta: number }) => void>();
   const releaseVote = vi.fn();
@@ -486,7 +487,7 @@ describe('useHoverPulses', () => {
       expect(first.toX).toBeCloseTo(-0.5);
       expect(first).toMatchObject({ startedAt: 0, endedAt: 0 });
 
-      // The new one starts at 0.8 of the canvas, where the next stroke starts.
+      // The new one starts at 0.8 of the canvas, where the mouse came back.
       const second = slotPath(inputs, 1);
 
       expect(second.fromX).toBeCloseTo(0.6);

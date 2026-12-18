@@ -343,8 +343,6 @@ export function useHoverPulses({
       releaseVote ??= scheduler.setIdle(false);
     };
 
-    // The sweep holds its pulse through quiet ticks, but the mouse and
-    // script draw separate paths. A scroll push can still join either one.
     let lastSource: 'mouse' | 'script' | null = null;
     const trackSource = (stroke: PushStroke | null) => {
       if (!input || !stroke) return;
