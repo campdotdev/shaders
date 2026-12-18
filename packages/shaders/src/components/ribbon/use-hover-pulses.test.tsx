@@ -14,12 +14,6 @@ afterEach(() => {
   setReducedMotionPolicy('auto');
 });
 
-// When the Ribbon launches a hover pulse and how long it keeps the scene
-// drawing, never what a pulse looks like. A stub scene stands in for the
-// real one: its scheduler records the client the hook adds, and its cursor
-// Input hands back whatever scripted stroke the test sets. Once a test
-// calls `move`, the Input reports a mouse at that point instead, until the
-// test calls `attachPoint`.
 function makeScene() {
   const clients: Array<(tick: { delta: number }) => void> = [];
   const releaseVote = vi.fn();
@@ -70,40 +64,24 @@ function makeScene() {
     getCursorInput,
     releaseVote,
     canvas,
-    /** Pause or resume the scheduler. */
     setPaused(paused: boolean) {
       pauseListener(paused);
     },
-    /** Move the mouse to a point on the canvas with no tick, as in a pause. */
     moveWithoutTick,
-    /**
-     * Move the mouse to a point on the canvas, then run one scheduler tick,
-     * the way a pointer move wakes the scene.
-     */
     move(to: readonly [number, number]) {
       moveWithoutTick(to);
       for (const client of clients) client({ delta: 0 });
     },
-    /** Attach a scripted stroke's point after the mouse has moved. */
     attachPoint() {
       pointAttached = true;
     },
-    /**
-     * Run one scheduler tick with a scripted stroke that ends at `to`, or
-     * with none. A stroke starts at the canvas's center unless told
-     * otherwise.
-     */
     tick(to: readonly [number, number] | null, from: readonly [number, number] = [0.5, 0.5]) {
       stroke = to ? { from, to, presence: 1 } : null;
-      // No time passes in a tick: each test sets the pulse clock itself.
       for (const client of clients) client({ delta: 0 });
     },
   };
 }
 
-// A canvas 800 by 400 CSS pixels and a level ribbon. A pulse can still be
-// drawing for 2.65 seconds after the cursor lets it go: PULSE_LIFE plus
-// PULSE_STAGGER in ./pulses.ts.
 function makeInputs(enabled: boolean): HoverPulseInputs {
   const size: ResizeValue = [800, 400, 2];
 
@@ -119,7 +97,6 @@ function makeInputs(enabled: boolean): HoverPulseInputs {
   };
 }
 
-// A slot's path along the ribbon, in units, and the pulse clock at each end.
 const slotPath = ({ pulses }: HoverPulseInputs, slot: number) => {
   const start = (pulses.starts.array as Vector4[])[slot];
   const end = (pulses.points.array as Vector4[])[slot];
@@ -130,9 +107,6 @@ const slotPath = ({ pulses }: HoverPulseInputs, slot: number) => {
 const firstSlot = (inputs: HoverPulseInputs) =>
   (inputs.pulses.points.array as Vector4[])[0]?.toArray();
 
-// The pointer sends no move while it is off the browser window, or while
-// another window covers this one, so each of these is the last the hook
-// hears before the pointer comes back somewhere else.
 const LEAVES: Array<[string, (canvas: HTMLCanvasElement) => void]> = [
   ['the window loses focus', () => window.dispatchEvent(new Event('blur'))],
   ['the pointer leaves the canvas', (canvas) => canvas.dispatchEvent(new Event('pointerleave'))],
@@ -155,7 +129,6 @@ describe('useHoverPulses', () => {
 
     renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
     inputs.pulses.clock.value = 2;
-    // The middle of the canvas's right half: 0.5 units along the ribbon.
     scene.tick([0.75, 0.5]);
 
     expect(firstSlot(inputs)).toEqual([0.5, 0, 2, 0]);
@@ -168,12 +141,9 @@ describe('useHoverPulses', () => {
 
     renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
     scene.tick([0.55, 0.5]);
-    // 0.02 seconds on: under the 2.65 seconds divided by 31 slots.
     inputs.pulses.clock.value = 0.02;
     scene.tick([0.75, 0.5], [0.55, 0.5]);
 
-    // Still the first slot: its end moved and is timed now, and its path
-    // still starts at the canvas's center, timed at the launch.
     expect(firstSlot(inputs)).toEqual([0.5, 0, 0.02, 0]);
     expect((inputs.pulses.starts.array as Vector4[])[0]?.toArray()).toEqual([0, 0, 0, 0]);
     expect((inputs.pulses.phases.array as Vector4[])[0]?.toArray()).toEqual([3, 5, 0, 0]);
@@ -185,7 +155,6 @@ describe('useHoverPulses', () => {
     const inputs = makeInputs(true);
 
     renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
-    // Along the top edge of the canvas, half a unit from the ribbon's axis.
     scene.tick([0.6, 0], [0.5, 0]);
 
     expect(scene.scheduler.setIdle).not.toHaveBeenCalled();
@@ -195,10 +164,6 @@ describe('useHoverPulses', () => {
     const scene = makeScene();
     const inputs = makeInputs(true);
 
-    // At a curl of 1 the outer strands reach past half the width once the
-    // twist turns the lift sideways. 0.34 units from the axis is beyond
-    // the swing, half the width, and the reach (0.338), but inside the
-    // curled bound (about 0.354).
     inputs.curl.value = 1;
     renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
     scene.tick([0.6, 0.16], [0.5, 0.16]);
@@ -242,40 +207,29 @@ describe('useHoverPulses', () => {
     const inputs = makeInputs(true);
 
     renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
-    // A short sweep on the ribbon's left launches the first pulse.
     scene.move([0.2, 0.5]);
     scene.move([0.25, 0.5]);
     expect(scene.scheduler.setIdle).toHaveBeenCalledOnce();
 
-    // The pulse ends, the pointer goes away, and it comes back far to the
-    // right. That one move is no stroke, so the slots stay empty.
     inputs.pulses.clock.value = 5;
     scene.tick(null);
     leave(scene.canvas);
     scene.move([0.8, 0.5]);
     expect(scene.scheduler.setIdle).toHaveBeenCalledOnce();
 
-    // The next move strokes from where the mouse came back, into the next
-    // slot around the ring.
     scene.move([0.85, 0.5]);
     expect((inputs.pulses.starts.array as Vector4[])[1]?.x).toBeCloseTo(0.6);
     expect((inputs.pulses.points.array as Vector4[])[1]?.x).toBeCloseTo(0.7);
   });
 
-  // The pulse from before the event is still within its hold of 0.1 seconds
-  // when the next stroke comes. At 0.02 seconds a pulse that went on
-  // following would stretch to that stroke. At 0.09 its successor would
-  // start from its old end.
   describe.each([0.02, 0.09])('with a pulse launched %s seconds ago', (age) => {
     function expectNewPulseWhereTheNextStrokeStarts(inputs: HoverPulseInputs) {
-      // The old pulse keeps its slot, its path, and its times, so it plays out.
       const first = slotPath(inputs, 0);
 
       expect(first.fromX).toBeCloseTo(-0.6);
       expect(first.toX).toBeCloseTo(-0.5);
       expect(first).toMatchObject({ startedAt: 0, endedAt: 0 });
 
-      // The new one starts at 0.8 of the canvas, where the next stroke starts.
       const second = slotPath(inputs, 1);
 
       expect(second.fromX).toBeCloseTo(0.6);
@@ -316,8 +270,6 @@ describe('useHoverPulses', () => {
       expectNewPulseWhereTheNextStrokeStarts(inputs);
     });
 
-    // A finger dragged off the canvas keeps sending it moves, and sends no
-    // pointerleave until it lifts.
     it('starts a new pulse where the pointer comes back after a move off the canvas', () => {
       const scene = makeScene();
       const inputs = makeInputs(true);
@@ -341,7 +293,6 @@ describe('useHoverPulses', () => {
       renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
       scene.tick([0.25, 0.5], [0.2, 0.5]);
 
-      // The first mouse move also detaches the fake Input's point.
       inputs.pulses.clock.value = age;
       scene.move([0.8, 0.5]);
       scene.move([0.85, 0.5]);
