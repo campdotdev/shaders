@@ -6,6 +6,7 @@ import type { RenderTarget, WebGPURenderer } from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import { Bloom, type BloomProps } from '../../index.js';
+import { createSignal } from '../../inputs/create-signal.js';
 import {
   type PostProcessTransform,
   type Resample,
@@ -15,7 +16,6 @@ import {
 } from '../../react/context/shader-context.js';
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
 import type { ResizeValue } from '../../react/hooks/use-resize/use-resize.js';
-import { createSignal } from '../../react/internal/create-signal.js';
 import type { SchedulerClient } from '../../runtime/frame-scheduler/frame-scheduler.js';
 
 beforeEach(() => {

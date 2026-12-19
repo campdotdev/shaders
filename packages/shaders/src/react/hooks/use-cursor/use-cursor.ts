@@ -8,9 +8,7 @@ import {
   type PushStroke,
   type Vector2,
 } from '../../../engine.js';
-import { POSITION_SETTLE_THRESHOLD } from '../../../inputs/cursor-input/cursor-input.js';
-import { Smoother } from '../../../inputs/cursor-input/smoother.js';
-import { createSignal } from '../../internal/create-signal.js';
+import { createCursorFollower } from '../../../inputs/cursor-input/cursor-follower.js';
 import type { AnimatableSignal } from '../animatable-signal/animatable-signal.js';
 import { useShaderContext } from '../use-shader-context/use-shader-context.js';
 
@@ -25,10 +23,6 @@ export interface CursorSignal extends AnimatableSignal<Vector2> {
   getScriptedStroke: () => PushStroke | null;
   isScripting: () => boolean;
 }
-
-const PRESENCE_SMOOTHING = 0.63;
-
-const PRESENCE_SETTLE_THRESHOLD = 1e-3;
 
 const createStubSignal = (initial: Vector2): CursorSignal => ({
   get: () => initial,
@@ -68,77 +62,28 @@ export function useCursor(opts: CursorOptions = {}): CursorSignal {
       : shaderContext.getCursorInput();
     const scheduler = shaderContext?.scheduler;
 
-    const position = new Smoother(opts.initial ?? CANVAS_CENTER, {
+    const follower = createCursorFollower({
+      initial: opts.initial ?? CANVAS_CENTER,
       smoothing: opts.smoothing ?? 0.1,
-      settleThreshold: POSITION_SETTLE_THRESHOLD,
+      host: scheduler,
     });
-    const presence = new Smoother([0], {
-      smoothing: PRESENCE_SMOOTHING,
-      settleThreshold: PRESENCE_SETTLE_THRESHOLD,
-    });
-    const readPosition = (): Vector2 => {
-      const [x, y] = position.get();
 
-      return [x ?? 0, y ?? 0];
-    };
-    const readPresence = () => presence.get()[0] ?? 0;
-    const positionChannel = createSignal<Vector2>(readPosition);
-    const presenceChannel = createSignal<number>(readPresence);
-
-    const followTarget = (): boolean => {
+    const followPointer = () => {
       const pointer = input.getTarget();
 
-      if (pointer === null) return false;
-      position.setTarget(pointer);
-      presence.setTarget([input.isInside() ? 1 : 0]);
-
-      return true;
+      if (pointer !== null) follower.follow(pointer, input.isInside());
     };
 
-    let wakeTickPending = false;
-    let cursorBurstActive = false;
-    let untickedTarget = false;
-
-    const wake = () => {
-      if (!cursorBurstActive && scheduler?.idle === true) wakeTickPending = true;
-      scheduler?.requestRender();
-      cursorBurstActive = true;
-      untickedTarget = true;
-    };
-
-    if (followTarget()) wake();
+    followPointer();
 
     const unsubscribeMove = input.onMove(() => {
-      followTarget();
-      wake();
+      followPointer();
       onMoveRef.current?.();
     });
 
-    const tick = (delta: number) => {
-      const afterIdle = wakeTickPending;
-
-      wakeTickPending = false;
-      if (delta > 0) untickedTarget = false;
-      const positionMoved = position.tick(delta, afterIdle);
-      const presenceMoved = presence.tick(delta, afterIdle);
-
-      if (positionMoved) {
-        const snapshot = readPosition();
-
-        for (const listener of positionChannel.listeners) listener(snapshot);
-      }
-      if (presenceMoved) {
-        const snapshot = readPresence();
-
-        for (const listener of presenceChannel.listeners) listener(snapshot);
-      }
-      cursorBurstActive = positionMoved || presenceMoved || untickedTarget;
-      if (cursorBurstActive) scheduler?.requestRender();
-    };
-
     setSignal({
-      ...positionChannel.signal,
-      presence: presenceChannel.signal,
+      ...follower.position,
+      presence: follower.presence,
       getPush: () => input.getPush(),
       getScriptedStroke: () => input.getScriptedStroke(),
       isScripting: () => input.isScripting(),
@@ -147,7 +92,7 @@ export function useCursor(opts: CursorOptions = {}): CursorSignal {
     let detach: () => void = noop;
 
     if (scheduler) {
-      const schedulerTickHandler = ({ delta }: { delta: number }) => tick(delta);
+      const schedulerTickHandler = ({ delta }: { delta: number }) => follower.tick(delta);
 
       scheduler.add(schedulerTickHandler);
       detach = () => scheduler.remove(schedulerTickHandler);
@@ -158,7 +103,7 @@ export function useCursor(opts: CursorOptions = {}): CursorSignal {
         const delta = (now - lastNow) / 1000;
 
         lastNow = now;
-        tick(delta);
+        follower.tick(delta);
         animationFrameId = requestAnimationFrame(loop);
       };
 
@@ -173,8 +118,7 @@ export function useCursor(opts: CursorOptions = {}): CursorSignal {
       detach();
       unsubscribeMove();
       if (usePrivateInput) input.dispose();
-      positionChannel.listeners.clear();
-      presenceChannel.listeners.clear();
+      follower.dispose();
       setSignal(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

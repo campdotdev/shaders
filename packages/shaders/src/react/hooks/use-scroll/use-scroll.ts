@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { createSignal } from '../../internal/create-signal.js';
+import { createSignal } from '../../../inputs/create-signal.js';
 
 export type ScrollValue = readonly [scrollY: number, progress: number];
 
