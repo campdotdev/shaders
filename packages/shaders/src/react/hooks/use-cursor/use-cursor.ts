@@ -8,9 +8,9 @@ import {
   type PushStroke,
   type Vector2,
 } from '../../../engine.js';
+import { createSignal } from '../../../inputs/create-signal.js';
 import { POSITION_SETTLE_THRESHOLD } from '../../../inputs/cursor-input/cursor-input.js';
 import { Smoother } from '../../../inputs/cursor-input/smoother.js';
-import { createSignal } from '../../internal/create-signal.js';
 import type { AnimatableSignal } from '../animatable-signal/animatable-signal.js';
 import { useShaderContext } from '../use-shader-context/use-shader-context.js';
 

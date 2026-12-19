@@ -1,5 +1,3 @@
-'use client';
-
 export function createSignal<T>(getValue: () => T): {
   signal: { get(): T; on(event: string, listener: (v: T) => void): () => void };
   listeners: Set<(v: T) => void>;

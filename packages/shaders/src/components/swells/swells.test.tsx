@@ -19,12 +19,12 @@ import {
   setReducedMotionPolicy,
 } from '../../engine.js';
 import { Swells, type SwellsProps } from '../../index.js';
+import { createSignal } from '../../inputs/create-signal.js';
 import { ShaderContext, type ShaderContextValue } from '../../react/context/shader-context.js';
 import type {
   AnimatableProp,
   PositionProp,
 } from '../../react/hooks/animatable-signal/animatable-signal.js';
-import { createSignal } from '../../react/internal/create-signal.js';
 
 beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', () => 0);

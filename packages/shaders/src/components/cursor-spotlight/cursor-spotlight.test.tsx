@@ -5,12 +5,12 @@ import type { WebGPURenderer } from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CursorInput } from '../../engine.js';
+import { createSignal } from '../../inputs/create-signal.js';
 import {
   type PostProcessTransform,
   ShaderContext,
   type ShaderContextValue,
 } from '../../react/context/shader-context.js';
-import { createSignal } from '../../react/internal/create-signal.js';
 import type { SchedulerClient } from '../../runtime/frame-scheduler/frame-scheduler.js';
 import { CursorSpotlight } from './cursor-spotlight.js';
 

@@ -5,9 +5,9 @@ import { Scene } from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import { FractalNoise, type FractalNoiseProps } from '../../index.js';
+import { createSignal } from '../../inputs/create-signal.js';
 import { ShaderContext, type ShaderContextValue } from '../../react/context/shader-context.js';
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
-import { createSignal } from '../../react/internal/create-signal.js';
 
 beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', () => 0);

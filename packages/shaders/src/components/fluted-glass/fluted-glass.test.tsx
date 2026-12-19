@@ -6,6 +6,7 @@ import type { WebGPURenderer } from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import { type CrossSectionName, FlutedGlass, type FlutedGlassProps } from '../../index.js';
+import { createSignal } from '../../inputs/create-signal.js';
 import {
   type PostProcessTransform,
   type Resample,
@@ -14,7 +15,6 @@ import {
   type ShaderContextValue,
 } from '../../react/context/shader-context.js';
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
-import { createSignal } from '../../react/internal/create-signal.js';
 import type { SchedulerClient } from '../../runtime/frame-scheduler/frame-scheduler.js';
 
 beforeEach(() => {
