@@ -1,31 +1,33 @@
-# Set up coding agents on a new machine
+# Set up project skills
 
-The repo carries its own agent guide and one skill. Everything else lives at user scope and has to be installed on each machine.
+Each worktree loads its own skills. Git tracks the agent guide, [Flight Deck settings](../../flight-deck.yaml), [reviewer guide](../agents/reviewers/SKILL.md), and both copies of `react-doctor`. The remaining skill sources stay outside this repo.
 
-## What arrives with the clone
+## Link a Flight Deck checkout
 
-- `AGENTS.md` at the repo root. `CLAUDE.md` imports it, so Claude Code, Codex, and OpenCode read the same file.
-- The `react-doctor` skill, in `.claude/skills/` with a plain-copy mirror in `.agents/skills/` for Codex. It calls `pnpm exec react-doctor` instead of the upstream `npx` on purpose, and its `SKILL.md` says why.
+Use a trusted [Flight Deck checkout](https://github.com/campdotdev/flight-deck/tree/hunterbecton/develop-custom-skills) with `review`, `prepare-pr`, and `watch-pr`. From the root of a new Shaders worktree, run the following commands with your own path.
 
-## Install the user-scope skills
+```sh
+pnpm install --frozen-lockfile
+bash scripts/link-agent-skills.sh /path/to/flight-deck
+```
 
-1. Install the mattpocock skill set with `npx skills@latest add mattpocock/skills -g`. Take the `engineering` and `productivity` groups, and skip `in-progress` and `misc`. Also skip `pr`, because its PR-body template conflicts with the one in `docs/agents/pull-requests.md`.
-2. Run `setup-matt-pocock-skills` once. It reads and writes the `## Agent skills` block in `AGENTS.md` and the three files in `docs/agents/` that block points to.
-3. Install Fallow's `fallow` and `fallow-review` skills and the `fallow-mcp` server at user scope. The `fallow` CLI arrives with `pnpm install` as a root devDependency.
-4. Install the `technical-writing`, `unslop`, `design-engineering`, `resolve-pr-feedback`, and `watch-pr` skills into `~/.claude/skills/`, and into `~/.agents/skills/` for Codex. `design-engineering` builds on Emil Kowalski's animations.dev skills, which are also local.
-5. Install the GitHub CLI and run `gh auth login`, so agents can open pull requests.
+The script adds ignored links for Codex and Claude Code. It leaves existing skills alone and stops on a conflicting path. Keep the checkout available. Review updates there before loading new instructions. The script also links `huh`, `technical-writing`, and `unslop` when the checkout includes them.
 
-## Give each T3 thread its own worktree
+To include the optional specialist skills, pass a second directory containing the following folders. Each folder needs its own `SKILL.md` and supporting files.
 
-`docs/agents/version-control.md` gives every session its own worktree. If you run agents in T3 Code, configure the project so that T3 creates the worktree:
+- `fallow`, `fallow-review`, and `diagnosing-bugs`
+- `design-engineering`, `animate`, `css-animations`, `debug-animation`, `animation-accessibility`, and `animation-performance`
 
-1. In the project settings, set new threads to start in a new worktree.
-2. Add a project script that runs `pnpm install`, and turn on its option to run when T3 creates a worktree.
+```sh
+bash scripts/link-agent-skills.sh /path/to/flight-deck /path/to/specialists
+diff -rq .agents/skills .claude/skills
+git status --short
+```
 
-## Keep the local patches through an update
+The two skill directories should match. Linking should add no files to Git status. Start a fresh agent session in this worktree. In T3, set new threads to start in a new worktree. Configure a project script to run the install and link commands each time T3 creates one.
 
-Three mattpocock skills are edited away from upstream on the author's machine. The edited copies live in the author's `campdotdev/agent-config` repo, which links them over the `npx skills` install. After an update, its `scripts/link.sh` puts them back over anything the update replaced. That repo's README has the update steps.
+## Use the project rules
 
-- `implement` runs `/code-review` as its local review, as `docs/agents/pull-requests.md` describes, and it commits before reviewing rather than after.
-- `code-review` no longer reads a bare `#<n>` as a ticket ID. Squash merges put the GitHub PR number in the commit subject, and those numbers collide with live `SHA-` issues, so the skill once resolved the wrong spec without any error.
-- `grill-with-docs` closes each session with a walkthrough of the decisions, with real before-and-after code.
+Connect Linear through MCP for issues. Install the GitHub CLI and run `gh auth login` before opening a pull request. Follow [the review order](../agents/pull-requests.md) and the [worktree rules](../agents/version-control.md). The local CLI checks still apply without specialist skills. The two tracked `react-doctor` copies use the repo’s pinned CLI. Keep them identical when editing either one.
+
+For Autopilot, run Claude Code with `claude --plugin-dir /path/to/flight-deck` and use the namespaced flows. Before enabling automation, verify the team, labels, permissions, and CI rules. Confirm a fresh reviewer can check the committed diff before every push, including drafts and bot fixes. If a required local check or reviewer cannot run in the flow, leave it paused. Linking skills does not enable schedules or grant permission to merge.

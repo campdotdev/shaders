@@ -21,35 +21,37 @@ The body you write has a ceiling of 400 words, and a typical feature PR wants ab
 
 ## Run the prose pass
 
-Run PR bodies, commit messages, changesets, and docs through the `technical-writing` skill before the PR opens. It applies `unslop` for AI-writing patterns. Look for it in `.claude/skills/`, then in your harness's skill directory, which is `~/.claude/skills/` for Claude Code. It sets `disable-model-invocation: true`, so an agent that honors that field never loads it on its own. Read its `SKILL.md` and work through the review checklist at the end. A PR body skips only the Diátaxis layer.
+Use Flight Deck’s `technical-writing` and its `unslop` pass for PR bodies, commits, changesets, and docs. If unavailable, check the text against the diff, state the reason for each change, and cut filler.
 
 ## Review in order
 
-Five reviewers run on every change: one locally before the push, and four on the pull request. Each answers a different question, so none replaces another.
+Get an independent review of the committed diff before every push. After the push, inspect automated feedback as it arrives. Host approval rules and required CI jobs always apply.
 
 | When                              | Reviewer       | What it checks                                                   |
 | --------------------------------- | -------------- | ---------------------------------------------------------------- |
-| After the commit, before the push | `/code-review` | The repo's documented standards, and the diff against its ticket |
+| After the commit, before the push | `review` | The repo's documented standards, and the diff against its ticket |
 | After the push                    | Greptile       | The pull request                                                 |
 | After the push                    | Codex          | The pull request                                                 |
 | After the push                    | Copilot        | The pull request                                                 |
 | After the push                    | React Doctor   | The pull request                                                 |
 
-The `implement` skill runs `/code-review` after it commits. The order matters: `/code-review` resolves git refs, so running it before the commit reviews the previous state and misses the new work.
+Give a fresh reviewer the full diff from `origin/main` to the outgoing commit, the repo rules, and the original request or Linear issue. Check standards and requirements separately. A bare PR number is not a Linear issue ID. Verify findings yourself. After a fix, repeat affected checks and review the corrected commit before pushing.
+
+For Autopilot, the agent running `build` or `watch` must also get a fresh read-only review of the committed diff before each push. If that review is unavailable or a finding remains unresolved, pause. The later `check` reviews the draft separately.
 
 ## Run Fallow before the push
 
-The `fallow` CLI is a root devDependency, pinned so CI and every machine run the same analyzer. The `fallow` and `fallow-review` skills and the `fallow-mcp` server are installed at user scope. Fallow's config is `.fallowrc.json` at the repo root, and its health thresholds include their reasons. Fallow is a deterministic check, not a reviewer, so `implement` does not run it.
+The repo pins the `fallow` CLI. Its config and threshold reasons live in `.fallowrc.json`. Use the project’s `fallow` and `fallow-review` skills when available.
 
 - Before the push, run `pnpm exec fallow audit --base origin/main` in your worktree. It reports the dead code, complexity, and duplication that your branch adds, and exits 1 on a fail verdict.
 - CI runs the same audit on every pull request, in the `Fallow audit` job. The job posts findings as annotations and a job summary without failing, and it fails only when fallow itself breaks.
-- To review a diff or a pull request, load the `fallow-review` skill.
+- Read the report even when CI passes. Investigate each new warning. Fix confirmed regressions and explain any dismissal or deferral. A tool failure leaves the audit incomplete.
 - Before you delete code that Fallow reports as unused, run `pnpm exec fallow dead-code --trace <file>:<export>` to confirm nothing reaches it.
 
-## Work through bot findings with `resolve-pr-feedback`
+## Follow an everyday PR
 
-After the bots post, run the `resolve-pr-feedback` skill rather than reading comments by hand. The bots split their findings across inline threads, issue comments, and review bodies, and the skill's registry knows where each one puts them. It proposes each fix for approval, applies and validates the approved ones, then commits, pushes, and resolves the threads. Check every finding against the gotchas in `docs/agents/` before you accept it. Run it again on each new review until the latest one has no finding in the bot's top two severities, such as Copilot's high and medium. Copilot's "Previously missed" entries count too. They have no inline thread, but they sit in the PR's own lines. A finding you verified as false, or declined with a reason, doesn't count. Low-severity findings never hold the PR: fix the quick ones, and file the rest in Linear or decline them with a reason. If top-severity findings still appear after three runs, stop and ask the author.
+Use `prepare-pr` to open the PR. For a non-draft PR, continue into `watch-pr` unless the developer opts out. Leave drafts alone until the developer asks to mark them ready. Autopilot handles its own drafts and reviews.
 
-To skip waiting on Copilot, run `/watch-pr <number>` after the push. It waits for each Copilot review, then runs `resolve-pr-feedback` unattended to fix the high- and medium-severity findings and push. It stops when a round has nothing left to fix or after three rounds, then reports the findings it held for you. It covers Copilot only.
+Read the [reviewer guide](reviewers/SKILL.md) and [Flight Deck settings](../../flight-deck.yaml) from the PR’s base revision. A PR cannot set its own review rules. Expect Copilot and Codex on each push. Check Greptile and React Doctor feedback when it arrives. Always wait for required checks. For React changes, the local React Doctor check still applies.
 
-`resolve-pr-feedback` and `watch-pr` are installed at user scope, not in the repo. `docs/development/agent-setup.md` lists them.
+Check findings against the current commit and the relevant project rules. On a branch you published for this task, test and fix confirmed defects in scope without another approval. Group fixes into one push per revision. Repeat the local checks and independent review before each push. Follow the retry limits in `watch-pr`. After three fix pushes, require independent evidence of progress before continuing. Stop after five, when progress stalls, or when a product choice needs the author. Never merge.

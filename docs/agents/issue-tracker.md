@@ -1,8 +1,8 @@
 # Issue tracker: Linear
 
-Issues for this repo are tracked in Linear, on the **Shaders** team, with the `SHA-` identifier prefix. The team was called Matter with a `MAT-` prefix until 2026-08-21, so older commit messages and some gotchas in `docs/agents/` cite `MAT-` numbers for the same issues. Specs live here too: `to-spec` publishes one as an issue on this team. Reach Linear through the Linear MCP server, not a CLI. There is no `linear` binary here, and the MCP tools are the only supported path.
+Issues for this repo are tracked in Linear, on the **Shaders** team, with the `SHA-` identifier prefix. The team was called Matter with a `MAT-` prefix until 2026-08-21, so older commit messages and some gotchas in `docs/agents/` cite `MAT-` numbers for the same issues. Keep the light spec in chat. Publish a full spec as an issue here only when requested. Reach Linear through the Linear MCP server, not a CLI. There is no `linear` binary here, and the MCP tools are the only supported path.
 
-Skills from the mattpocock set look for this file. It is the hand-written Linear equivalent of the `issue-tracker-github.md` template that ships with `setup-matt-pocock-skills`, which covers only GitHub, GitLab, and local markdown.
+Use the tracker settings in [flight-deck.yaml](../../flight-deck.yaml). Confirm the destination and check for duplicates before writing.
 
 ## Conventions
 
@@ -45,7 +45,7 @@ Call `get_issue` with the `SHA-` identifier, then `list_comments` for the discus
 
 ## Wayfinding operations
 
-Used by `/wayfinder`. The **map** is one issue, and its tickets are child issues of it.
+For existing maps, the **map** is one issue and its tickets are child issues of it.
 
 **Labels.** The five labels wayfinder needs already exist on this team: `wayfinder:map`, `wayfinder:research`, `wayfinder:prototype`, `wayfinder:grilling`, and `wayfinder:task`. Do not recreate them.
 
