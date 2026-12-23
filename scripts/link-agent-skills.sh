@@ -48,7 +48,7 @@ for mode in check install; do
 		for name in catch-up implement panel prepare-pr project-knowledge refine review setup shape simplify talk-through verify watch-pr whiteboard; do
 			link_skill "$deck/skills/$name"
 		done
-		for name in huh technical-writing unslop; do
+		for name in clarify plain-english technical-writing; do
 			if [[ -f "$deck/skills/$name/SKILL.md" ]]; then
 				link_skill "$deck/skills/$name"
 			fi

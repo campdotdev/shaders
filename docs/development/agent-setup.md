@@ -11,7 +11,7 @@ pnpm install --frozen-lockfile
 bash scripts/link-agent-skills.sh /path/to/flight-deck
 ```
 
-The script adds ignored links for Codex and Claude Code. It leaves existing skills alone and stops on a conflicting path. Keep the checkout available. Review updates there before loading new instructions. The script also links `huh`, `technical-writing`, and `unslop` when the checkout includes them.
+The script adds ignored links for Codex and Claude Code. It leaves existing skills alone and stops on a conflicting path. Keep the checkout available. Review updates there before loading new instructions. Run the script again after updating Flight Deck to pick up `clarify`, `plain-english`, and `technical-writing` when available.
 
 To include the optional specialist skills, pass a second directory containing the following folders. Each folder needs its own `SKILL.md` and supporting files.
 

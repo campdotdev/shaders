@@ -21,7 +21,7 @@ The body you write has a ceiling of 400 words, and a typical feature PR wants ab
 
 ## Run the prose pass
 
-Use Flight Deck’s `technical-writing` and its `unslop` pass for PR bodies, commits, changesets, and docs. If unavailable, check the text against the diff, state the reason for each change, and cut filler.
+Use Flight Deck’s `technical-writing` and its `plain-english` pass for PR bodies, commits, changesets, and docs. If unavailable, check the text against the diff, state the reason for each change, and cut filler.
 
 ## Review in order
 
