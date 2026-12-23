@@ -1,0 +1,49 @@
+tracker:
+  provider: linear
+  team: Shaders
+  key: SHA
+specs:
+  destination: issue
+style:
+  comments: none
+verification:
+  tools:
+    fallow: advisory
+    react-doctor: required
+reviews:
+  copilot:
+    policy: expected
+    skill: docs/agents/reviewers/SKILL.md
+  codex:
+    policy: expected
+    skill: docs/agents/reviewers/SKILL.md
+  greptile:
+    policy: optional
+    skill: docs/agents/reviewers/SKILL.md
+  react-doctor:
+    policy: optional
+    skill: docs/agents/reviewers/SKILL.md
+autopilot:
+  labels:
+    bug: flight-bug
+    feature: flight-feature
+    improve: flight-improve
+  commands:
+    install: [pnpm install --frozen-lockfile]
+    test: [pnpm test]
+    typecheck: [pnpm typecheck]
+    lint: [pnpm lint]
+    prePush:
+      - pnpm format:check
+      - pnpm exec fallow audit --base origin/main || test "$?" -eq 1
+    ciOnly: [pnpm test:visual]
+    start: [pnpm dev:docs]
+  worktrees: .worktrees
+  build:
+    reproduce: [reproducing-bugs]
+    implement: [implement]
+    finish: []
+  check:
+    review: [review]
+  watch:
+    bots: [docs/agents/reviewers/SKILL.md]

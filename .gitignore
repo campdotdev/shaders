@@ -46,3 +46,10 @@ blob-report/
 MEMORY.md
 
 .claude/settings.local.json
+
+/.agents/skills/*
+!/.agents/skills/react-doctor/
+/.claude/skills/*
+!/.claude/skills/react-doctor/
+/.agents/PRINCIPLES.md
+/.claude/PRINCIPLES.md
