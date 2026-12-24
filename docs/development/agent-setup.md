@@ -4,7 +4,7 @@ Each worktree loads its own skills. Git tracks the agent guide, [Flight Deck set
 
 ## Link a Flight Deck checkout
 
-Use [the Flight Deck revision for this pilot](https://github.com/campdotdev/flight-deck/tree/dbe5bb613b8201ef7d126cc925cda6dd2f717a19) or a later revision you trust. From the root of a new Shaders worktree, run the following commands with your own path.
+Use [the Flight Deck revision for this pilot](https://github.com/campdotdev/flight-deck/tree/49cdb5571428adc3dc211d40733248e36890cf0c) or a later revision you trust. From the root of a new Shaders worktree, run the following commands with your own path.
 
 ```sh
 pnpm install --frozen-lockfile

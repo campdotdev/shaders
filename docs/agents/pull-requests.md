@@ -10,7 +10,9 @@ Structure the body with real markdown headings, so a reviewer can find the part 
 - `## What changes`: the changes, grouped by concept rather than by commit. With more than one concept, give each its own `###` and one paragraph. A concept that needs two paragraphs is two concepts, or one of the paragraphs is history.
 - `## Known limitations`, only when there are some.
 
-When the PR has a Linear ticket, end the body with a line that links it, such as `Closes SHA-266`. Linear reads that line, links the PR to the issue, and closes the issue when the PR merges. If the PR finishes only part of the ticket, write `Refs SHA-266` instead.
+For Autopilot PRs on `flight-deck/<issue>`, the branch name links the ticket. Leave Linear IDs, Linear URLs and closing lines out of the body. Include the proof that `build` requires.
+
+For other PRs with a Linear ticket, end the body with a line that links it, such as `Closes SHA-266`. Linear reads that line, links the PR to the issue, and closes the issue when the PR merges. If the PR finishes only part of the ticket, write `Refs SHA-266` instead.
 
 Frame each change by why it matters. Use bullets only where the items really are a list. Leave out test plans, follow-up lists, and links to planning artifacts such as `.planning/` or memory files. The prose should sound like a person wrote it.
 
