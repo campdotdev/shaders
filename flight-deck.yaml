@@ -30,14 +30,17 @@ autopilot:
     improve: flight-improve
   commands:
     install: [pnpm install --frozen-lockfile]
-    test: [pnpm test]
+    test:
+      - pnpm test
+      - 'pnpm --filter @shaders/docs-tests test:a11y'
     typecheck: [pnpm typecheck]
     lint: [pnpm lint]
     prePush:
       - pnpm format:check
+      - pnpm exec react-doctor --yes --verbose --scope changed --base origin/main
       - pnpm exec fallow audit --base origin/main || test "$?" -eq 1
-    ciOnly: [pnpm test:visual]
-    start: [pnpm dev:docs]
+    ciOnly: ['pnpm test:visual']
+    start: ['pnpm dev:docs']
   worktrees: .worktrees
   build:
     reproduce: [reproducing-bugs]

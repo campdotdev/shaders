@@ -37,7 +37,7 @@ Get an independent review of the committed diff before every push. After the pus
 
 Give a fresh reviewer the full diff from `origin/main` to the outgoing commit, the repo rules, and the original request or Linear issue. Check standards and requirements separately. A bare PR number is not a Linear issue ID. Verify findings yourself. After a fix, repeat affected checks and review the corrected commit before pushing.
 
-For Autopilot, the agent running `build` or `watch` must also get a fresh read-only review of the committed diff before each push. If that review is unavailable or a finding remains unresolved, pause. The later `check` reviews the draft separately.
+In Autopilot, `build` and `watch` each get one fresh read-only review of the committed diff before every push, including drafts, retries and bot fixes. Pause before changing the draft status or pushing if the reviewer is unavailable or a finding remains unresolved. The later `check` reviews the draft separately.
 
 ## Run Fallow before the push
 
@@ -48,10 +48,14 @@ The repo pins the `fallow` CLI. Its config and threshold reasons live in `.fallo
 - Read the report even when CI passes. Investigate each new warning. Fix confirmed regressions and explain any dismissal or deferral. A tool failure leaves the audit incomplete.
 - Before you delete code that Fallow reports as unused, run `pnpm exec fallow dead-code --trace <file>:<export>` to confirm nothing reaches it.
 
+## Check React changes
+
+Before committing React changes, run `pnpm exec react-doctor --yes --verbose --scope changed --base origin/main` and fix any score regression. Autopilot also runs this command on the committed diff before pushing. A required React Doctor job must pass on the PR. The bot's summary comment is optional.
+
 ## Follow an everyday PR
 
 Use `prepare-pr` to open the PR. For a non-draft PR, continue into `watch-pr` unless the developer opts out. Leave drafts alone until the developer asks to mark them ready. Autopilot handles its own drafts and reviews.
 
-Read the [reviewer guide](reviewers/SKILL.md) and [Flight Deck settings](../../flight-deck.yaml) from the PR’s base revision. A PR cannot set its own review rules. Expect Copilot and Codex on each push. Check Greptile and React Doctor feedback when it arrives. Always wait for required checks. For React changes, the local React Doctor check still applies.
+Read the [reviewer guide](reviewers/SKILL.md) and [Flight Deck settings](../../flight-deck.yaml) from the PR’s base revision. A PR cannot set its own review rules. Expect Copilot and Codex on each push. Check Greptile and React Doctor feedback when it arrives. Always wait for required checks.
 
-Check findings against the current commit and the relevant project rules. On a branch you published for this task, test and fix confirmed defects in scope without another approval. Group fixes into one push per revision. Repeat the local checks and independent review before each push. Follow the retry limits in `watch-pr`. After three fix pushes, require independent evidence of progress before continuing. Stop after five, when progress stalls, or when a product choice needs the author. Never merge.
+Check findings against the current commit and the relevant project rules. For a new non-draft PR you published, test and fix confirmed defects in scope without another approval. When marking a draft ready or watching an existing PR, monitor only unless the developer authorized fixes and pushes separately. Get separate permission for bot replies and thread resolutions. Group fixes into one push per revision. Repeat the local checks and independent review before each push. Follow the retry limits in `watch-pr`. After three fix pushes, require independent evidence of progress before continuing. Stop after five, when progress stalls, or when a product choice needs the author. If the PR conflicts, hand it back without rebasing or force-pushing. Never merge.
