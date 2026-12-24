@@ -60,3 +60,17 @@ for mode in check install; do
 		fi
 	done
 done
+
+warn_about_global_skills() {
+	local project=$1 personal=$2 skill other
+	for skill in "$project"/skills/*; do
+		other="$personal/${skill##*/}"
+		if [[ -f "$skill/SKILL.md" && -f "$other/SKILL.md" && ! "$skill/SKILL.md" -ef "$other/SKILL.md" ]]; then
+			printf 'Warning: %s may override %s. Check which skill loads.\n' "$other" "$skill" >&2
+		fi
+	done
+}
+
+warn_about_global_skills .claude "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills"
+warn_about_global_skills .agents "$HOME/.agents/skills"
+warn_about_global_skills .agents "${CODEX_HOME:-$HOME/.codex}/skills"

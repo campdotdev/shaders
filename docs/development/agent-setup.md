@@ -4,7 +4,7 @@ Each worktree loads its own skills. Git tracks the agent guide, [Flight Deck set
 
 ## Link a Flight Deck checkout
 
-Use a trusted [Flight Deck checkout](https://github.com/campdotdev/flight-deck/tree/hunterbecton/develop-custom-skills) with `review`, `prepare-pr`, and `watch-pr`. From the root of a new Shaders worktree, run the following commands with your own path.
+Use [the Flight Deck revision for this pilot](https://github.com/campdotdev/flight-deck/tree/dbe5bb613b8201ef7d126cc925cda6dd2f717a19) or a later revision you trust. From the root of a new Shaders worktree, run the following commands with your own path.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -12,6 +12,8 @@ bash scripts/link-agent-skills.sh /path/to/flight-deck
 ```
 
 The script adds ignored links for Codex and Claude Code. It leaves existing skills alone and stops on a conflicting path. Keep the checkout available. Review updates there before loading new instructions. Run the script again after updating Flight Deck to pick up `clarify`, `plain-english`, and `technical-writing` when available.
+
+If the script warns about a personal copy, check which version your agent loads. For example, a personal `watch-pr` can take precedence over the project link in Claude Code. Move the older copy out of the personal skills directory if you want the project version. The installer leaves both copies intact. Restart the agent after making changes.
 
 To include the optional specialist skills, pass a second directory containing the following folders. Each folder needs its own `SKILL.md` and supporting files.
 
@@ -25,6 +27,8 @@ git status --short
 ```
 
 The two skill directories should match. Linking should add no files to Git status. Start a fresh agent session in this worktree. In T3, set new threads to start in a new worktree. Configure a project script to run the install and link commands each time T3 creates one.
+
+To test the installer with temporary project and personal directories, run `bash scripts/test-link-agent-skills.sh /path/to/flight-deck`.
 
 ## Use the project rules
 
