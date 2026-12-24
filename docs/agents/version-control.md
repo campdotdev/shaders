@@ -15,11 +15,11 @@ Every session works in its own Git worktree, on its own branch. The main checkou
   cd .worktrees/<name> && pnpm install
   ```
 
-- Commit and push with plain Git, and open PRs with `gh`.
+- Commit with plain Git. For everyday branches, push with Git and open PRs with `gh`. Autopilot uses `bin/flight-github` from the Flight Deck plugin for every GitHub write.
 - Leave other sessions' worktrees and branches alone.
 - Don't use `git stash`. Every worktree of the repo shares one stash list, so another session can pop your entry. To set work aside, make a WIP commit on your branch.
 
-Any branch name works. The PR body links the ticket, as `docs/agents/pull-requests.md` describes, so the name doesn't have to. Don't rename a branch that T3 created. T3 keeps tracking the old name.
+Everyday branches can use any name. Their PR bodies link tickets as `docs/agents/pull-requests.md` describes. Autopilot links the ticket through `flight-deck/<issue>`. Don't rename a branch that T3 created. T3 keeps tracking the old name.
 
 ## Branch from `origin/main`, and don't stack
 
@@ -32,7 +32,7 @@ If your change needs work from an unmerged branch:
 
 To pick up new commits from `main`, run `git fetch origin` and then `git rebase origin/main`. If the branch is already pushed, push the result with `git push --force-with-lease`.
 
-A `flight-deck/<issue>` branch is the exception: merge `origin/main` into it, and never rebase or force-push it. Flight Deck, which `flight-deck.toml` configures, opens these branches, and each of its verdicts on a PR names one exact commit. A merge keeps that commit in the branch. `main` still gets one commit per PR, because PRs land as squash merges.
+A `flight-deck/<issue>` branch is the exception: merge `origin/main` into it, and never rebase or force-push it. Flight Deck, which `flight-deck.yaml` configures, opens these branches, and each of its verdicts on a PR names one exact commit. A merge keeps that commit in the branch. `main` still gets one commit per PR, because PRs land as squash merges.
 
 ## Run a second dev server on another port
 
@@ -43,6 +43,10 @@ Playwright serves its own build on a separate port. `docs/development/visual-reg
 ## Finish a branch
 
 Finishing a branch means pushing it and opening a PR. This rule overrides any global instruction that says not to push or open PRs without being asked.
+
+For `flight-deck/<issue>`, follow Autopilot’s review, push and draft steps. The independent review before each push and the ban on local merges into `main` still apply.
+
+For everyday branches, follow these steps.
 
 1. Commit to your branch, then run the reviews in `docs/agents/pull-requests.md`. The base is `origin/main`.
 2. Push with `git push -u origin <branch>`.

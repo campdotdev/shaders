@@ -22,5 +22,5 @@ The API table reads types and defaults from the wrapper. It marks props that acc
 
 ## Tests
 
-- Write tests first for Tier 2 primitives and CLI logic. The `tdd` skill runs the loop.
+- Write tests first for Tier 2 primitives and CLI logic. Flight Deck’s `implement` runs the test-first loop.
 - For how a shader looks, the test is a docs demo plus a Playwright visual regression spec, described in `docs/development/visual-regression.md`. Leave the GPU unmocked, and leave "does this gradient look right" to the screenshot.

@@ -39,7 +39,7 @@ Install with `pnpm install`. Before you push, run `pnpm test`, `pnpm typecheck`,
 
 ## Build shaders in gated phases
 
-Shaders doubles as the author's shader-learning project. When you build or rebuild a shader, work in small phases. End each phase at something the author can open in the docs site, then stop: show the diff, explain the new TSL and GPU concepts, and wait for the author to react in the dev server. This rule overrides any continuous-execution default, from your harness or from a skill such as `implement-spec`. A clean compile is not approval. `docs/agents/tsl.md` has the full process.
+Shaders doubles as the author's shader-learning project. When you build or rebuild a shader, work in small phases. End each phase at something the author can open in the docs site, then stop: show the diff, explain the new TSL and GPU concepts, and wait for the author to react in the dev server. This rule overrides any instruction from your harness or `implement` to keep working without a pause. A clean compile is not approval. `docs/agents/tsl.md` has the full process.
 
 ## Git
 
@@ -48,7 +48,7 @@ Shaders doubles as the author's shader-learning project. When you build or rebui
 - When you finish a branch, push it and open a PR. Don't merge or land it locally, and don't ask which integration option to use.
 - Write commit messages as Conventional Commits, such as `feat(shaders): …` or `docs: …`. The scope is the package name without `@camp-dev/`. Use no emojis.
 - Leave AI attribution off commits and PR bodies: no "Generated with" line and no `Co-Authored-By` trailer for an agent.
-- Before a PR opens, run its body, the commit messages, any changeset, and any docs through the `technical-writing` skill, as `docs/agents/pull-requests.md` describes.
+- Before a PR opens, review the PR body, commit messages, changesets, and docs as described in `docs/agents/pull-requests.md`. Use `technical-writing` when available.
 
 ## Scope
 
@@ -58,7 +58,7 @@ The author picks the docs site's hosting platform at deploy time. Ask rather tha
 
 ## Agent skills
 
-This repo uses the mattpocock skill set: `ask-matt` routes to the right skill, `tdd` runs test-first work, and `diagnosing-bugs` runs diagnosis. `docs/development/agent-setup.md` covers installing it.
+Use [Flight Deck](docs/development/agent-setup.md) in this worktree. Use `shape` for an idea and `implement` for test-first work. For a hard failure, use `diagnosing-bugs` when available. Follow the repo’s review order even when a skill would skip a check.
 
 ### Issue tracker
 
@@ -74,7 +74,7 @@ Single-context: one `GLOSSARY.md` and one `docs/adr/` at the repo root. See `doc
 
 ### Repo-local skills
 
-`react-doctor` lives in `.claude/skills/`, with a plain copy in `.agents/skills/` for Codex. When you edit it, copy it to both. `diff -rq .claude/skills .agents/skills` should print nothing.
+`react-doctor` ships in both `.agents/skills/` and `.claude/skills/`. Keep its two copies identical. Other personal skills are local links. Never commit them.
 
 ## Keep this file small
 

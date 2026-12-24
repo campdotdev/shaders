@@ -1,6 +1,6 @@
 # Working in the docs site
 
-Read this before you work in `apps/docs`: a component page, a demo panel, a dev route, the site chrome, or adding a component. For motion and interaction polish, load the `design-engineering` skill, which lives in `~/.claude/skills/` on the author's machine.
+Read this before you work in `apps/docs`: a component page, a demo panel, a dev route, the site chrome, or adding a component. For motion and interaction polish, use the project’s `design-engineering` skill when available. Follow [the animation guide](../development/animation.md) for the site’s motion rules.
 
 ## Add a component
 
