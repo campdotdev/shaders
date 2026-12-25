@@ -119,6 +119,7 @@ export function useHoverPulses({
 
     let previous: Vector2 | null = null;
     let inside = false;
+    let wasScripting = false;
 
     const { hasLivePulse } = pulses;
     let releaseVote = hasLivePulse() ? scheduler.setIdle(false) : null;
@@ -269,6 +270,11 @@ export function useHoverPulses({
       if (releaseVote && !press.held && !hasLivePulse()) clearPulses();
 
       if (!input) return;
+
+      const scripting = input.isScripting();
+
+      if (scripting !== wasScripting) sweep.letGo();
+      wasScripting = scripting;
 
       const current = inside ? input.getTarget() : null;
       const stroke = readStroke(input, previous, current);
