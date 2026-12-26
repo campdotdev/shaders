@@ -5,6 +5,7 @@ import type { Vector4 } from 'three/webgpu';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { type PushStroke, setReducedMotionPolicy } from '../../engine.js';
+import { CursorInput, type Vector2 } from '../../inputs/cursor-input/cursor-input.js';
 import {
   createPressController,
   type GestureListener,
@@ -20,7 +21,7 @@ afterEach(() => {
   setReducedMotionPolicy('auto');
 });
 
-function makeScene() {
+function makeScene(cursorInput?: CursorInput) {
   const clients = new Set<(tick: { delta: number }) => void>();
   const releaseVote = vi.fn();
   let pauseListener: (paused: boolean) => void = () => undefined;
@@ -38,7 +39,7 @@ function makeScene() {
   let stroke: PushStroke | null = null;
   let mouse: readonly [number, number] | null = null;
   let moveListener: () => void = () => undefined;
-  const getCursorInput = vi.fn(() => ({
+  const mockInput = {
     onMove: (listener: () => void) => {
       moveListener = listener;
 
@@ -49,7 +50,8 @@ function makeScene() {
     isScripting: () => mouse === null,
     getScriptedStroke: () => stroke,
     getPush: () => null,
-  }));
+  };
+  const getCursorInput = vi.fn(() => cursorInput ?? mockInput);
   const canvas = document.createElement('canvas');
   const renderer = { three: { domElement: canvas } };
   const shaderContext = { scheduler, getCursorInput, renderer } as unknown as ShaderContextValue;
@@ -117,6 +119,42 @@ function makeInputs(enabled: boolean): HoverPulseInputs {
     width: { value: 0.25 },
     curl: { value: 0 },
     phasesNow: () => ({ driftPhase: 3, twistPhase: 5 }),
+  };
+}
+
+function renderWithCursorInput() {
+  const target = new EventTarget();
+  const input = new CursorInput({
+    target,
+    element: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 400 }) },
+  });
+  const scene = makeScene(input);
+  const inputs = makeInputs(true);
+  let scripted: Vector2 = [0.5, 0.5];
+  const frame = (delta: number) => {
+    input.tick(delta);
+    scene.advance(delta);
+  };
+
+  renderHook(() => useHoverPulses(inputs), { wrapper: scene.wrapper });
+
+  return {
+    inputs,
+    releaseVote: scene.releaseVote,
+    frame,
+    attach(point: Vector2) {
+      scripted = point;
+      input.setStrokePoint({ get: () => scripted, on: () => () => undefined });
+    },
+    detach: () => input.setStrokePoint(null),
+    moveScript(to: Vector2) {
+      scripted = to;
+      frame(0.02);
+    },
+    moveMouse([x, y]: Vector2) {
+      target.dispatchEvent(new MouseEvent('pointermove', { clientX: x * 800, clientY: y * 400 }));
+      frame(0.02);
+    },
   };
 }
 
@@ -506,6 +544,64 @@ describe('useHoverPulses', () => {
     scene.tick([0.75, 0.5], [0.55, 0.5]);
 
     expect(slotPath(inputs, 0)).toEqual({ fromX: 0, startedAt: 0, toX: 0.5, endedAt: 0.02 });
+  });
+
+  describe('when the stroke changes hands within the hold', () => {
+    type Scene = ReturnType<typeof renderWithCursorInput>;
+
+    function expectSeparatePulses({ inputs, releaseVote, frame }: Scene, moveOn: () => void) {
+      const first = slotPath(inputs, 0);
+
+      expect(first.fromX).toBeCloseTo(-0.6);
+      expect(first.toX).toBeCloseTo(-0.4);
+      expect(first.startedAt).toBeCloseTo(0.04);
+      expect(first.endedAt).toBeCloseTo(0.06);
+
+      const second = slotPath(inputs, 1);
+
+      expect(second.fromX).toBeCloseTo(0.6);
+      expect(second.toX).toBeCloseTo(0.7);
+      expect(second.startedAt).toBeCloseTo(0.1);
+
+      moveOn();
+      expect(slotPath(inputs, 1).fromX).toBeCloseTo(0.6);
+      expect(slotPath(inputs, 1).toX).toBeCloseTo(0.8);
+      expect(slotPath(inputs, 2).startedAt).toBeLessThan(0);
+
+      frame(2.5);
+      expect(slotPath(inputs, 0)).toEqual(first);
+      expect(releaseVote).not.toHaveBeenCalled();
+      frame(0.2);
+      expect(releaseVote).toHaveBeenCalledOnce();
+    }
+
+    it('starts a new pulse at the mouse after a scripted stroke detaches', () => {
+      const scene = renderWithCursorInput();
+
+      scene.moveMouse([0.8, 0.5]);
+      scene.attach([0.2, 0.5]);
+      scene.frame(0);
+      scene.moveScript([0.25, 0.5]);
+      scene.moveScript([0.3, 0.5]);
+      scene.detach();
+      scene.frame(0.02);
+      scene.moveMouse([0.85, 0.5]);
+
+      expectSeparatePulses(scene, () => scene.moveMouse([0.9, 0.5]));
+    });
+
+    it('starts a new pulse at a scripted point attached after a mouse stroke', () => {
+      const scene = renderWithCursorInput();
+
+      scene.moveMouse([0.2, 0.5]);
+      scene.moveMouse([0.25, 0.5]);
+      scene.moveMouse([0.3, 0.5]);
+      scene.attach([0.8, 0.5]);
+      scene.frame(0.02);
+      scene.moveScript([0.85, 0.5]);
+
+      expectSeparatePulses(scene, () => scene.moveScript([0.9, 0.5]));
+    });
   });
 
   it('launches nothing under the paused reduced-motion policy', () => {
