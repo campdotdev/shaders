@@ -2,6 +2,7 @@
 
 import type { ColorSpace } from '../../engine.js';
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
+import { useAnimatableSpeed } from '../../react/hooks/use-animatable-speed/use-animatable-speed.js';
 import { WaveLinesShader } from './shader.js';
 
 export interface WaveLine {
@@ -54,6 +55,8 @@ export function WaveLines({
   colorDrift = 0.7,
   colorSpace = 'oklab',
 }: WaveLinesProps) {
+  const phase = useAnimatableSpeed(speed);
+
   return (
     <WaveLinesShader
       amplitude={amplitude}
@@ -68,8 +71,8 @@ export function WaveLines({
       frequency={frequency}
       lines={lines}
       opacity={opacity}
+      phase={phase}
       softness={softness}
-      speed={speed}
       thickness={thickness}
     />
   );

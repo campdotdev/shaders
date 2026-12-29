@@ -62,10 +62,12 @@ import { type DotShape, resolveMarkEntries } from './marks.js';
 
 export type { DotShape } from './marks.js';
 
+type SizeAtPosition = (position: ShaderNodeObject<Node>) => TSLNode;
+
 export interface DotFieldShaderProps {
   shape: DotShape | readonly DotShape[];
   spacing: AnimatableProp<number>;
-  dotSize: AnimatableProp<number>;
+  dotSize: AnimatableProp<number> | SizeAtPosition;
   color: string;
   speed: AnimatableProp<number>;
   amplitude: AnimatableProp<number>;
@@ -86,7 +88,7 @@ interface DotFieldMaterialInputs {
   atlasNode: ShaderNodeObject<TextureNode>;
   spacingUniform: TSLNode;
   dprUniform: TSLNode;
-  dotSizeUniform: TSLNode;
+  dotSize: TSLNode | SizeAtPosition;
   phaseUniform: TSLNode;
   amplitudeUniform: TSLNode;
   wavelengthUniform: TSLNode;
@@ -102,7 +104,7 @@ function buildDotFieldMaterial({
   atlasNode,
   spacingUniform,
   dprUniform,
-  dotSizeUniform,
+  dotSize,
   phaseUniform,
   amplitudeUniform,
   wavelengthUniform,
@@ -135,8 +137,12 @@ function buildDotFieldMaterial({
   const offset = dirFromCenter.mul(wave).mul(amplitudeUniform).mul(falloff);
   const displacedLocal = displace(cellLocal, offset.mul(-1));
 
+  const diameter =
+    typeof dotSize === 'function'
+      ? dotSize(cellIndex.mul(spacingUniform).div(resUniform).add(0.5))
+      : dotSize;
   const zeroScalar = vec2(0).x;
-  const halfSize = zeroScalar.add(dotSizeUniform).div(zeroScalar.add(spacingUniform).mul(2));
+  const halfSize = zeroScalar.add(diameter).div(zeroScalar.add(spacingUniform).mul(2));
 
   const cellDevicePixels = zeroScalar.add(spacingUniform).mul(dprUniform);
   const antialiasWidth = zeroScalar.add(RIM_SOFTNESS_PX).div(cellDevicePixels);
@@ -151,7 +157,7 @@ function buildDotFieldMaterial({
   };
 
   const inner = MARK_TILE_SIZE - MARK_TILE_PADDING * 2;
-  const boxDevicePixels = zeroScalar.add(dotSizeUniform).mul(dprUniform).max(1e-6);
+  const boxDevicePixels = zeroScalar.add(diameter).mul(dprUniform).max(1e-6);
   const atlasLevel = log2(float(inner).div(boxDevicePixels)).clamp(0, MARK_TILE_MAX_MIP_LEVEL);
   const customMask = (tile: MarkTile | null): TSLNode => {
     if (tile === null) return float(0);
@@ -315,7 +321,8 @@ export function DotFieldShader({
   }, [plan, atlasNode, shaderContext]);
 
   const spacingUniform = useAnimatableUniform<number>(spacing);
-  const dotSizeUniform = useAnimatableUniform<number>(dotSize);
+  const dotSizeUniform = useAnimatableUniform<number>(typeof dotSize === 'function' ? 0 : dotSize);
+  const diameter = typeof dotSize === 'function' ? dotSize : dotSizeUniform;
   const phaseUniform = useAnimatableSpeed(speed);
   const amplitudeUniform = useAnimatableUniform<number>(amplitude);
   const wavelengthUniform = useAnimatableUniform<number>(wavelength);
@@ -359,7 +366,7 @@ export function DotFieldShader({
       atlasNode,
       spacingUniform,
       dprUniform,
-      dotSizeUniform,
+      dotSize: diameter,
       phaseUniform,
       amplitudeUniform,
       wavelengthUniform,
@@ -391,7 +398,7 @@ export function DotFieldShader({
     parsedColor,
     spacingUniform,
     dprUniform,
-    dotSizeUniform,
+    diameter,
     phaseUniform,
     amplitudeUniform,
     wavelengthUniform,
