@@ -4,12 +4,10 @@ Read this before you write or change TSL, uniforms, materials, shader hooks, the
 
 ## Build a shader in gated phases
 
-Shaders doubles as a shader-learning project for its author, who is fluent in React, TypeScript, and build tooling. The gap is GPU concepts: uniforms, sampler space, noise types, domain warping, smoothstep, and render passes. Spend your explanation there.
-
-1. At the start, ask who types the code. The historical default is co-writing. You describe a small chunk, with the concept, the exact code, and where it goes, and the author applies it by hand. Recent sessions have shifted to you writing the code and explaining every line. The phase gates stay either way.
+1. Write and verify the code yourself. Skip the question about who types it. Explain TSL, GPU concepts or individual lines only when the author asks.
 2. Before a feel feature, such as variance, patchiness, or a vibrancy layer, hold a short design conversation. A prop bolted onto a shader at a gate without one has failed before.
-3. Translate the design into TSL one step at a time, and explain each TSL and GPU concept where it first appears. Change existing TSL only when the step calls for it, and say so when you do.
-4. End every phase at something the author can open in the docs site or a dev route. Then stop. Show the diff, teach the new concepts in about three minutes, and wait for the author to react in the dev server before you start the next phase. A clean compile is not approval.
+3. Translate the design into TSL one step at a time. Change existing TSL only when the step calls for it, and say so when you do.
+4. End each phase with a working preview on the docs site or a dev route. Show the diff, link to the preview and say what changed visually. Wait for the author's feedback on the result before starting the next phase.
 5. If the shader collects feel constants, such as bend amounts, noise frequencies, or dapple strengths, build a temporary tuning rig. Route the constants through a temporary `tuning` prop that rides uniforms, so the sliders move without a material rebuild, and wire it to a demo-panel section titled "Tuning (dev)". At the defaults-tuning gate, delete the prop, its params, and the panel section, and bake the landed values into named constants.
 
 Implement a spec that adds or rebuilds a shader one ticket at a time, in a session with the author, so every phase stops at its gate. When using `implement`, wait for the author at each gate.
