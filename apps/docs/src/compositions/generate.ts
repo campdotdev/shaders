@@ -31,11 +31,6 @@ export function generateComposition({
 }: GenerateInput): string {
   const presetOverride = composition.presets.find(({ name }) => name === preset)?.props;
   const componentNames = [...new Set(composition.stack.map(({ component }) => component))];
-  const exportedName = exportName(composition.title, [
-    ...componentNames,
-    'ShaderScene',
-    'ShaderSceneProps',
-  ]);
   const sceneAttributes = Object.entries(composition.scene ?? {})
     .filter(([, value]) => value !== undefined)
     .sort(([a], [b]) => (a < b ? -1 : 1));
@@ -61,18 +56,40 @@ export function generateComposition({
     );
   });
 
+  return printScene({
+    title: composition.title,
+    imports: componentNames,
+    attributes: sceneAttributes.map(([name, value]) => printAttribute(name, value)),
+    elements,
+  });
+}
+
+interface SceneSource {
+  title: string;
+  imports: string[];
+  attributes?: string[];
+  declarations?: string[];
+  elements: string[];
+}
+
+export function printScene({
+  title,
+  imports,
+  attributes = [],
+  declarations = [],
+  elements,
+}: SceneSource): string {
+  const exportedName = exportName(title, [...imports, 'ShaderScene', 'ShaderSceneProps']);
+
   return [
     "'use client';",
     '',
-    printImport([...componentNames, 'ShaderScene', 'type ShaderSceneProps']),
+    printImport([...imports, 'ShaderScene', 'type ShaderSceneProps']),
     '',
+    ...declarations,
     `export function ${exportedName}(props: Omit<ShaderSceneProps, 'children'>) {`,
     `${INDENT}return (`,
-    printOpeningTag(
-      'ShaderScene',
-      [...sceneAttributes.map(([name, value]) => printAttribute(name, value)), '{...props}'],
-      INDENT.repeat(2),
-    ),
+    printOpeningTag('ShaderScene', [...attributes, '{...props}'], INDENT.repeat(2)),
     ...elements,
     `${INDENT.repeat(2)}</ShaderScene>`,
     `${INDENT});`,

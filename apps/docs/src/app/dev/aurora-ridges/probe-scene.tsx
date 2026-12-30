@@ -22,7 +22,8 @@ import { VisualTestPause } from '@/lib/visualTestHooks';
 import { ridges } from '../../../../../../packages/shaders/src/primitives/ridges/ridges';
 import { ProbeHeader, Slider, TuningPanel } from '../aurora-probe';
 import styles from '../aurora-probe.module.css';
-import { initialTuning, mineralVeins, type Tuning } from './mineral-veins';
+import { sampleMineralVeins } from './mineral-veins';
+import { initialTuning, type Tuning } from './vein-settings';
 
 const views = [
   ['veins', 'Mineral veins'],
@@ -65,7 +66,7 @@ function Fields({ view, scale, waviness, paused, tuning }: FieldsProps) {
 
         if (view === 'raw') return vec3(sample(point));
 
-        const stone = mineralVeins(sample, { level, width, frequency, strength });
+        const stone = sampleMineralVeins(sample, { level, width, frequency, strength });
         const color = stone.palette([palette.sky[0], palette.teal[7], palette.teal[11]]);
 
         return color(point);

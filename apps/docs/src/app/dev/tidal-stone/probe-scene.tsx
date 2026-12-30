@@ -9,16 +9,11 @@ import { VisualTestPause } from '@/lib/visualTestHooks';
 
 import { ProbeHeader, Slider, TuningPanel } from '../aurora-probe';
 import styles from '../aurora-probe.module.css';
-import {
-  outputs,
-  type StoneOutput,
-  type StonePattern,
-  stonePatterns,
-  tidalDefaults,
-} from './pattern-inputs';
+import { outputs, type StoneOutput, type StonePattern, stonePatterns } from './pattern-inputs';
 import { PrimitiveStack } from './primitive-stack';
 import controls from './probe.module.css';
 import { PublicStack } from './public-stack';
+import { tidalDefaults, waveSpeed, waveWidth } from './settings';
 
 const views = [
   ['together', 'Together'],
@@ -77,8 +72,8 @@ export default function ProbeScene() {
   );
   const [tuning, setTuning] = useState(tidalDefaults);
   const [paused, setPaused] = useState(false);
-  const [speed, setSpeed] = useState(2);
-  const [width, setWidth] = useState(180);
+  const [speed, setSpeed] = useState(waveSpeed);
+  const [width, setWidth] = useState(waveWidth);
 
   const props = { speed: paused ? 0 : speed, view, width };
 

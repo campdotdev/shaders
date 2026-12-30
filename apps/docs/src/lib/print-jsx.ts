@@ -117,7 +117,7 @@ function forcesBreak(items: readonly unknown[]): boolean {
   return allArrays || allObjects;
 }
 
-function printFlat(value: unknown): string {
+export function printFlat(value: unknown): string {
   if (typeof value === 'number') return String(roundNumber(value));
   if (typeof value === 'boolean') return String(value);
   if (typeof value === 'string') return printString(value);

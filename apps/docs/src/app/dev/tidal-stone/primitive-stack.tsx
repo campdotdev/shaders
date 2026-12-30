@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { LinearGradient, useAnimatableUniform, useStaticSceneHint } from '@camp-dev/shaders';
 
 import { INITIAL as dotDefaults } from '@/app/components/dot-field/params';
-import { palette, paletteOklch } from '@/lib/palette';
+import { paletteOklch } from '@/lib/palette';
 
 import { DotFieldShader } from '../../../../../../packages/shaders/src/components/dot-field/shader';
 import type {
@@ -11,24 +11,19 @@ import type {
   PatternValue,
   Sampler,
 } from '../../../../../../packages/shaders/src/primitives/pattern/pattern';
-import { mineralVeins, initialTuning as veins } from '../aurora-ridges/mineral-veins';
+import { sampleMineralVeins } from '../aurora-ridges/mineral-veins';
+import { initialTuning as veins } from '../aurora-ridges/vein-settings';
 import { Fill } from '../pattern-fill';
-import {
-  type StoneOutput,
-  type StonePattern,
-  type tidalDefaults,
-  useStone,
-  useWave,
-} from './pattern-inputs';
+import { type StoneOutput, type StonePattern, useStone, useWave } from './pattern-inputs';
+import { closedWidth, mineral, type tidalDefaults } from './settings';
 
-const { sky, teal } = palette;
 const background = [{ color: paletteOklch.sky[0] }];
-const mineral = [sky[0], teal[3], teal[5], teal[9], teal[11]] as const;
 
 function tidalStone(field: Sampler, wave: Pattern | null, opening: PatternValue) {
-  const closed = 0.001;
-
-  return mineralVeins(field, { ...veins, width: wave?.remap(closed, opening) ?? closed });
+  return sampleMineralVeins(field, {
+    ...veins,
+    width: wave?.remap(closedWidth, opening) ?? closedWidth,
+  });
 }
 
 interface PrimitiveStackProps {

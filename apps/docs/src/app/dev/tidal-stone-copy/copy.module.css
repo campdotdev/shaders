@@ -1,0 +1,89 @@
+.controls {
+  composes: controls from '../pattern-probe.module.css';
+  display: grid;
+  grid-template-columns: 1fr 1fr auto auto;
+  align-items: center;
+  gap: var(--spacing-6);
+}
+
+.colors {
+  display: grid;
+  gap: var(--spacing-2);
+}
+
+.colors div,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+}
+
+.colors button {
+  width: var(--spacing-6);
+  height: var(--spacing-6);
+  padding: 0;
+  border-radius: 50%;
+}
+
+.colors button[aria-pressed='true'] {
+  outline: 2px solid var(--white);
+  outline-offset: 2px;
+}
+
+.source {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--bg-muted);
+}
+
+.actions {
+  padding: var(--spacing-3) var(--spacing-4);
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-muted);
+}
+
+.actions p {
+  margin-right: auto;
+}
+
+.actions button {
+  flex-shrink: 0;
+  background: var(--white-a10);
+  color: var(--white);
+}
+
+.actions button:hover {
+  background: var(--white-a20);
+}
+
+.source pre {
+  overflow-x: auto;
+  padding: var(--spacing-4);
+  font-size: var(--font-size-xs);
+  line-height: 1.65;
+}
+
+@media (max-width: 48rem) {
+  .controls {
+    grid-template-columns: 1fr auto;
+    gap: var(--spacing-4);
+  }
+
+  .controls label {
+    grid-column: 1 / -1;
+  }
+
+  .actions {
+    flex-wrap: wrap;
+  }
+
+  .actions p {
+    width: 100%;
+  }
+
+  .actions span {
+    margin-right: auto;
+  }
+}
