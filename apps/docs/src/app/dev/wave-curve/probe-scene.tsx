@@ -1,24 +1,20 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import {
   LinearGradient,
   ShaderScene,
-  type TSLNode,
   useAnimatableSpeed,
   useAnimatableUniform,
   usePostProcessPass,
-  useShaderContext,
   useStaticSceneHint,
 } from '@camp-dev/shaders';
 import { parseColorString } from '@camp-dev/shaders/color';
-import { fwidth, mix, type ShaderNodeObject, smoothstep, uv, vec2, vec3, vec4 } from 'three/tsl';
-import type { Node } from 'three/webgpu';
+import { fwidth, mix, smoothstep, uv, vec2, vec3, vec4 } from 'three/tsl';
 
 import { INITIAL as dotDefaults } from '@/app/components/dot-field/params';
 import { INITIAL as lineDefaults } from '@/app/components/wave-lines/params';
-import { addPlaneMesh } from '@/lib/meshUtils';
 import { palette, paletteOklch } from '@/lib/palette';
 import { PREVIEW_FPS } from '@/lib/preview-fps';
 import { VisualTestPause } from '@/lib/visualTestHooks';
@@ -26,6 +22,7 @@ import { VisualTestPause } from '@/lib/visualTestHooks';
 import { DotFieldShader } from '../../../../../../packages/shaders/src/components/dot-field/shader';
 import { WaveLinesShader } from '../../../../../../packages/shaders/src/components/wave-lines/shader';
 import { waves } from '../../../../../../packages/shaders/src/primitives/wave-curve/wave-curve';
+import { Fill } from '../pattern-fill';
 import styles from './probe.module.css';
 
 const views = [
@@ -45,25 +42,6 @@ const singleCurve = {
   opacity: 1,
   thickness: 0.35,
 };
-
-function Fill({ color }: { color: (position: ShaderNodeObject<Node>) => TSLNode }) {
-  const context = useShaderContext();
-
-  useEffect(() => {
-    if (!context) return;
-
-    const remove = addPlaneMesh(context, vec4(color(uv()), 1));
-
-    context.scheduler.requestRender();
-
-    return () => {
-      remove();
-      context.scheduler.requestRender();
-    };
-  }, [color, context]);
-
-  return null;
-}
 
 function CurveGuide({ tide }: { tide: ReturnType<typeof waves> }) {
   usePostProcessPass(

@@ -43,8 +43,8 @@ export function waves({ time, ...options }: WaveCurveOptions & { time: TSLNode |
         return smoothstep(halfPixel.negate(), halfPixel, offset).oneMinus();
       });
     },
-    band() {
-      return normalizedPattern((position) => bandWeight(verticalOffset(position), BAND_RADIUS));
+    band(radius: TSLNode | number = BAND_RADIUS) {
+      return normalizedPattern((position) => bandWeight(verticalOffset(position), radius));
     },
   };
 }

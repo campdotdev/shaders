@@ -36,8 +36,8 @@ describe('waves', () => {
 
   it('lets one wave size marks at different positions with a reusable band', () => {
     const tide = waves({ frequency: uniform(4), amplitude: 0.4, time: uniform(0) });
-    const band = tide.band();
-    const size = band.remap(1, 8);
+    const band = tide.band(uniform(0.25));
+    const size = band.remap(1, uniform(8));
 
     expect(size(vec2(0.5, 0.5)).isNode).toBe(true);
     expect(size(vec2(0.5, 0.8)).isNode).toBe(true);

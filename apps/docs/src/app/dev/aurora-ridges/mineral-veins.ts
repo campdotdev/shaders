@@ -1,15 +1,15 @@
-import type { TSLNode } from '@camp-dev/shaders';
-import { float, fract, fwidth, mix, smoothstep, type uniform } from 'three/tsl';
+import { float, fract, fwidth, mix, smoothstep } from 'three/tsl';
 
 import {
   bandWeight,
   normalizedPattern,
-  type Position,
+  type PatternValue,
+  type Sampler,
 } from '../../../../../../packages/shaders/src/primitives/pattern/pattern';
 
-export interface Tuning<T = number> {
+export interface Tuning<T = number, Width = T> {
   level: T;
-  width: T;
+  width: Width;
   frequency: T;
   strength: T;
 }
@@ -17,15 +17,16 @@ export interface Tuning<T = number> {
 export const initialTuning: Tuning = { level: 0.25, width: 0.009, frequency: 16, strength: 0.28 };
 
 export function mineralVeins(
-  sample: (position: Position) => TSLNode,
-  { level, width, frequency, strength }: Tuning<ReturnType<typeof uniform<number>>>,
+  sample: Sampler,
+  { level, width, frequency, strength }: Tuning<PatternValue, PatternValue | Sampler>,
 ) {
   return normalizedPattern((position) => {
     const field = float(sample(position)).toVar();
     const offset = field.sub(level);
     const footprint = fwidth(field);
-    const radius = footprint.mul(0.5).max(width);
-    const vein = bandWeight(offset, radius).mul(width.div(radius));
+    const localWidth = float(typeof width === 'function' ? width(position) : width);
+    const radius = footprint.mul(0.5).max(localWidth).max(1e-6);
+    const vein = bandWeight(offset, radius).mul(localWidth.div(radius));
 
     const layer = fract(offset.mul(frequency).add(0.5)).sub(0.5);
     const blur = smoothstep(0.2, 0.75, footprint.mul(frequency));
