@@ -3,7 +3,6 @@
 import { useEffect } from 'react';
 
 import {
-  cos,
   dot,
   exp2,
   float,
@@ -15,7 +14,6 @@ import {
   normalize,
   screenCoordinate,
   type ShaderNodeObject,
-  sin,
   smoothstep,
   texture,
   uniform,
@@ -35,6 +33,7 @@ import {
   PlaneGeometry,
   RedFormat,
   type Texture,
+  UnsignedByteType,
   Vector2,
 } from 'three/webgpu';
 
@@ -43,8 +42,8 @@ import {
   type ColorSpace,
   createTexturePass,
   type HueInterpolation,
-  type TSLNode,
 } from '../../engine.js';
+import { ridges } from '../../primitives/ridges/ridges.js';
 import type { ShaderContextValue } from '../../react/context/shader-context.js';
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
 import { useAnimatableSpeed } from '../../react/hooks/use-animatable-speed/use-animatable-speed.js';
@@ -81,77 +80,14 @@ const hashNoise = (point: TSLValue): TSLValue => {
   return fract(mixed.x.add(mixed.y).mul(mixed.z));
 };
 
-const triangleWave = (value: TSLNode): TSLValue => fract(value).sub(0.5).abs();
-
-const triangleWave2 = (point: TSLValue): TSLValue =>
-  vec2(
-    triangleWave(point.x).add(triangleWave(point.y)),
-    triangleWave(point.y.add(triangleWave(point.x))),
-  );
-
-interface Rotation {
-  cosine: TSLValue;
-  sine: TSLValue;
-}
-
-const rotateBy = (point: TSLValue, { cosine, sine }: Rotation): TSLValue =>
-  vec2(point.x.mul(cosine).sub(point.y.mul(sine)), point.x.mul(sine).add(point.y.mul(cosine)));
-
-const rotate2d = (point: TSLValue, angle: TSLNode): TSLValue =>
-  rotateBy(point, { cosine: cos(angle), sine: sin(angle) });
-
-interface MotionRotations {
-  warp: Rotation;
-  domain: Rotation;
-}
-
-const motionRotations = (phase: ReturnType<typeof uniform<number>>): MotionRotations => {
-  const warpPhase = phase.mul(0.02);
-  const domainPhase = phase.mul(0.01);
-
-  return {
-    warp: { cosine: cos(warpPhase).toVar(), sine: sin(warpPhase).toVar() },
-    domain: { cosine: cos(domainPhase).toVar(), sine: sin(domainPhase).toVar() },
-  };
-};
-
-const ridgeSum = (
-  coords: TSLValue,
-  { warp: warpRotation, domain: domainRotation }: MotionRotations,
-  warpStrength: TSLNode,
-): TSLValue => {
-  let ridgeGain = 1.8;
-  let warpGain = 2.5;
-  let sum: TSLValue = float(0);
-  let point = rotate2d(coords, coords.x.mul(0.06));
-  let warpPoint = point;
-
-  for (let octave = 0; octave < 5; octave += 1) {
-    const warp = rotateBy(
-      triangleWave2(warpPoint.mul(1.85)).mul(0.75).mul(warpStrength),
-      warpRotation,
-    );
-
-    point = point.sub(warp.div(warpGain));
-
-    warpPoint = warpPoint.mul(1.3);
-    warpGain *= 0.45;
-    ridgeGain *= 0.42;
-    point = point.mul(sum.sub(1).mul(0.02).add(1.21));
-
-    sum = sum.add(triangleWave(point.x.add(triangleWave(point.y))).mul(ridgeGain));
-    point = rotateBy(point, domainRotation);
-  }
-
-  return sum;
-};
-
 const filaments = (sum: TSLValue): TSLValue => float(1).div(sum.mul(20).pow(1.3)).clamp(0, 1);
 
 const FIELD_DENSITY = 0.7;
 
 type FloatUniform = ReturnType<typeof uniform<number>>;
 type Vector2Uniform = ReturnType<typeof uniform<Vector2>>;
+
+export type CachedPattern = (phase: FloatUniform) => (point: TSLValue) => TSLValue;
 
 interface FieldPass {
   texture: Texture;
@@ -166,6 +102,7 @@ interface FieldPassInputs {
   aspect: FloatUniform;
   phase: FloatUniform;
   waviness: FloatUniform;
+  cachedPattern?: CachedPattern;
 }
 
 function createFieldPass({
@@ -174,6 +111,7 @@ function createFieldPass({
   aspect,
   phase,
   waviness,
+  cachedPattern,
 }: FieldPassInputs): FieldPass | null {
   const renderer = shaderContext.renderer.three;
   const patchCorner = uniform(new Vector2());
@@ -181,17 +119,23 @@ function createFieldPass({
 
   const fieldNode = Fn(() => {
     const skyPoint = uv().div(patchScale).add(patchCorner);
+    const sample = cachedPattern?.(phase) ?? ridges(phase, waviness);
 
-    return vec4(ridgeSum(vec2(skyPoint.y, skyPoint.x), motionRotations(phase), waviness), 0, 0, 1);
+    return vec4(sample(vec2(skyPoint.y, skyPoint.x)), 0, 0, 1);
   })();
 
-  const pass = createTexturePass(renderer, fieldNode, {
+  const options = {
     width: 1,
     height: 1,
-    type: HalfFloatType,
     filter: LinearFilter,
     format: RedFormat,
-  });
+  } as const;
+  let pass = createTexturePass(renderer, fieldNode, { ...options, type: HalfFloatType });
+
+  if (pass.texture === null && cachedPattern) {
+    pass = createTexturePass(renderer, fieldNode, { ...options, type: UnsignedByteType });
+  }
+
   const fieldTexture = pass.texture;
 
   if (fieldTexture === null) return null;
@@ -225,6 +169,7 @@ function createFieldPass({
 }
 
 export interface AuroraShaderProps {
+  cachedPattern?: CachedPattern;
   stops: ColorStop[];
   intensity: AnimatableProp<number>;
   speed: AnimatableProp<number>;
@@ -235,6 +180,7 @@ export interface AuroraShaderProps {
 }
 
 export function AuroraShader({
+  cachedPattern,
   stops,
   intensity,
   speed,
@@ -289,6 +235,7 @@ export function AuroraShader({
           aspect: aspectNode,
           phase: phaseUniform,
           waviness: wavinessUniform,
+          cachedPattern,
         })
       : null;
 
@@ -310,10 +257,9 @@ export function AuroraShader({
               vec2(samplePoint.x, samplePoint.z).sub(patchCorner).mul(patchScale),
             ).r;
         }
-        const rotations = motionRotations(phaseUniform);
+        const sample = ridges(phaseUniform, wavinessUniform);
 
-        return (samplePoint: TSLValue) =>
-          ridgeSum(vec2(samplePoint.z, samplePoint.x), rotations, wavinessUniform);
+        return (samplePoint: TSLValue) => sample(vec2(samplePoint.z, samplePoint.x));
       })();
 
       const jitterSeed = hashNoise(screenCoordinate.xy).toVar();
@@ -377,6 +323,7 @@ export function AuroraShader({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     shaderContext,
+    cachedPattern,
     stopsKey,
     colorSpace,
     hueInterpolation,

@@ -1,8 +1,7 @@
-import { float, fwidth, mix, mul, type ShaderNodeObject, sin, smoothstep, vec3 } from 'three/tsl';
-import type { Node } from 'three/webgpu';
+import { fwidth, mul, sin, smoothstep } from 'three/tsl';
 
 import type { TSLNode } from '../color-ramp/color-ramp.js';
-import { parseColorString } from '../color-space/cpu-convert.js';
+import { bandWeight, normalizedPattern, type Position } from '../pattern/pattern.js';
 
 interface WaveCurveOptions {
   frequency: TSLNode | number;
@@ -26,23 +25,6 @@ export function waveCurve(
   };
 }
 
-type Position = ShaderNodeObject<Node>;
-
-function normalizedPattern(sample: (position: Position) => TSLNode) {
-  return {
-    sample,
-    remap(min: number, max: number) {
-      return (position: Position) => mix(float(min), float(max), sample(position));
-    },
-    palette([start, end]: readonly [string, string]) {
-      const from = vec3(...parseColorString(start));
-      const to = vec3(...parseColorString(end));
-
-      return (position: Position) => mix(from, to, sample(position));
-    },
-  };
-}
-
 export function waves({ time, ...options }: WaveCurveOptions & { time: TSLNode | number }) {
   function verticalOffset(position: Position) {
     const curve = waveCurve(position.x.mul(2).sub(1), time, options);
@@ -62,11 +44,7 @@ export function waves({ time, ...options }: WaveCurveOptions & { time: TSLNode |
       });
     },
     band() {
-      return normalizedPattern((position) => {
-        const distance = verticalOffset(position).abs();
-
-        return smoothstep(float(0), float(BAND_RADIUS), distance).oneMinus();
-      });
+      return normalizedPattern((position) => bandWeight(verticalOffset(position), BAND_RADIUS));
     },
   };
 }

@@ -6,6 +6,7 @@ import {
   RedFormat,
   type RenderTarget,
   Scene,
+  UnsignedByteType,
   type WebGPURenderer,
 } from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,6 +15,7 @@ import type { PrePass } from '../../engine.js';
 import { ShaderContext, type ShaderContextValue } from '../../react/context/shader-context.js';
 import type { ResizeValue } from '../../react/hooks/use-resize/use-resize.js';
 import { Aurora } from './aurora.js';
+import { AuroraShader } from './shader.js';
 
 beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', () => 0);
@@ -166,6 +168,36 @@ describe('Aurora with a field pass', () => {
 });
 
 describe('Aurora without half-float targets', () => {
+  it('still caches a custom pattern once per frame in a byte texture', () => {
+    const renderer = makeRenderer({ floatTargets: false });
+    const scene = makeScene(renderer);
+    const { unmount } = render(
+      <AuroraShader
+        cachedPattern={() => (point) => point.x}
+        colorSpace="oklab"
+        coverage={1}
+        hueInterpolation="shorter"
+        intensity={1}
+        speed={1}
+        stops={[
+          { color: '#000000', position: 0 },
+          { color: '#ffffff', position: 1 },
+        ]}
+        waviness={1}
+      />,
+      { wrapper: scene.Wrapper },
+    );
+    const live = scene.livePrePasses();
+
+    expect(live).toHaveLength(1);
+    const field = drawPrePass(renderer, live[0]!);
+
+    expect(field.type).toBe(UnsignedByteType);
+    expect(field.format).toBe(RedFormat);
+    unmount();
+    expect(scene.livePrePasses()).toHaveLength(0);
+  });
+
   it('registers no pre-pass and still draws its mesh', () => {
     const renderer = makeRenderer({ floatTargets: false });
     const scene = makeScene(renderer);
