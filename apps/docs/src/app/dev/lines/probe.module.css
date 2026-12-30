@@ -1,0 +1,141 @@
+.row {
+  composes: controls from '../pattern-probe.module.css';
+  display: grid;
+  grid-template-columns: auto repeat(3, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: var(--spacing-6);
+}
+
+.order {
+  composes: views from '../pattern-probe.module.css';
+  min-width: 15.5rem;
+}
+
+.order button {
+  flex: 1 0 auto;
+}
+
+.row .backdrop,
+.row .edge {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.row input[type='checkbox'] {
+  width: var(--spacing-4);
+  height: var(--spacing-4);
+}
+
+.glow {
+  display: grid;
+  grid-column: span 3;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: inherit;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.glow:disabled {
+  opacity: 0.5;
+}
+
+@media (max-width: 62rem) {
+  .row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--spacing-4);
+  }
+
+  .order {
+    grid-column: 1 / 3;
+    justify-self: start;
+  }
+
+  .backdrop {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .glow {
+    grid-row: 4;
+  }
+
+  .row > button {
+    grid-column: 3;
+    grid-row: 3;
+    justify-self: end;
+  }
+}
+
+@media (max-width: 40rem) {
+  .row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .order,
+  .row > label,
+  .glow {
+    grid-column: 1 / -1;
+  }
+
+  .order {
+    width: 100%;
+  }
+
+  .order button {
+    flex: 1;
+    padding-inline: var(--spacing-1);
+  }
+
+  .row .backdrop,
+  .row > button {
+    grid-column: 2;
+    grid-row: auto;
+  }
+
+  .row .edge {
+    grid-column: 1;
+    grid-row: 5;
+  }
+
+  .glow {
+    grid-template-columns: 1fr;
+    grid-row: auto;
+  }
+}
+
+.canvas {
+  composes: canvas from '../aurora-probe.module.css';
+  background: black;
+}
+
+.lighting {
+  composes: controls from '../pattern-probe.module.css';
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: var(--spacing-6);
+}
+
+.effect {
+  display: contents;
+}
+
+.effect:disabled label {
+  opacity: 0.5;
+}
+
+@media (max-width: 56rem) {
+  .lighting {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--spacing-4);
+  }
+
+  .lighting button {
+    grid-column: 2;
+    justify-self: end;
+  }
+}

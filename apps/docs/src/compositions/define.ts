@@ -34,18 +34,26 @@ export type StackEntry = {
   };
 }[ComponentName];
 
-type ExactStack<TStack extends readonly StackEntry[]> = {
+interface DocumentEntry {
+  readonly id: string;
+  readonly component: string;
+  readonly props: object;
+}
+
+type InputsOf<Entry extends DocumentEntry> = Entry['component'] extends ComponentName
+  ? LiteralProps<Entry['component']>
+  : LiteralPropsOf<Entry['props']>;
+
+type ExactStack<TStack extends readonly DocumentEntry[]> = {
   readonly [I in keyof TStack]: ExactEntry<TStack[I]>;
 };
 
-type ExactEntry<Entry> = Entry extends StackEntry
+type ExactEntry<Entry> = Entry extends DocumentEntry
   ? {
       readonly id: Entry['id'];
       readonly component: Entry['component'];
-      readonly props: LiteralProps<Entry['component']> &
-        Readonly<
-          Record<Exclude<keyof Entry['props'], keyof LiteralProps<Entry['component']>>, never>
-        >;
+      readonly props: InputsOf<Entry> &
+        Readonly<Record<Exclude<keyof Entry['props'], keyof InputsOf<Entry>>, never>>;
     }
   : Entry;
 
@@ -54,10 +62,10 @@ interface SceneProps {
   readonly maxFPS?: number;
 }
 
-interface PresetOf<TStack extends readonly StackEntry[]> {
+interface PresetOf<TStack extends readonly DocumentEntry[]> {
   readonly name: string;
   readonly props: {
-    readonly [Entry in TStack[number] as Entry['id']]?: LiteralProps<Entry['component']>;
+    readonly [Entry in TStack[number] as Entry['id']]?: InputsOf<Entry>;
   };
 }
 
@@ -173,9 +181,9 @@ type ControlsOfEntry<Id extends string, Props> =
   | ColorControl<Id, ColorPaths<Props> & string>
   | SelectControlsOf<Id, Props>;
 
-type ControlOf<TStack extends readonly StackEntry[]> = TStack[number] extends infer Entry
-  ? Entry extends StackEntry
-    ? ControlsOfEntry<Entry['id'], LiteralProps<Entry['component']>>
+type ControlOf<TStack extends readonly DocumentEntry[]> = TStack[number] extends infer Entry
+  ? Entry extends DocumentEntry
+    ? ControlsOfEntry<Entry['id'], InputsOf<Entry>>
     : never
   : never;
 
@@ -185,7 +193,9 @@ interface CompositionMetadata {
   readonly description: string;
 }
 
-interface CompositionDocument<TStack extends readonly StackEntry[]> extends CompositionMetadata {
+export interface CompositionDocument<
+  TStack extends readonly DocumentEntry[],
+> extends CompositionMetadata {
   readonly stack: TStack & NoInfer<ExactStack<TStack>>;
   readonly scene?: SceneProps;
   readonly defaultPresetName: string;

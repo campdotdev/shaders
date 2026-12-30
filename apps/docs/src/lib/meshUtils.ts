@@ -6,10 +6,13 @@ import type { Node } from 'three/webgpu';
 export function addPlaneMesh(
   shaderContext: ShaderContextValue,
   colorNode: ShaderNodeObject<Node>,
+  alpha: 'opaque' | 'premultiplied' = 'opaque',
 ): () => void {
   const material = new MeshBasicNodeMaterial();
 
   material.colorNode = colorNode;
+  material.transparent = alpha === 'premultiplied';
+  material.premultipliedAlpha = alpha === 'premultiplied';
 
   const mesh = new Mesh(new PlaneGeometry(2, 2), material);
 

@@ -5,11 +5,11 @@ import { useState } from 'react';
 import { ShaderScene } from '@camp-dev/shaders';
 
 import { PREVIEW_FPS } from '@/lib/preview-fps';
-import { COPY_ANNOUNCEMENTS, useClipboardCopy } from '@/lib/use-clipboard-copy';
 import { VisualTestPause } from '@/lib/visualTestHooks';
 
 import { ProbeHeader, Slider } from '../aurora-probe';
 import styles from '../aurora-probe.module.css';
+import { CopySource } from '../copy-source';
 import { Fill } from './candidate';
 import layout from './copy.module.css';
 import { copyReact, highlights, presets, type Settings, tidalStone } from './scene';
@@ -25,7 +25,6 @@ export default function CopyPreview() {
   const [preset, setPreset] = useState<keyof typeof presets>('default');
   const [settings, setSettings] = useState<Settings>(presets.default);
   const [paused, setPaused] = useState(false);
-  const { status, copy } = useClipboardCopy();
   const surface = tidalStone(settings);
   const source = copyReact(surface);
 
@@ -89,18 +88,7 @@ export default function CopyPreview() {
           Reset
         </button>
       </div>
-      <section className={layout.source}>
-        <div className={layout.actions}>
-          <p>These functions require the local preview build of Shaders.</p>
-          <span role="status">{COPY_ANNOUNCEMENTS[status]}</span>
-          <button onClick={() => copy(source)} type="button">
-            Copy React
-          </button>
-        </div>
-        <pre>
-          <code>{source}</code>
-        </pre>
-      </section>
+      <CopySource source={source} />
     </div>
   );
 }

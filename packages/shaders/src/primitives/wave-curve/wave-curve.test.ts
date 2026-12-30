@@ -44,3 +44,13 @@ describe('waves', () => {
     expect(band.remap(8, 1)(vec2(0.25, 0.25)).isNode).toBe(true);
   });
 });
+
+it('samples staggered line heights and a boundary from the same wave', () => {
+  const tide = waves({ frequency: 1, amplitude: 0.2, time: uniform(0) });
+  const position = vec2(0.25, 0.5);
+  const foreground = tide.heightAt(position.x);
+  const background = tide.heightAt(position.x, uniform(0.35));
+
+  expect(foreground.sub(background).isNode).toBe(true);
+  expect(tide.verticalOffset(position).isNode).toBe(true);
+});

@@ -26,14 +26,18 @@ export function waveCurve(
 }
 
 export function waves({ time, ...options }: WaveCurveOptions & { time: TSLNode | number }) {
-  function verticalOffset(position: Position) {
-    const curve = waveCurve(position.x.mul(2).sub(1), time, options);
-    const height = curve.offset().mul(-0.5).add(0.5);
+  function heightAt(x: Position, phaseShift: TSLNode | number = 0) {
+    const curve = waveCurve(x.mul(2).sub(1), time, options);
 
-    return position.y.sub(height);
+    return curve.offset(phaseShift).mul(-0.5).add(0.5);
+  }
+
+  function verticalOffset(position: Position) {
+    return position.y.sub(heightAt(position.x));
   }
 
   return {
+    heightAt,
     verticalOffset,
     below() {
       return normalizedPattern((position) => {

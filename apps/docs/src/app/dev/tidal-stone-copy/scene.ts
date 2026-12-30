@@ -11,7 +11,8 @@ import {
   waveSpeed,
   waveWidth,
 } from '../tidal-stone/settings';
-import { mineralVeins, ridges, type Surface, waves } from './patterns';
+import { waves } from '../waves';
+import { mineralVeins, ridges, type Surface } from './patterns';
 
 const { amplitude, opening, scale, waviness } = tidalDefaults;
 const [base, shadow, midtone, light] = mineral;

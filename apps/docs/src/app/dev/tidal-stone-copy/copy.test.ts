@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { mineralVeins, ridges, waves } from './patterns';
+import { waves } from '../waves';
+import { mineralVeins, ridges } from './patterns';
 import { copyReact, presets, tidalStone } from './scene';
 
 describe('Tidal Stone copy', () => {
