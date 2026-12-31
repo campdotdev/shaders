@@ -1,6 +1,7 @@
 import { printScene } from '@/compositions/generate';
 import { INDENT, printAttribute, printElement, printFlat } from '@/lib/print-jsx';
 
+import type { Illuminated } from '../illuminated-fabric/patterns';
 import type { VoronoiProps } from '../lines/edge/voronoi';
 import type { BandPath } from '../lines/paths';
 import type { RidgeField, RidgeSize } from '../ridges/pattern';
@@ -10,6 +11,7 @@ import type { patternStack } from './editor';
 
 export type PrintableLayer =
   | ReturnType<typeof patternStack>[number]
+  | { component: 'Fill'; props: { color: Illuminated } }
   | { component: 'Voronoi'; props: VoronoiProps };
 
 function waveOf({ component, props }: PrintableLayer) {
@@ -25,6 +27,10 @@ function waveOf({ component, props }: PrintableLayer) {
 
 export function printStack(title: string, stack: readonly PrintableLayer[]) {
   const inputs = stack.map(waveOf);
+  const usesFolds = stack.some(
+    ({ component, props }) =>
+      component === 'Fill' && 'light' in props.color && props.color.pattern.kind === 'folds',
+  );
   const imports = new Set<string>();
   const declarations: string[] = [];
   const names = new Map<object, string>();
@@ -61,7 +67,7 @@ export function printStack(title: string, stack: readonly PrintableLayer[]) {
     return `${waves(path.options, true)}.stagger(${shift}, ${printFlat({ breathing: path.breathing })})`;
   }
 
-  function ridges(field: RidgeField, name = 'folds') {
+  function ridges(field: RidgeField, name = usesFolds ? 'field' : 'folds') {
     imports.add('ridges');
 
     return declare(field, name, `ridges(${printFlat(field.options)})`);
@@ -129,6 +135,22 @@ export function printStack(title: string, stack: readonly PrintableLayer[]) {
     switch (component) {
       case 'Fill': {
         const { color } = props;
+
+        if ('light' in color) {
+          const { pattern, light } = color;
+
+          imports.add(pattern.kind);
+          imports.add(light.kind);
+          const shape = declare(
+            pattern,
+            'pattern',
+            `${pattern.kind}(${printFlat(pattern.options)})`,
+          );
+          const glow = declare(light, 'glow', `${light.kind}(${printFlat(light.options)})`);
+
+          return `${indent}<Fill color={${shape}.illuminate(${glow})} />`;
+        }
+
         let input: string;
 
         if ('field' in color) {

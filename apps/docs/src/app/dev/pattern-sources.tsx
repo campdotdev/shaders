@@ -12,6 +12,8 @@ import { INITIAL } from '@/app/components/dot-field/params';
 import { DotFieldShader } from '../../../../../packages/shaders/src/components/dot-field/shader';
 import { type Pattern } from '../../../../../packages/shaders/src/primitives/pattern/pattern';
 import { ridgeMask } from '../../../../../packages/shaders/src/primitives/pattern/sample';
+import { LightingFill } from './illuminated-fabric/candidate';
+import type { Illuminated } from './illuminated-fabric/patterns';
 import { Fill as PatternFill } from './pattern-fill';
 import type { RidgeColor, RidgeField, RidgeSize } from './ridges/pattern';
 import { MineralFill } from './tidal-stone-copy/candidate';
@@ -44,7 +46,8 @@ function WaveFill({ wave, colors }: WaveColor) {
   return <PatternFill color={sample} />;
 }
 
-export function Fill({ color }: { color: Surface | WaveColor | RidgeColor }) {
+export function Fill({ color }: { color: Surface | WaveColor | RidgeColor | Illuminated }) {
+  if ('light' in color) return <LightingFill color={color} />;
   if ('field' in color) return <MineralFill color={color} />;
 
   return 'ridges' in color ? <RidgeFill {...color} /> : <WaveFill {...color} />;

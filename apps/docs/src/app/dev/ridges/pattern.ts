@@ -3,6 +3,7 @@ import type {
   RidgeField,
   RidgeSize,
 } from '../../../../../../packages/shaders/src/primitives/pattern/inputs';
+import { lighting } from '../illuminated-fabric/patterns';
 
 export type { RidgeColor, RidgeField, RidgeSize };
 
@@ -11,6 +12,7 @@ export function ridgePattern(options: RidgeField['options']) {
 
   return {
     ...field,
+    ...lighting(field),
     palette(colors: RidgeColor['colors']): RidgeColor {
       return { ridges: field, colors };
     },

@@ -1,0 +1,20 @@
+.controls {
+  composes: controls from '../aurora-probe.module.css';
+  align-items: center;
+  grid-template-columns: auto 1fr 1fr;
+}
+
+.patterns {
+  composes: views from '../pattern-probe.module.css';
+}
+
+.patterns button {
+  flex: 1;
+}
+
+@media (max-width: 40rem) {
+  .controls {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+  }
+}
