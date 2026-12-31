@@ -27,15 +27,15 @@ const ridges = layers(ridgeScene(ridgeDefaults));
 const tide = layers(sharedTide(initial));
 const stone = { surface: { color: tidalStone(presets.default) } };
 
-type Settings = typeof ridges | typeof tide | typeof stone | WaveSettings;
+export type GallerySettings = typeof ridges | typeof tide | typeof stone | WaveSettings;
 
-type Controls<T> = T extends Settings
+type Controls<T> = T extends GallerySettings
   ? {
       [K in keyof T & string]: ControlsOfEntry<K, T[K]>;
     }[keyof T & string]
   : never;
 
-interface PatternDocument<T extends Settings = Settings> {
+interface PatternDocument<T extends GallerySettings = GallerySettings> {
   slug: string;
   title: string;
   defaultPresetName: string;
@@ -214,10 +214,13 @@ export function createEditor(document: PatternDocument) {
 type Layer =
   | { component: 'Lines'; props: WaveSettings['bands'] }
   | { component: 'Bloom'; props: WaveSettings['bloom'] }
-  | { component: 'Fill'; props: { color: Exclude<Settings, WaveSettings>['surface']['color'] } }
+  | {
+      component: 'Fill';
+      props: { color: Exclude<GallerySettings, WaveSettings>['surface']['color'] };
+    }
   | { component: 'DotField'; props: typeof ridges.dots | typeof tide.dots };
 
-export function patternStack(settings: Settings, paused = false): Layer[] {
+export function patternStack(settings: GallerySettings, paused = false): Layer[] {
   if ('bands' in settings) return activeStack(settings, paused);
 
   const state = paused ? structuredClone(settings) : settings;
