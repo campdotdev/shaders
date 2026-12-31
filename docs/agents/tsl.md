@@ -12,7 +12,32 @@ Read this before you write or change TSL, uniforms, materials, shader hooks, the
 
 Implement a spec that adds or rebuilds a shader one ticket at a time, in a session with the author, so every phase stops at its gate. When using `implement`, wait for the author at each gate.
 
-Every component folder holds at least two files. `components/<name>/<name>.tsx` is the wrapper, which holds props, uniforms, and mesh lifecycle in about 80 lines. `components/<name>/shader.tsx` holds the TSL shader function. Some folders add helper modules and their tests beside the pair, such as `decay.ts` and `stroke.ts` in `cursor-ripple` and `marks.ts` in `dot-field`.
+Every component folder holds at least two files. `components/<name>/<name>.tsx` is the wrapper, which holds the public props and their defaults. `components/<name>/shader.tsx` holds the TSL, and usually the uniforms. Some folders add helper modules and their tests beside the pair, such as `decay.ts` and `stroke.ts` in `cursor-ripple` and `marks.ts` in `dot-field`.
+
+## Mount a Source
+
+A Source mounts through `useSourceMount`, an internal hook in `react/hooks/use-source-mount/`. The hook owns the material, the full-screen plane, adding and removing the plane in the scene, disposal, the Idle vote, and the repaint after each build and on unmount. LinearGradient is the model. The other Sources still mount by hand and move over ticket by ticket under SHA-189.
+
+The hook takes one options object:
+
+- `build` returns what the Source draws. It runs only inside a scene and receives the scene's shader context.
+- `bakedKey` is a string that names every prop compiled into the shader as a literal, such as `colorStopsKey(stops)`, the color space, and the hue interpolation.
+- `speeds` lists the Source's speed dials. The Source votes idle only when every one is a literal 0. A signal counts as moving even while it reads 0. Pass `'always'` for a Source that moves with no speed dial.
+- `alpha` is `'opaque'`, `'straight'`, or `'premultiplied'`, and defaults to `'opaque'`. Give each Source one fixed value, because a change to `alpha` alone doesn't rebuild.
+
+`build` returns one of three results:
+
+- A color node, for most Sources.
+- `{ colorNode, dispose }`, for a Source that creates its own render passes. The hook calls `dispose` once for each build, on the rebuild or unmount that replaces it.
+- `null`, for a Source that can't draw. The hook adds no mesh.
+
+### The baked-key gotcha: name everything `build` reads
+
+The hook rebuilds when `bakedKey` or the scene changes, and at no other time. Everything `build` reads must be named in `bakedKey` or reach the shader through a stable uniform. A prop that does neither leaves the old material on screen. `useAnimatableUniform`, `useAnimatablePoint`, and `useAnimatableSpeed` create their uniform once and never replace it, so `build` can read their uniforms safely.
+
+### Test a Source on a real scene
+
+`createTestScene` in `react/test-scene.tsx` gives a test a real three `Scene` and a real `FrameScheduler`, with a stub renderer and a frame queue you step by hand. For Strict Mode, pass `reactStrictMode: true` to `render` or `renderHook`. React skips the double mount when `<StrictMode>` sits inside the wrapper component, so the test would pass without checking anything.
 
 ## Keep the material stable
 
@@ -32,7 +57,7 @@ The rebuild on a new `build` reference is deliberate, and a test asserts it. Mem
 
 ### The bare-uniform-write gotcha: a bare uniform write repaints nothing
 
-The scene renders on demand. Once every component votes static, the frame loop parks after one flush, and a value written straight into `uniform.value` waits on the GPU until something else asks for a frame. After any raw write, including `Vector2.set` on a vec uniform, call `scheduler.requestRender()`. `useAnimatableUniform` already calls it after each write. An Effect's registration rebuilds the output material and has the same problem, so `useSceneRegistration` calls it each time an Effect registers or unregisters.
+The scene renders on demand. Once every component votes static, the frame loop parks after one flush, and a value written straight into `uniform.value` waits on the GPU until something else asks for a frame. After any raw write, including `Vector2.set` on a vec uniform, call `scheduler.requestRender()`. `useAnimatableUniform` already calls it after each write. An Effect's registration rebuilds the output material and has the same problem, so `useSceneRegistration` calls it each time an Effect registers or unregisters. `useSourceMount` does the same each time a Source builds or unmounts.
 
 For the aspect ratio, use `useAspectUniform`. It exists because twelve components wired `useResize` to an aspect uniform by hand without the call. Back then, `useResize` returned a stub on a component's first effect pass and filled in one render later, after the flush frame, so on a static scene such as the Components banner the 12:1 canvas rendered at the 16:9 fallback until a resize. `useResize` now hands over the scene's own size signal on the first render, and a visible scene redraws straight after each resize; a hidden or off-screen one draws at the new size when it resumes. A pixel-density change from a zoom or a display move takes the same path: the renderer takes up the new ratio, the signal updates, and the scene redraws.
 
