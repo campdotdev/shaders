@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
 import { useAnimatableUniform, useStaticSceneHint } from '@camp-dev/shaders';
-import { cos, float, fwidth, screenSize, sin, smoothstep, vec2 } from 'three/tsl';
+import { float, fwidth, screenSize, sin, smoothstep, vec2 } from 'three/tsl';
 
 import type {
   Position,
@@ -14,6 +14,7 @@ import {
 import { ridges } from '../../../../../../packages/shaders/src/primitives/ridges/ridges';
 import { Fill } from '../pattern-fill';
 import { usePatternTime } from '../use-pattern-time';
+import { foldAt, foldFlow } from './folds';
 import { illuminate } from './illuminate';
 import { foldDefaults, glowDefaults, type Illuminated } from './patterns';
 
@@ -71,30 +72,15 @@ export function LightingFill({
       const x = point.x.sub(0.5).mul(screenSize.x.div(screenSize.y));
       const y = point.y.sub(0.5);
       const t = time.mul(0.165);
-      const flow = (u: Position, v: Position) => {
-        const along = u.add(v.mul(bias));
-        const across = v.sub(u.mul(bias));
-        const pull = cos(across.mul(4.7).sub(u.mul(1.6)).add(t.mul(0.71)));
-
-        return { along, across, pull };
-      };
       const foldsAt = (dx: number, dy: number) => {
-        const u = x.add(dx);
-        const v = y.add(dy);
-        const { along, across, pull } = flow(u, v);
-        const sweep = sin(along.mul(2.6).add(t).add(v.mul(1.5)));
-        const drape = across
-          .add(sweep.mul(0.18).add(pull.mul(0.123)).mul(fullness))
-          .add(u.mul(v).mul(0.29));
-        const phase = drape
-          .mul(density)
-          .mul(Math.PI * 2)
-          .add(sin(drape.mul(8).sub(along).sub(t)).mul(0.85));
-        const twist = cos(along.mul(3.7).add(v.mul(2.1)).sub(t));
-        const crest = sin(phase.add(twist.mul(cos(phase)).mul(0.57))).mul(0.22);
-        const pleat = sin(phase.mul(2.1).add(along.mul(2.4)).add(t)).mul(0.046);
-        const depth = crest.add(pleat).add(pull.mul(0.105)).add(0.5).toVar();
-
+        const { depth, across, along, drape, pleat, crest } = foldAt(
+          x.add(dx),
+          y.add(dy),
+          t,
+          bias,
+          density,
+          fullness,
+        );
         const warp = thread(across.add(drape).mul(455).add(pleat.mul(19)));
         const weft = thread(along.mul(695).add(crest.mul(28)));
         const threads = warp.add(weft.mul(0.85)).add(warp.mul(weft).mul(0.54)).mul(weave).add(1);
@@ -112,7 +98,7 @@ export function LightingFill({
         });
       };
       const sampleAt = fabric ? foldsAt : ridgeSurface();
-      const { along, pull } = flow(x, y);
+      const { along, pull } = foldFlow(x, y, bias, t);
       const pool = sin(along.mul(3.4).add(pull).sub(t.mul(1.8)))
         .mul(0.31)
         .add(0.69);

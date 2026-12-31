@@ -27,7 +27,23 @@ export function depthGlow(options: DepthGlowOptions = {}) {
   return { kind: 'depthGlow', options } as const;
 }
 
-type DepthPattern = RidgeField | { kind: 'folds'; options: FoldOptions };
+export interface FoldField {
+  kind: 'folds';
+  options: FoldOptions;
+}
+
+export interface FoldColor {
+  folds: FoldField;
+  colors: readonly [string, string, ...string[]];
+}
+
+export interface FoldSize {
+  folds: FoldField;
+  min: number;
+  max: number;
+}
+
+type DepthPattern = RidgeField | FoldField;
 
 export interface Illuminated {
   pattern: DepthPattern;
@@ -43,5 +59,15 @@ export function lighting(pattern: DepthPattern) {
 }
 
 export function folds(options: FoldOptions = {}) {
-  return lighting({ kind: 'folds', options });
+  const field: FoldField = { kind: 'folds', options };
+
+  return {
+    ...lighting(field),
+    palette(colors: FoldColor['colors']): FoldColor {
+      return { folds: field, colors };
+    },
+    remap(min: number, max: number): FoldSize {
+      return { folds: field, min, max };
+    },
+  };
 }

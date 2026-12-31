@@ -12,8 +12,9 @@ import { INITIAL } from '@/app/components/dot-field/params';
 import { DotFieldShader } from '../../../../../packages/shaders/src/components/dot-field/shader';
 import { type Pattern } from '../../../../../packages/shaders/src/primitives/pattern/pattern';
 import { ridgeMask } from '../../../../../packages/shaders/src/primitives/pattern/sample';
+import { FoldDots } from './halftone-fabric/dots';
 import { LightingFill } from './illuminated-fabric/candidate';
-import type { Illuminated } from './illuminated-fabric/patterns';
+import type { FoldColor, FoldSize, Illuminated } from './illuminated-fabric/patterns';
 import { Fill as PatternFill } from './pattern-fill';
 import type { RidgeColor, RidgeField, RidgeSize } from './ridges/pattern';
 import { MineralFill } from './tidal-stone-copy/candidate';
@@ -55,10 +56,15 @@ export function Fill({ color }: { color: Surface | WaveColor | RidgeColor | Illu
 
 type MarkProps = Omit<BaseProps, 'dotSize'>;
 
-export type DotFieldProps = MarkProps &
+export type DotFieldProps = Omit<MarkProps, 'color'> &
   (
-    | { size?: never; dotSize?: BaseProps['dotSize'] }
-    | { size: WaveWidth | RidgeSize | NonNullable<BaseProps['dotSize']>; dotSize?: never }
+    | { size?: never; dotSize?: BaseProps['dotSize']; color?: string | FoldColor }
+    | { size: WaveWidth | RidgeSize; dotSize?: never; color?: string }
+    | {
+        size: FoldSize | NonNullable<BaseProps['dotSize']>;
+        dotSize?: never;
+        color?: string | FoldColor;
+      }
   );
 
 function PatternDots({
@@ -88,11 +94,20 @@ function RidgeDots(props: MarkProps & { size: RidgeSize }) {
   return <PatternDots {...props} pattern={pattern} />;
 }
 
-export function DotField({ size, dotSize, ...props }: DotFieldProps) {
+export function DotField({ size, dotSize, color, ...props }: DotFieldProps) {
   if (typeof size === 'object') {
-    if ('wave' in size) return <WaveDots {...props} size={size} />;
-    if ('ridges' in size) return <RidgeDots {...props} size={size} />;
+    if ('folds' in size)
+      return <FoldDots {...props} color={color} field={size.folds} size={size} />;
+
+    const literal = typeof color === 'string' ? color : INITIAL.color;
+
+    if ('wave' in size) return <WaveDots {...props} color={literal} size={size} />;
+    if ('ridges' in size) return <RidgeDots {...props} color={literal} size={size} />;
   }
 
-  return <RegularDots {...props} dotSize={size ?? dotSize} />;
+  if (typeof color === 'object') {
+    return <FoldDots {...props} color={color} field={color.folds} size={size ?? dotSize} />;
+  }
+
+  return <RegularDots {...props} color={color} dotSize={size ?? dotSize} />;
 }

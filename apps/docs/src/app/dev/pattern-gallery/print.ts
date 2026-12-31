@@ -1,7 +1,7 @@
 import { printScene } from '@/compositions/generate';
 import { INDENT, printAttribute, printElement, printFlat } from '@/lib/print-jsx';
 
-import type { Illuminated } from '../illuminated-fabric/patterns';
+import type { FoldColor, FoldField, FoldSize, Illuminated } from '../illuminated-fabric/patterns';
 import type { VoronoiProps } from '../lines/edge/voronoi';
 import type { BandPath } from '../lines/paths';
 import type { RidgeField, RidgeSize } from '../ridges/pattern';
@@ -12,11 +12,16 @@ import type { patternStack } from './editor';
 export type PrintableLayer =
   | ReturnType<typeof patternStack>[number]
   | { component: 'Fill'; props: { color: Illuminated } }
+  | {
+      component: 'DotField';
+      props: { size: FoldSize | number; color: FoldColor | string; spacing: number };
+    }
   | { component: 'Voronoi'; props: VoronoiProps };
 
 function waveOf({ component, props }: PrintableLayer) {
   if (component === 'Lines' && props.path.kind === 'waves') return props.path.options;
-  if (component === 'DotField' && 'wave' in props.size) return props.size.wave;
+  if (component === 'DotField' && typeof props.size === 'object' && 'wave' in props.size)
+    return props.size.wave;
   if (component === 'Fill') {
     if ('wave' in props.color) return props.color.wave;
     if ('field' in props.color) return props.color.options.width.wave;
@@ -29,7 +34,10 @@ export function printStack(title: string, stack: readonly PrintableLayer[]) {
   const inputs = stack.map(waveOf);
   const usesFolds = stack.some(
     ({ component, props }) =>
-      component === 'Fill' && 'light' in props.color && props.color.pattern.kind === 'folds',
+      (component === 'Fill' && 'light' in props.color && props.color.pattern.kind === 'folds') ||
+      (component === 'DotField' &&
+        (typeof props.color === 'object' ||
+          (typeof props.size === 'object' && 'folds' in props.size))),
   );
   const imports = new Set<string>();
   const declarations: string[] = [];
@@ -73,7 +81,27 @@ export function printStack(title: string, stack: readonly PrintableLayer[]) {
     return declare(field, name, `ridges(${printFlat(field.options)})`);
   }
 
-  function remap(size: WaveWidth | RidgeSize, band?: string) {
+  function fabric(field: FoldField) {
+    imports.add('folds');
+
+    return declare(field, 'fabric', `folds(${printFlat(field.options)})`);
+  }
+
+  function ink(color: FoldColor | string) {
+    if (typeof color === 'string') return printAttribute('color', color);
+    const name = declare(
+      color,
+      'ink',
+      `${fabric(color.folds)}.palette(${printFlat(color.colors)})`,
+    );
+
+    return `color={${name}}`;
+  }
+
+  function remap(size: WaveWidth | RidgeSize | FoldSize, band?: string) {
+    if ('folds' in size)
+      return `${fabric(size.folds)}.remap(${printFlat(size.min)}, ${printFlat(size.max)})`;
+
     const input =
       band ??
       ('wave' in size
@@ -164,9 +192,11 @@ export function printStack(title: string, stack: readonly PrintableLayer[]) {
       }
       case 'DotField': {
         const { color, spacing, size } = props;
-        const name = declare(size, 'size', remap(size));
+        const colorProp = ink(color);
+        const name =
+          typeof size === 'number' ? printFlat(size) : declare(size, 'size', remap(size));
 
-        return `${indent}<DotField ${printAttribute('color', color)} ${printAttribute('spacing', spacing)} size={${name}} />`;
+        return `${indent}<DotField ${colorProp} ${printAttribute('spacing', spacing)} size={${name}} />`;
       }
       case 'Voronoi':
       case 'Lines':

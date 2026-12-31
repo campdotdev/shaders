@@ -62,13 +62,13 @@ import { type DotShape, resolveMarkEntries } from './marks.js';
 
 export type { DotShape } from './marks.js';
 
-type SizeAtPosition = (position: ShaderNodeObject<Node>) => TSLNode;
+type SampleAtPosition = (position: ShaderNodeObject<Node>) => TSLNode;
 
 export interface DotFieldShaderProps {
   shape: DotShape | readonly DotShape[];
   spacing: AnimatableProp<number>;
-  dotSize: AnimatableProp<number> | SizeAtPosition;
-  color: string;
+  dotSize: AnimatableProp<number> | SampleAtPosition;
+  color: string | SampleAtPosition;
   speed: AnimatableProp<number>;
   amplitude: AnimatableProp<number>;
   wavelength: AnimatableProp<number>;
@@ -88,14 +88,14 @@ interface DotFieldMaterialInputs {
   atlasNode: ShaderNodeObject<TextureNode>;
   spacingUniform: TSLNode;
   dprUniform: TSLNode;
-  dotSize: TSLNode | SizeAtPosition;
+  dotSize: TSLNode | SampleAtPosition;
   phaseUniform: TSLNode;
   amplitudeUniform: TSLNode;
   wavelengthUniform: TSLNode;
   decayUniform: TSLNode;
   centerUniform: TSLNode;
   resUniform: TSLNode;
-  color: readonly [number, number, number];
+  color: readonly [number, number, number] | SampleAtPosition;
 }
 
 function buildDotFieldMaterial({
@@ -113,8 +113,6 @@ function buildDotFieldMaterial({
   resUniform,
   color,
 }: DotFieldMaterialInputs): MeshBasicNodeMaterial {
-  const [redChannel, greenChannel, blueChannel] = color;
-
   const cellCoord = uv().sub(0.5).mul(resUniform).div(spacingUniform);
   const cellIndex = round(cellCoord);
   const cellLocal = cellCoord.sub(cellIndex);
@@ -137,10 +135,9 @@ function buildDotFieldMaterial({
   const offset = dirFromCenter.mul(wave).mul(amplitudeUniform).mul(falloff);
   const displacedLocal = displace(cellLocal, offset.mul(-1));
 
-  const diameter =
-    typeof dotSize === 'function'
-      ? dotSize(cellIndex.mul(spacingUniform).div(resUniform).add(0.5))
-      : dotSize;
+  const center = cellIndex.mul(spacingUniform).div(resUniform).add(0.5);
+  const diameter = typeof dotSize === 'function' ? dotSize(center) : dotSize;
+  const ink = typeof color === 'function' ? color(center) : vec3(...color);
   const zeroScalar = vec2(0).x;
   const halfSize = zeroScalar.add(diameter).div(zeroScalar.add(spacingUniform).mul(2));
 
@@ -190,7 +187,7 @@ function buildDotFieldMaterial({
   const material = new MeshBasicNodeMaterial();
 
   material.transparent = true;
-  material.colorNode = vec4(vec3(redChannel, greenChannel, blueChannel), dotMask);
+  material.colorNode = vec4(ink, dotMask);
 
   return material;
 }
@@ -328,7 +325,10 @@ export function DotFieldShader({
   const wavelengthUniform = useAnimatableUniform<number>(wavelength);
   const decayUniform = useAnimatableUniform<number>(decay);
 
-  const parsedColor = useMemo(() => parseColor(color), [color]);
+  const parsedColor = useMemo(
+    () => (typeof color === 'string' ? parseColor(color) : color),
+    [color],
+  );
 
   const centerUniform = useAnimatablePoint(center, { screenOrigin: true });
 
