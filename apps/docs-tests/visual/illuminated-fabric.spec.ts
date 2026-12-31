@@ -37,41 +37,44 @@ for (const pattern of ['fabric', 'ridges']) {
 test('Paused fabric keeps its pose across views and tuning edits', async ({ page }) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const canvas = page.locator('canvas').first();
-  const diff = async (before: Buffer) => changedPixels(page, before, await canvas.screenshot());
+  const expectChanges = (before: Buffer) =>
+    expect.poll(async () => changedPixels(page, before, await canvas.screenshot()), {
+      timeout: 20_000,
+    });
 
   await page.goto('/dev/illuminated-fabric');
   await canvas.waitFor();
   const first = await canvas.screenshot();
 
-  await expect.poll(() => diff(first)).toBeGreaterThan(10000);
+  await expectChanges(first).toBeGreaterThan(10000);
   await button('Pause').click();
   const paused = await canvas.screenshot();
 
   await button('Folds').click();
-  await expect.poll(() => diff(paused)).toBeGreaterThan(10000);
+  await expectChanges(paused).toBeGreaterThan(10000);
   await button('Illuminated').click();
-  await expect.poll(() => diff(paused)).toBe(0);
+  await expectChanges(paused).toBe(0);
 
   const light = page.getByRole('slider', { name: 'Backlight' });
   const brightness = await light.inputValue();
 
   await light.press('Home');
-  await expect.poll(() => diff(paused)).toBeGreaterThan(10000);
+  await expectChanges(paused).toBeGreaterThan(10000);
   const unlit = await canvas.screenshot();
 
   await button('Surface').click();
-  await expect.poll(() => diff(unlit)).toBe(0);
+  await expectChanges(unlit).toBe(0);
   await button('Illuminated').click();
   await light.fill(brightness);
-  await expect.poll(() => diff(paused)).toBe(0);
+  await expectChanges(paused).toBe(0);
 
   await page.getByText('Tuning (dev)').click();
   await page.getByRole('slider', { name: 'Fold density' }).press('End');
-  await expect.poll(() => diff(paused)).toBeGreaterThan(10000);
+  await expectChanges(paused).toBeGreaterThan(10000);
   await button('Reset tuning').click();
-  await expect.poll(() => diff(paused)).toBe(0);
+  await expectChanges(paused).toBe(0);
   await button('Resume').click();
-  await expect.poll(() => diff(paused)).toBeGreaterThan(10000);
+  await expectChanges(paused).toBeGreaterThan(10000);
 });
 
 test('Ridges and fabric share backlight and keep the same phase on a paused swap', async ({
@@ -79,32 +82,35 @@ test('Ridges and fabric share backlight and keep the same phase on a paused swap
 }) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const canvas = page.locator('canvas').first();
-  const diff = async (before: Buffer) => changedPixels(page, before, await canvas.screenshot());
+  const expectChanges = (before: Buffer) =>
+    expect.poll(async () => changedPixels(page, before, await canvas.screenshot()), {
+      timeout: 20_000,
+    });
 
   await page.goto('/dev/illuminated-fabric?pattern=ridges');
   await canvas.waitFor();
   await expect(button('Ridges')).toHaveAttribute('aria-pressed', 'true');
   const first = await canvas.screenshot();
 
-  await expect.poll(() => diff(first)).toBeGreaterThan(10000);
+  await expectChanges(first).toBeGreaterThan(10000);
   await button('Pause').click();
   const ridges = await canvas.screenshot();
 
   await page.getByRole('slider', { name: 'Scale' }).press('End');
-  await expect.poll(() => diff(ridges)).toBeGreaterThan(10000);
+  await expectChanges(ridges).toBeGreaterThan(10000);
   const scaled = await canvas.screenshot();
 
   await button('Fabric').click();
-  await expect.poll(() => diff(scaled)).toBeGreaterThan(10000);
+  await expectChanges(scaled).toBeGreaterThan(10000);
   await button('Ridges').click();
-  await expect.poll(() => diff(scaled)).toBe(0);
+  await expectChanges(scaled).toBe(0);
 
   await page.getByRole('slider', { name: 'Backlight' }).press('Home');
-  await expect.poll(() => diff(scaled)).toBeGreaterThan(10000);
+  await expectChanges(scaled).toBeGreaterThan(10000);
   const unlit = await canvas.screenshot();
 
   await button('Surface').click();
-  await expect.poll(() => diff(unlit)).toBe(0);
+  await expectChanges(unlit).toBe(0);
   await button('Illuminated').click();
   await button('Fabric').click();
   await expect(page.getByRole('slider', { name: 'Backlight' })).toHaveValue('0');

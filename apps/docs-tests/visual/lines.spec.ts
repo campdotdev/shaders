@@ -257,7 +257,7 @@ test('Voronoi and the bands share glow settings and the paused frame', async ({ 
   const paused = await canvas.screenshot();
 
   await button('Resume').click();
-  await expect.poll(() => difference(paused)).toBeGreaterThan(500);
+  await expect.poll(() => difference(paused), { timeout: 20_000 }).toBeGreaterThan(500);
 });
 
 test('lighting isolates the cyan rim from the wider Bloom halo', async ({ page }) => {

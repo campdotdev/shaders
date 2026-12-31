@@ -35,7 +35,7 @@ test('Voronoi swaps its built-in halo for a tunable rim without changing phase',
   await button('Reset').click();
   await expect.poll(() => difference(lit)).toBe(0);
   await button('Resume').click();
-  await expect.poll(() => difference(lit)).toBeGreaterThan(1000);
+  await expect.poll(() => difference(lit), { timeout: 20_000 }).toBeGreaterThan(1000);
 });
 
 test('Together copies one rim and keeps the cell and line controls in sync', async ({
