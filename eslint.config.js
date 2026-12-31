@@ -173,6 +173,7 @@ export default defineConfig([
       'apps/*/src/**/*.test.{ts,tsx}',
       'apps/docs-tests/**/*.{ts,tsx}',
       'packages/*/src/**/test-setup.ts',
+      'packages/*/src/**/test-scene.tsx',
     ],
     rules: {
       '@typescript-eslint/no-unnecessary-condition': 'off',
