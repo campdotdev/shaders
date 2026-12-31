@@ -93,3 +93,21 @@ test('Ridges keeps the phase when dots rejoin and paused scale edits reset', asy
   await button('Resume').click();
   await expect.poll(() => diff(paused)).toBeGreaterThan(10000);
 });
+
+test('zero diameter leaves the ridge fill unchanged at pixel-aligned dot centers', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1001, height: 720 });
+  await page.goto('/dev/ridges?view=fill&visualTest=1');
+  await waitForShader(page);
+  const canvas = page.locator('canvas').first();
+  const fill = await canvas.screenshot();
+  const difference = async () => changedPixels(page, fill, await canvas.screenshot());
+
+  await page.getByRole('button', { name: 'Together' }).click();
+  await expect.poll(difference).toBeGreaterThan(1000);
+  await page.getByRole('slider', { name: 'Valley size' }).press('Home');
+  await page.getByRole('slider', { name: 'Peak size' }).press('Home');
+  await expect(page.locator('pre code')).toContainText('folds.remap(0, 0)');
+  await expect.poll(difference).toBe(0);
+});

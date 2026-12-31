@@ -187,7 +187,7 @@ function buildDotFieldMaterial({
   const material = new MeshBasicNodeMaterial();
 
   material.transparent = true;
-  material.colorNode = vec4(ink, dotMask);
+  material.colorNode = vec4(ink, step(halfSize, 0).oneMinus().mul(dotMask));
 
   return material;
 }
