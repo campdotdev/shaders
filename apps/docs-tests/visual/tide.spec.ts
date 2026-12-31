@@ -37,6 +37,22 @@ test('the largest dots follow the fill boundary through half a cycle', async ({ 
   }
 });
 
+test('the fill boundary travels to the right', async ({ page }) => {
+  await page.goto(`/dev/tide?view=fill&visualTest=1&phaseTime=${Math.PI / 2}`);
+  await waitForShader(page);
+
+  const { width, height, rgb } = await readCanvasPixels(page);
+  const boundaryAt = (column: number) => {
+    const x = Math.round(width * column);
+    const rows = Array.from({ length: height }, (_, y) => rgb(x, y)[2]);
+
+    return rows.findIndex((blue) => blue > 150) / height;
+  };
+
+  expect(Math.abs(boundaryAt(0.5) - 0.4)).toBeLessThan(0.02);
+  expect(Math.abs(boundaryAt(0.75) - 0.5)).toBeLessThan(0.02);
+});
+
 test('a late consumer joins the paused wave and edits redraw both sources', async ({ page }) => {
   await page.goto('/dev/tide');
   const canvas = page.locator('canvas').first();

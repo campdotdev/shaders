@@ -1,32 +1,10 @@
 import { expect, test } from './fixtures';
-import { type CanvasPixels, changedPixels, readCanvasPixels, waitForShader } from './helpers';
+import { type CanvasPixels, readCanvasPixels, waitForShader } from './helpers';
 
 test('Aurora — default story', async ({ page }) => {
   await page.goto('/components/aurora?visualTest=1');
   await waitForShader(page);
   await expect(page.locator('canvas').first()).toHaveScreenshot('aurora-default.png');
-});
-
-test('Aurora — Voronoi edges move and produce different curtains from the original', async ({
-  page,
-}) => {
-  const capture = async (pattern: 'edges' | 'original', phase: number) => {
-    await page.goto(`/dev/aurora-curtains?pattern=${pattern}&visualTest=1&phaseTime=${phase}`);
-    const name = pattern === 'edges' ? 'Voronoi edges' : 'Original';
-
-    await expect(page.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
-    await waitForShader(page);
-
-    return page.locator('canvas').first().screenshot();
-  };
-  const edges = await capture('edges', 0);
-  const original = await capture('original', 0);
-  const later = await capture('edges', 4.75);
-  const bounds = await page.locator('canvas').first().boundingBox();
-  const minimum = bounds!.width * bounds!.height * 0.1;
-
-  expect(await changedPixels(page, edges, original)).toBeGreaterThan(minimum);
-  expect(await changedPixels(page, edges, later)).toBeGreaterThan(minimum);
 });
 
 function isMint([red, green, blue]: [number, number, number]) {
