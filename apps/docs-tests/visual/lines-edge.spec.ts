@@ -63,3 +63,19 @@ test('Together copies one rim and keeps the cell and line controls in sync', asy
   await page.getByRole('button', { name: 'Reset' }).click();
   await expect.poll(difference).toBe(0);
 });
+
+test('paused Lines clear the cells when leaving Together', async ({ page }) => {
+  await page.goto('/dev/lines/edge?view=lines');
+  const canvas = page.locator('canvas').first();
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+
+  await expect(canvas).toBeVisible();
+  await button('Pause').click();
+  const bare = await canvas.screenshot();
+  const difference = async () => changedPixels(page, bare, await canvas.screenshot());
+
+  await button('Together').click();
+  await expect.poll(difference).toBeGreaterThan(1000);
+  await button('Lines').click();
+  await expect.poll(difference).toBe(0);
+});

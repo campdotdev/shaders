@@ -179,6 +179,7 @@ export function VoronoiShader({
 
       return () => {
         shaderContext.scene.remove(mesh);
+        shaderContext.scheduler.requestRender();
         try {
           material.dispose();
         } catch {}

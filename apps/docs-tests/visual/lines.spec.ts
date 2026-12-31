@@ -315,3 +315,19 @@ test('lighting switches back to the same paused frame after Bloom and the origin
     await expect.poll(difference).toBe(0);
   }
 });
+
+test('paused bands clear the background when it is removed', async ({ page }) => {
+  await page.goto('/dev/lines');
+  const canvas = page.locator('canvas').first();
+  const background = page.getByRole('checkbox', { name: 'Background' });
+
+  await expect(canvas).toBeVisible();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  const bare = await canvas.screenshot();
+  const difference = async () => changedPixels(page, bare, await canvas.screenshot());
+
+  await background.check();
+  await expect.poll(difference).toBeGreaterThan(1000);
+  await background.uncheck();
+  await expect.poll(difference).toBe(0);
+});
