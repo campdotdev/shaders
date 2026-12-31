@@ -1,3 +1,6 @@
+import type { DotFieldProps } from '@camp-dev/shaders';
+
+import type { LiteralPropsOf } from '@/compositions/define';
 import { printScene } from '@/compositions/generate';
 import { INDENT, printAttribute, printElement, printFlat } from '@/lib/print-jsx';
 
@@ -9,13 +12,17 @@ import type { Surface } from '../tidal-stone-copy/patterns';
 import type { WaveOptions, WaveWidth } from '../waves';
 import type { patternStack } from './editor';
 
+type PreviewLayer = ReturnType<typeof patternStack>[number];
+type PrintableDots = Omit<LiteralPropsOf<DotFieldProps>, 'color' | 'dotSize' | 'spacing'> &
+  (
+    | Extract<PreviewLayer, { component: 'DotField' }>['props']
+    | { size: FoldSize | number; color: FoldColor | string; spacing: number }
+  );
+
 export type PrintableLayer =
-  | ReturnType<typeof patternStack>[number]
+  | Exclude<PreviewLayer, { component: 'DotField' }>
   | { component: 'Fill'; props: { color: Illuminated } }
-  | {
-      component: 'DotField';
-      props: { size: FoldSize | number; color: FoldColor | string; spacing: number };
-    }
+  | { component: 'DotField'; props: PrintableDots }
   | { component: 'Voronoi'; props: VoronoiProps };
 
 function waveOf({ component, props }: PrintableLayer) {
@@ -130,6 +137,17 @@ export function printStack(title: string, stack: readonly PrintableLayer[]) {
     ].join('\n');
   }
 
+  function printDots({ color, size, ...style }: PrintableDots) {
+    const attributes = [ink(color)];
+
+    for (const [key, value] of Object.entries<unknown>(style)) {
+      if (value !== undefined) attributes.push(printAttribute(key, value));
+    }
+    const name = typeof size === 'number' ? printFlat(size) : declare(size, 'size', remap(size));
+
+    return `${indent}<DotField ${attributes.join(' ')} size={${name}} />`;
+  }
+
   function edgedSource({
     component,
     props,
@@ -190,14 +208,8 @@ export function printStack(title: string, stack: readonly PrintableLayer[]) {
 
         return `${indent}<Fill color={${name}} />`;
       }
-      case 'DotField': {
-        const { color, spacing, size } = props;
-        const colorProp = ink(color);
-        const name =
-          typeof size === 'number' ? printFlat(size) : declare(size, 'size', remap(size));
-
-        return `${indent}<DotField ${colorProp} ${printAttribute('spacing', spacing)} size={${name}} />`;
-      }
+      case 'DotField':
+        return printDots(props);
       case 'Voronoi':
       case 'Lines':
         return edgedSource(layer);

@@ -44,3 +44,24 @@ it('keeps Lines on the same wave as Fill and Dot Field through cloning and copyi
   expect(source).toContain('<Lines');
   expect(printField(scene, 'together')).not.toContain('<Lines');
 });
+
+it('copies the shape and motion overrides alongside the mapped diameter', () => {
+  const scene = sharedTide(initial);
+  const dots = {
+    ...scene.dots,
+    shape: 'cross',
+    amplitude: 0.2,
+    speed: 0,
+    center: [0.25, 0.75],
+    decay: undefined,
+  } as const;
+  const source = printField({ ...scene, dots }, 'together');
+
+  expect(source).toContain('shape="cross"');
+  expect(source).toContain('amplitude={0.2}');
+  expect(source).toContain('speed={0}');
+  expect(source).toContain('center={[0.25, 0.75]}');
+  expect(source).not.toContain('decay=');
+  expect(source.match(/waves\(/g)).toHaveLength(1);
+  expect(source.match(/size=\{size\}/g)).toHaveLength(1);
+});
