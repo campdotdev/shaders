@@ -1,4 +1,4 @@
-import { type PrintableLayer, printStack } from '../../pattern-gallery/print';
+import { type PrintableEntry, printStack } from '../../pattern-gallery/print';
 import type { VoronoiProps } from '../edge/voronoi';
 import { pausedPath } from '../paths';
 import { composition, type WaveSettings } from './composition';
@@ -39,7 +39,7 @@ interface EdgeScene {
 export function printLines(settings: WaveSettings | EdgeScene) {
   if ('bloom' in settings) return printStack(composition.title, activeStack(settings));
 
-  const stack: PrintableLayer[] = [];
+  const stack: PrintableEntry[] = [];
 
   if (settings.cells) stack.push({ component: 'Voronoi', props: settings.cells });
   if (settings.bands) stack.push({ component: 'Lines', props: settings.bands });

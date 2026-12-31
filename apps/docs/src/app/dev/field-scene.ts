@@ -1,4 +1,4 @@
-import { type PrintableLayer, printStack } from './pattern-gallery/print';
+import { type PrintableEntry, printStack } from './pattern-gallery/print';
 import type { ridgeScene } from './ridges/scene';
 import type { sharedTide } from './tide/scene';
 
@@ -20,7 +20,7 @@ export function fieldViews(scene: FieldScene) {
 
 export function fieldStack(scene: FieldScene, view: FieldView) {
   const { color, dots } = scene;
-  const stack: Array<Extract<PrintableLayer, { component: 'Lines' | 'Fill' | 'DotField' }>> = [];
+  const stack: Array<Extract<PrintableEntry, { component: 'Lines' | 'Fill' | 'DotField' }>> = [];
 
   if (view !== 'dots') stack.push({ component: 'Fill', props: { color } });
   if (view !== 'fill') stack.push({ component: 'DotField', props: dots });

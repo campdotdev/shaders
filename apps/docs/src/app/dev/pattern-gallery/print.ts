@@ -12,20 +12,20 @@ import type { Surface } from '../tidal-stone-copy/patterns';
 import type { WaveOptions, WaveWidth } from '../waves';
 import type { patternStack } from './editor';
 
-type PreviewLayer = ReturnType<typeof patternStack>[number];
+type PreviewEntry = ReturnType<typeof patternStack>[number];
 type PrintableDots = Omit<LiteralPropsOf<DotFieldProps>, 'color' | 'dotSize' | 'spacing'> &
   (
-    | Extract<PreviewLayer, { component: 'DotField' }>['props']
+    | Extract<PreviewEntry, { component: 'DotField' }>['props']
     | { size: FoldSize | number; color: FoldColor | string; spacing: number }
   );
 
-export type PrintableLayer =
-  | Exclude<PreviewLayer, { component: 'DotField' }>
+export type PrintableEntry =
+  | Exclude<PreviewEntry, { component: 'DotField' }>
   | { component: 'Fill'; props: { color: Illuminated } }
   | { component: 'DotField'; props: PrintableDots }
   | { component: 'Voronoi'; props: VoronoiProps };
 
-function waveOf({ component, props }: PrintableLayer) {
+function waveOf({ component, props }: PrintableEntry) {
   if (component === 'Lines' && props.path.kind === 'waves') return props.path.options;
   if (component === 'DotField' && typeof props.size === 'object' && 'wave' in props.size)
     return props.size.wave;
@@ -37,7 +37,7 @@ function waveOf({ component, props }: PrintableLayer) {
   return undefined;
 }
 
-export function printStack(title: string, stack: readonly PrintableLayer[]) {
+export function printStack(title: string, stack: readonly PrintableEntry[]) {
   const inputs = stack.map(waveOf);
   const usesFolds = stack.some(
     ({ component, props }) =>
@@ -151,7 +151,7 @@ export function printStack(title: string, stack: readonly PrintableLayer[]) {
   function edgedSource({
     component,
     props,
-  }: Extract<PrintableLayer, { component: 'Lines' | 'Voronoi' }>) {
+  }: Extract<PrintableEntry, { component: 'Lines' | 'Voronoi' }>) {
     const { edge, ...style } = props;
     const attributes: string[] = [];
 
@@ -174,8 +174,8 @@ export function printStack(title: string, stack: readonly PrintableLayer[]) {
     return [`${indent}<${component}`, ...attributes, `${indent}/>`].join('\n');
   }
 
-  const elements = stack.map((layer) => {
-    const { component, props } = layer;
+  const elements = stack.map((entry) => {
+    const { component, props } = entry;
 
     imports.add(component);
     switch (component) {
@@ -212,7 +212,7 @@ export function printStack(title: string, stack: readonly PrintableLayer[]) {
         return printDots(props);
       case 'Voronoi':
       case 'Lines':
-        return edgedSource(layer);
+        return edgedSource(entry);
       case 'Bloom':
         return printElement(component, Object.entries(props), indent);
     }

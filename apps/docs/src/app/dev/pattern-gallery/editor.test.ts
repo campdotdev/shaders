@@ -111,9 +111,9 @@ it.each([
 
   store.setAtPath(normalizePath(target), 0.05);
   expect(store.getAtPath(path)).toBe(before);
-  const [layer] = patternStack(store.getSnapshot(), true);
+  const [entry] = patternStack(store.getSnapshot(), true);
 
-  if (layer?.component === 'Fill') expect(layer.props.color.colors).toBe(before);
-  else if (layer?.component === 'Lines') expect(layer.props.layers).toBe(before);
+  if (entry?.component === 'Fill') expect(entry.props.color.colors).toBe(before);
+  else if (entry?.component === 'Lines') expect(entry.props.layers).toBe(before);
   else throw new Error('Expected Fill or Lines');
 });

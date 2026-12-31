@@ -13,7 +13,7 @@ interface Dots<Size> {
   size: Size;
 }
 
-function layers<Color, Size>({
+function entries<Color, Size>({
   color,
   dots,
 }: {
@@ -23,8 +23,8 @@ function layers<Color, Size>({
   return { surface: { color }, dots };
 }
 
-const ridges = layers(ridgeScene(ridgeDefaults));
-const tide = layers(sharedTide(initial));
+const ridges = entries(ridgeScene(ridgeDefaults));
+const tide = entries(sharedTide(initial));
 const stone = { surface: { color: tidalStone(presets.default) } };
 
 export type GallerySettings = typeof ridges | typeof tide | typeof stone | WaveSettings;
@@ -50,7 +50,7 @@ const ridgeDocument = {
   defaultPresetName: 'Peaks',
   initial: ridges,
   presets: [
-    { name: 'Valleys', state: layers(ridgeScene({ ...ridgeDefaults, valley: 9, peak: 0.5 })) },
+    { name: 'Valleys', state: entries(ridgeScene({ ...ridgeDefaults, valley: 9, peak: 0.5 })) },
   ],
   controls: [
     {
@@ -137,7 +137,7 @@ const tideDocument = {
   defaultPresetName: 'Swell',
   initial: tide,
   presets: [
-    { name: 'Ripples', state: layers(sharedTide({ ...initial, frequency: 3, pixels: 80 })) },
+    { name: 'Ripples', state: entries(sharedTide({ ...initial, frequency: 3, pixels: 80 })) },
   ],
   controls: [
     {
@@ -211,7 +211,7 @@ export function createEditor(document: PatternDocument) {
   );
 }
 
-type Layer =
+type Entry =
   | { component: 'Lines'; props: WaveSettings['bands'] }
   | { component: 'Bloom'; props: WaveSettings['bloom'] }
   | {
@@ -220,7 +220,7 @@ type Layer =
     }
   | { component: 'DotField'; props: typeof ridges.dots | typeof tide.dots };
 
-export function patternStack(settings: GallerySettings, paused = false): Layer[] {
+export function patternStack(settings: GallerySettings, paused = false): Entry[] {
   if ('bands' in settings) return activeStack(settings, paused);
 
   const state = paused ? structuredClone(settings) : settings;
@@ -235,7 +235,7 @@ export function patternStack(settings: GallerySettings, paused = false): Layer[]
     else color.ridges.options.speed = 0;
   }
 
-  const stack: Layer[] = [{ component: 'Fill', props: state.surface }];
+  const stack: Entry[] = [{ component: 'Fill', props: state.surface }];
 
   if ('dots' in state) stack.push({ component: 'DotField', props: state.dots });
 
