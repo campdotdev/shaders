@@ -52,5 +52,4 @@ it('samples staggered line heights and a boundary from the same wave', () => {
   const background = tide.heightAt(position.x, uniform(0.35));
 
   expect(foreground.sub(background).isNode).toBe(true);
-  expect(tide.verticalOffset(position).isNode).toBe(true);
 });

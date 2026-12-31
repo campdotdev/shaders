@@ -27,7 +27,6 @@ import {
   PlaneGeometry,
   RedFormat,
   type Texture,
-  UnsignedByteType,
   Vector2,
 } from 'three/webgpu';
 
@@ -73,8 +72,6 @@ const FIELD_DENSITY = 0.7;
 type FloatUniform = ReturnType<typeof uniform<number>>;
 type Vector2Uniform = ReturnType<typeof uniform<Vector2>>;
 
-export type CachedPattern = (phase: FloatUniform) => (point: TSLValue) => TSLValue;
-
 interface FieldPass {
   texture: Texture;
   patchCorner: Vector2Uniform;
@@ -88,7 +85,6 @@ interface FieldPassInputs {
   aspect: FloatUniform;
   phase: FloatUniform;
   waviness: FloatUniform;
-  cachedPattern?: CachedPattern;
 }
 
 function createFieldPass({
@@ -97,7 +93,6 @@ function createFieldPass({
   aspect,
   phase,
   waviness,
-  cachedPattern,
 }: FieldPassInputs): FieldPass | null {
   const renderer = shaderContext.renderer.three;
   const patchCorner = uniform(new Vector2());
@@ -105,23 +100,18 @@ function createFieldPass({
 
   const fieldNode = Fn(() => {
     const skyPoint = uv().div(patchScale).add(patchCorner);
-    const sample = cachedPattern?.(phase) ?? ridges(phase, waviness);
+    const sample = ridges(phase, waviness);
 
     return vec4(sample(vec2(skyPoint.y, skyPoint.x)), 0, 0, 1);
   })();
 
-  const options = {
+  const pass = createTexturePass(renderer, fieldNode, {
     width: 1,
     height: 1,
+    type: HalfFloatType,
     filter: LinearFilter,
     format: RedFormat,
-  } as const;
-  let pass = createTexturePass(renderer, fieldNode, { ...options, type: HalfFloatType });
-
-  if (pass.texture === null && cachedPattern) {
-    pass = createTexturePass(renderer, fieldNode, { ...options, type: UnsignedByteType });
-  }
-
+  });
   const fieldTexture = pass.texture;
 
   if (fieldTexture === null) return null;
@@ -155,7 +145,6 @@ function createFieldPass({
 }
 
 export interface AuroraShaderProps {
-  cachedPattern?: CachedPattern;
   stops: ColorStop[];
   intensity: AnimatableProp<number>;
   speed: AnimatableProp<number>;
@@ -166,7 +155,6 @@ export interface AuroraShaderProps {
 }
 
 export function AuroraShader({
-  cachedPattern,
   stops,
   intensity,
   speed,
@@ -221,7 +209,6 @@ export function AuroraShader({
           aspect: aspectNode,
           phase: phaseUniform,
           waviness: wavinessUniform,
-          cachedPattern,
         })
       : null;
 
@@ -290,7 +277,6 @@ export function AuroraShader({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     shaderContext,
-    cachedPattern,
     stopsKey,
     colorSpace,
     hueInterpolation,

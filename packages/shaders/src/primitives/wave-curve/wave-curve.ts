@@ -38,7 +38,6 @@ export function waves({ time, ...options }: WaveCurveOptions & { time: TSLNode |
 
   return {
     heightAt,
-    verticalOffset,
     below() {
       return normalizedPattern((position) => {
         const offset = verticalOffset(position);
