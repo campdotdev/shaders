@@ -1,18 +1,19 @@
-import { printScene } from '@/compositions/generate';
 import { palette } from '@/lib/palette';
-import { INDENT, printFlat } from '@/lib/print-jsx';
 
 import { initialTuning } from '../aurora-ridges/vein-settings';
+import { printStack } from '../pattern-gallery/print';
+import { ridgePattern as ridges } from '../ridges/pattern';
 import {
   closedWidth,
   mineral,
   tidalDefaults,
+  tideSpeed,
   waveFrequency,
   waveSpeed,
   waveWidth,
 } from '../tidal-stone/settings';
 import { waves } from '../waves';
-import { mineralVeins, ridges, type Surface } from './patterns';
+import { mineralVeins, type Surface } from './patterns';
 
 const { amplitude, opening, scale, waviness } = tidalDefaults;
 const [base, shadow, midtone, light] = mineral;
@@ -37,7 +38,7 @@ export const presets = {
   amber: { frequency: 1.4, opening: 0.045, colors: highlights.Gold },
 } satisfies Record<string, Settings>;
 
-export function tidalStone(settings: Settings, speed = waveSpeed) {
+export function tidalStone(settings: Settings, speed = tideSpeed(waveSpeed)) {
   const tide = waves({ frequency: settings.frequency, amplitude, speed }).band(waveWidth);
   const stone = ridges({ scale, waviness });
 
@@ -47,24 +48,6 @@ export function tidalStone(settings: Settings, speed = waveSpeed) {
   }).palette(settings.colors);
 }
 
-export function copyReact({ field, options, colors }: Surface) {
-  const { wave, pixels, min, max } = options.width;
-
-  return printScene({
-    title: 'Tidal Stone',
-    imports: ['Fill', 'mineralVeins', 'ridges', 'waves'],
-    declarations: [
-      `const tide = waves(${printFlat(wave)}).band(${printFlat(pixels)});`,
-      `const stone = ridges(${printFlat(field.options)});`,
-      '',
-      'const surface = mineralVeins(stone, {',
-      `  level: ${printFlat(options.level)},`,
-      `  frequency: ${printFlat(options.frequency)},`,
-      `  strength: ${printFlat(options.strength)},`,
-      `  width: tide.remap(${printFlat(min)}, ${printFlat(max)}),`,
-      `}).palette(${printFlat(colors)});`,
-      '',
-    ],
-    elements: [`${INDENT.repeat(3)}<Fill color={surface} />`],
-  });
+export function printStone(color: Surface) {
+  return printStack('Tidal Stone', [{ component: 'Fill', props: { color } }]);
 }

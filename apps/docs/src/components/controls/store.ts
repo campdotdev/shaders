@@ -80,9 +80,41 @@ function writeAtPath(target: unknown, path: ControlPath, value: unknown): unknow
   return write(target, path);
 }
 
+function writeShared<T extends object>(target: T, path: ControlPath, value: unknown): T {
+  const next = structuredClone(target);
+  let parent: unknown = next;
+  const key = path.at(-1);
+
+  for (const segment of path.slice(0, -1)) {
+    if (parent === null || typeof parent !== 'object' || !Object.hasOwn(parent, segment)) {
+      throw new Error(`Invalid shared control path "${describePath(path)}".`);
+    }
+    parent = Reflect.get(parent, segment);
+  }
+
+  if (
+    key === undefined ||
+    parent === null ||
+    typeof parent !== 'object' ||
+    !Object.hasOwn(parent, key)
+  ) {
+    throw new Error(`Invalid shared control path "${describePath(path)}".`);
+  }
+  const current: unknown = Reflect.get(parent, key);
+
+  if ((typeof value !== 'string' && !Number.isFinite(value)) || typeof value !== typeof current) {
+    throw new Error(`Expected a matching literal at "${describePath(path)}".`);
+  }
+  Reflect.set(parent, key, value);
+
+  return next;
+}
+
 export function createControlStore<TParams extends object>(
   initial: TParams,
+  { preserveSharing = false } = {},
 ): ControlStore<TParams> {
+  const write = preserveSharing ? writeShared : writeAtPath;
   let pristine = structuredClone(initial);
   const listeners = new Set<() => void>();
 
@@ -107,7 +139,7 @@ export function createControlStore<TParams extends object>(
 
     setAtPath: (path, value) => {
       // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-      snapshot = writeAtPath(snapshot, path, value) as TParams;
+      snapshot = write(snapshot, path, value) as TParams;
       emit();
     },
 

@@ -10,7 +10,6 @@ export const bandStyle = {
   flareRadius: INITIAL.flareRadius,
   colorDrift: INITIAL.colorDrift,
   colorSpace: INITIAL.colorSpace,
-  breathing: INITIAL.breathing,
 } as const;
 
 export type View = 'wave' | 'noise' | 'voronoi';

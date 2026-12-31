@@ -4,15 +4,16 @@ import { useAnimatableUniform, useStaticSceneHint } from '@camp-dev/shaders';
 
 import { sampleMineralVeins } from '../aurora-ridges/mineral-veins';
 import { Fill as PatternFill } from '../pattern-fill';
-import { useStone, useWave } from '../tidal-stone/pattern-inputs';
+import { useStone } from '../tidal-stone/pattern-inputs';
+import { useWaveBand } from '../use-wave';
 import type { Surface } from './patterns';
 
-export function Fill({ color }: { color: Surface }) {
+export function MineralFill({ color }: { color: Surface }) {
   const { field, options, colors } = color;
   const { level, frequency, strength, width } = options;
   const { wave, pixels, min, max } = width;
   const stone = useStone(field.kind, field.options);
-  const tide = useWave(wave.speed, pixels, wave.amplitude, wave.frequency);
+  const tide = useWaveBand(wave, pixels);
   const opening = useAnimatableUniform(max);
   const sample = useMemo(
     () =>
@@ -25,7 +26,7 @@ export function Fill({ color }: { color: Surface }) {
     [colors, frequency, level, min, opening, stone, strength, tide],
   );
 
-  useStaticSceneHint(wave.speed === 0);
+  useStaticSceneHint(wave.speed === 0 && (field.options.speed ?? 0) === 0);
 
   return <PatternFill color={sample} />;
 }

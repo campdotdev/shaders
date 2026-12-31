@@ -1,12 +1,13 @@
 import { useMemo } from 'react';
 
-import { fractalNoise, useAnimatableSpeed, useAnimatableUniform } from '@camp-dev/shaders';
-import { float, screenSize, uniform, vec2, vec3 } from 'three/tsl';
+import { fractalNoise, useAnimatableUniform } from '@camp-dev/shaders';
+import { vec3 } from 'three/tsl';
 
 import type { Position } from '../../../../../../packages/shaders/src/primitives/pattern/pattern';
+import { fieldPoint } from '../../../../../../packages/shaders/src/primitives/pattern/sample';
 import { ridges } from '../../../../../../packages/shaders/src/primitives/ridges/ridges';
-import { waves } from '../../../../../../packages/shaders/src/primitives/wave-curve/wave-curve';
-import { tidalDefaults, waveFrequency } from './settings';
+import { usePatternTime } from '../use-pattern-time';
+import { tidalDefaults } from './settings';
 
 export const stonePatterns = [
   ['ridges', 'Ridges'],
@@ -25,49 +26,26 @@ interface StoneOptions {
   scale: number;
   waviness: number;
   detail?: number;
+  speed?: number;
 }
 
-export function useStone(
-  pattern: StonePattern,
-  { scale, waviness, detail = tidalDefaults.detail }: StoneOptions,
-) {
+export function useStone(pattern: StonePattern, options: StoneOptions) {
+  const { scale, waviness, detail = tidalDefaults.detail, speed = 0 } = options;
+  const phase = usePatternTime(options, speed);
   const span = useAnimatableUniform(scale);
   const warp = useAnimatableUniform(waviness);
   const gain = useAnimatableUniform(detail);
 
   return useMemo(
     () => (position: Position) => {
-      const point = position
-        .sub(0.5)
-        .mul(screenSize.div(screenSize.y))
-        .mul(span)
-        .add(vec2(6.5, 5.5));
+      const point = fieldPoint(position, span);
 
       if (pattern === 'noise') {
         return fractalNoise(vec3(point, 10.5), { fold: 'sharp', octaves: 5, gain });
       }
 
-      return ridges(float(0), warp)(point);
+      return ridges(phase, warp)(point);
     },
-    [gain, pattern, span, warp],
+    [gain, pattern, phase, span, warp],
   );
-}
-
-export function useWave(
-  speed: number,
-  width: number,
-  amplitude: number,
-  frequency = waveFrequency,
-) {
-  const time = useAnimatableSpeed(speed);
-  const pixels = useAnimatableUniform(width);
-  const height = useAnimatableUniform(amplitude);
-  const cycles = useAnimatableUniform(frequency);
-
-  return useMemo(() => {
-    const pixelRatio = uniform(1).onRenderUpdate(({ renderer }) => renderer?.getPixelRatio() ?? 1);
-    const radius = pixels.mul(0.5).mul(pixelRatio).div(screenSize.y);
-
-    return waves({ time: time.mul(0.075), frequency: cycles, amplitude: height }).band(radius);
-  }, [cycles, height, pixels, time]);
 }

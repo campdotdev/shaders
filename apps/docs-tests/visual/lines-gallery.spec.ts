@@ -47,7 +47,7 @@ test('the Gallery stack matches both approved looks and copies the edited preset
   const ember = await copy();
   const warm = await canvas.screenshot();
 
-  await slider('Wave frequency').press('ArrowRight');
+  await slider('Path frequency').press('ArrowRight');
   await slider('Line width').press('ArrowLeft');
   await slider('Edge intensity').press('Home');
   const edited = await copy();
@@ -72,11 +72,42 @@ test('pausing the Gallery keeps the phase during edits and the speed in the copy
   const held = await canvas.screenshot();
   const difference = async () => changedPixels(page, held, await canvas.screenshot());
 
-  await page.getByRole('slider', { name: 'Wave frequency' }).press('End');
+  await page.getByRole('slider', { name: 'Path frequency' }).press('End');
   await expect.poll(difference).toBeGreaterThan(1000);
   await expect(page.locator('pre code')).toContainText('speed: 0.5');
   await page.getByRole('button', { name: 'Reset' }).click();
   await expect.poll(difference).toBe(0);
   await page.getByRole('button', { name: 'Resume' }).click();
   await expect.poll(difference).toBeGreaterThan(500);
+});
+
+test('Noise changes only the Gallery path and resets to the same frame', async ({ page }) => {
+  const phase = 'visualTest=1&phaseTime=1.625';
+  const canvas = page.locator('canvas').first();
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const code = page.locator('pre code');
+
+  await page.goto(`/dev/lines?path=noise&glow=1&${phase}`);
+  await waitForShader(page);
+  const reference = await canvas.screenshot({ style: 'main { --black: black; }' });
+  const difference = async () => changedPixels(page, reference, await canvas.screenshot());
+
+  await page.goto(`/dev/lines/gallery?path=noise&${phase}`);
+  await waitForShader(page);
+  await expect.poll(difference).toBe(0);
+  const original = await code.innerText();
+
+  await page.getByRole('slider', { name: 'Path frequency' }).press('End');
+  await expect(code).toContainText('frequency: 4');
+  await expect.poll(difference).toBeGreaterThan(1000);
+  await button('Reset').click();
+  await expect(code).toHaveText(original);
+  await expect.poll(difference).toBe(0);
+
+  await button('Glacier').click();
+  await expect(code).toContainText('waves(');
+  await expect.poll(difference).toBeGreaterThan(1000);
+  await button('Noise').click();
+  await expect(code).toHaveText(original);
+  await expect.poll(difference).toBe(0);
 });

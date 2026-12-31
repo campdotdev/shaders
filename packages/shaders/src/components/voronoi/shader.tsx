@@ -2,7 +2,19 @@
 
 import { useEffect, useMemo } from 'react';
 
-import { clamp, float, fwidth, mix, pow, select, smoothstep, uniform, uv, vec2 } from 'three/tsl';
+import {
+  clamp,
+  float,
+  fwidth,
+  mix,
+  pow,
+  screenSize,
+  select,
+  smoothstep,
+  uniform,
+  uv,
+  vec2,
+} from 'three/tsl';
 import { Mesh, MeshBasicNodeMaterial, PlaneGeometry, Vector2 } from 'three/webgpu';
 
 import {
@@ -13,6 +25,7 @@ import {
   quantize,
   voronoiCells,
 } from '../../engine.js';
+import type { edgeGlow } from '../../primitives/edge-glow/edge-glow.js';
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
 import { useAnimatableSpeed } from '../../react/hooks/use-animatable-speed/use-animatable-speed.js';
 import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/use-animatable-uniform.js';
@@ -42,6 +55,7 @@ export interface VoronoiShaderProps {
   borderWidth: AnimatableProp<number>;
   borderSoftness: AnimatableProp<number>;
   glow: AnimatableProp<number>;
+  edge?: ReturnType<typeof edgeGlow>;
   colorSpace: ColorSpace;
   hueInterpolation: HueInterpolation;
 }
@@ -59,6 +73,7 @@ export function VoronoiShader({
   borderWidth,
   borderSoftness,
   glow,
+  edge,
   colorSpace,
   hueInterpolation,
 }: VoronoiShaderProps) {
@@ -90,7 +105,7 @@ export function VoronoiShader({
 
   const borderWidthUniform = useAnimatableUniform<number>(borderWidth);
   const borderSoftnessUniform = useAnimatableUniform<number>(borderSoftness);
-  const glowUniform = useAnimatableUniform<number>(glow);
+  const glowUniform = useAnimatableUniform<number>(edge ? 0 : glow);
 
   const aspectNode = useAspectUniform();
 
@@ -142,14 +157,21 @@ export function VoronoiShader({
         colorSpace,
         hueInterpolation,
       );
-      const glowMask = pow(
-        clamp(cells.edgeDistance.mul(GLOW_RANGE), 0, 1).oneMinus(),
-        GLOW_EXPONENT,
-      );
 
-      material.colorNode = strokedColor.add(
-        baseCellColor.mul(glowUniform.mul(glowMask).mul(GLOW_GAIN).mul(borderMask)),
-      );
+      if (edge) {
+        const rim = edge(cells.edgeDistance, scaleUniform.div(screenSize.y));
+
+        material.colorNode = strokedColor.add(baseCellColor.max(0).mul(rim));
+      } else {
+        const glowMask = pow(
+          clamp(cells.edgeDistance.mul(GLOW_RANGE), 0, 1).oneMinus(),
+          GLOW_EXPONENT,
+        );
+
+        material.colorNode = strokedColor.add(
+          baseCellColor.mul(glowUniform.mul(glowMask).mul(GLOW_GAIN).mul(borderMask)),
+        );
+      }
 
       const mesh = new Mesh(new PlaneGeometry(2, 2), material);
 
@@ -181,6 +203,7 @@ export function VoronoiShader({
       borderWidthUniform,
       borderSoftnessUniform,
       glowUniform,
+      edge,
       colorSpace,
       hueInterpolation,
     ],

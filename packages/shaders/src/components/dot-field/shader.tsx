@@ -382,6 +382,7 @@ export function DotFieldShader({
 
     return () => {
       shaderContext.scene.remove(mesh);
+      shaderContext.scheduler.requestRender();
       try {
         material.dispose();
       } catch {}

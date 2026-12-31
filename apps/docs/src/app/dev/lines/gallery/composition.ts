@@ -5,7 +5,8 @@ import type { CompositionDocument, LiteralPropsOf } from '@/compositions/define'
 import { paletteOklch as palette } from '@/lib/palette';
 
 import { waves } from '../../waves';
-import { bandStyle, defaults, glowDefaults, lightingDefaults } from '../settings';
+import { noisePath } from '../paths';
+import { bandStyle, defaults, glowDefaults, lightingDefaults, noiseDefaults } from '../settings';
 import { edgeGlow, type LinesProps } from './patterns';
 
 type Stack = readonly [
@@ -13,7 +14,7 @@ type Stack = readonly [
   { id: 'bloom'; component: 'Bloom'; props: Required<LiteralPropsOf<BloomProps>> },
 ];
 
-const { amplitude, frequency, speed } = INITIAL;
+const { amplitude, breathing, frequency, speed } = INITIAL;
 
 const ember = [
   [palette.amber[11], palette.orange[9]],
@@ -36,7 +37,7 @@ export const composition = {
       id: 'bands',
       component: 'Lines',
       props: {
-        path: waves({ frequency, amplitude, speed }).stagger(defaults.stagger),
+        path: waves({ frequency, amplitude, speed }).stagger(defaults.stagger, { breathing }),
         edge: edgeGlow(glowDefaults),
         layers: INITIAL.lines.map(({ color }) => ({ colors: color })),
         ...bandStyle,
@@ -53,12 +54,20 @@ export const composition = {
     },
   ],
   presets: [
+    {
+      name: 'Noise',
+      props: {
+        bands: {
+          path: noisePath({ ...noiseDefaults, frequency, speed }).stagger(defaults.stagger),
+        },
+      },
+    },
     { name: 'Halo', props: { bloom: { strength: lightingDefaults.strength } } },
     {
       name: 'Ember',
       props: {
         bands: {
-          path: waves({ frequency: 1.5, amplitude, speed }).stagger(0.42),
+          path: waves({ frequency: 1.5, amplitude, speed }).stagger(0.42, { breathing }),
           layers: ember.map((colors) => ({ colors })),
           width: 0.045,
         },
@@ -70,8 +79,8 @@ export const composition = {
     {
       kind: 'slider',
       entry: 'bands',
-      path: 'path.wave.frequency',
-      label: 'Wave frequency',
+      path: 'path.options.frequency',
+      label: 'Path frequency',
       min: 0.1,
       max: 4,
       step: 0.1,

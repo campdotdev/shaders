@@ -14,8 +14,9 @@ import type {
 import { sampleMineralVeins } from '../aurora-ridges/mineral-veins';
 import { initialTuning as veins } from '../aurora-ridges/vein-settings';
 import { Fill } from '../pattern-fill';
-import { type StoneOutput, type StonePattern, useStone, useWave } from './pattern-inputs';
-import { closedWidth, mineral, type tidalDefaults } from './settings';
+import { useWaveBand } from '../use-wave';
+import { type StoneOutput, type StonePattern, useStone } from './pattern-inputs';
+import { closedWidth, mineral, type tidalDefaults, tideSpeed, waveFrequency } from './settings';
 
 const background = [{ color: paletteOklch.sky[0] }];
 
@@ -44,7 +45,14 @@ export function PrimitiveStack({
   tuning,
 }: PrimitiveStackProps) {
   const field = useStone(pattern, tuning);
-  const wave = useWave(view === 'stone' ? 0 : speed, width, tuning.amplitude);
+  const wave = useWaveBand(
+    {
+      speed: view === 'stone' ? 0 : tideSpeed(speed),
+      amplitude: tuning.amplitude,
+      frequency: waveFrequency,
+    },
+    width,
+  );
   const opening = useAnimatableUniform(tuning.opening);
   const smallest = useAnimatableUniform(tuning.minDiameter);
   const largest = useAnimatableUniform(tuning.spacing - 1);

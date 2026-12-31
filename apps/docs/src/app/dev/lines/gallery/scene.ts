@@ -1,6 +1,6 @@
-import { printScene } from '@/compositions/generate';
-import { INDENT, printAttribute, printElement, printFlat } from '@/lib/print-jsx';
-
+import { type PrintableLayer, printStack } from '../../pattern-gallery/print';
+import type { VoronoiProps } from '../edge/voronoi';
+import { pausedPath } from '../paths';
 import { composition, type WaveSettings } from './composition';
 
 const [bands, bloom] = composition.stack;
@@ -18,48 +18,31 @@ export function preset(name: string): WaveSettings {
   };
 }
 
-export function activeStack(settings: WaveSettings, paused = false) {
-  const { path } = settings.bands;
-  const props = paused
-    ? { ...settings.bands, path: { ...path, wave: { ...path.wave, speed: 0 } } }
-    : settings.bands;
-  const source = { ...bands, props };
-
-  return settings.bloom.strength > 0 ? [source, { ...bloom, props: settings.bloom }] : [source];
+function activeBloom(settings: WaveSettings) {
+  return settings.bloom.strength > 0 ? { ...bloom, props: settings.bloom } : undefined;
 }
 
-const indent = INDENT.repeat(3);
-const attribute = indent + INDENT;
+export function activeStack(settings: WaveSettings, paused = false) {
+  const { path } = settings.bands;
+  const props = paused ? { ...settings.bands, path: pausedPath(path) } : settings.bands;
+  const source = { ...bands, props };
+  const effect = activeBloom(settings);
 
-export function copyReact(settings: WaveSettings) {
-  const stack = activeStack(settings);
-  const { path, edge, ...style } = settings.bands;
-  const imports = ['waves', ...stack.map((entry) => entry.component)];
-  const declarations = [
-    `const tide = waves(${printFlat(path.wave)}).stagger(${printFlat(path.stagger)});`,
-  ];
+  return effect ? [source, effect] : [source];
+}
 
-  if (edge) {
-    imports.push(edge.kind);
-    declarations.push(`const rim = edgeGlow(${printFlat(edge.options)});`);
-  }
+interface EdgeScene {
+  cells: VoronoiProps | undefined;
+  bands: WaveSettings['bands'] | undefined;
+}
 
-  const elements = stack.map(({ component, props }) => {
-    if (component === 'Bloom') return printElement(component, Object.entries(props), indent);
+export function printLines(settings: WaveSettings | EdgeScene) {
+  if ('bloom' in settings) return printStack(composition.title, activeStack(settings));
 
-    return [
-      `${indent}<Lines`,
-      `${attribute}path={tide}`,
-      ...(edge ? [`${attribute}edge={rim}`] : []),
-      ...Object.entries(style).map(([name, value]) => printAttribute(name, value, attribute)),
-      `${indent}/>`,
-    ].join('\n');
-  });
+  const stack: PrintableLayer[] = [];
 
-  return printScene({
-    title: composition.title,
-    imports,
-    declarations: [...declarations, ''],
-    elements,
-  });
+  if (settings.cells) stack.push({ component: 'Voronoi', props: settings.cells });
+  if (settings.bands) stack.push({ component: 'Lines', props: settings.bands });
+
+  return printStack(settings.cells ? 'Cell Edges' : composition.title, stack);
 }

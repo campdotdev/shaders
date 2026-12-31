@@ -20,7 +20,7 @@ import type {
 } from '../../../../../../packages/shaders/src/primitives/pattern/pattern';
 import { waves } from '../../../../../../packages/shaders/src/primitives/wave-curve/wave-curve';
 import { Lines } from './lines';
-import type { noiseDefaults } from './settings';
+import type { BandPath } from './paths';
 
 const pulseDelay = 0.35;
 
@@ -42,24 +42,23 @@ export interface BandStyle<Width = number> {
   flareRadius: number;
   colorDrift: number;
   colorSpace: ColorSpace;
-  breathing: number;
 }
 
-interface PathProps extends Pick<BandStyle, 'breathing'> {
-  noise?: typeof noiseDefaults;
+interface PathProps {
+  path: BandPath;
   time: ReturnType<typeof useAnimatableSpeed>;
-  frequency: number;
-  amplitude: number;
-  stagger: number;
 }
 
 interface WaveBandsProps extends BandStyle<PatternValue>, PathProps {
   edge?: LineStack['edge'];
 }
 
-function useBandPath({ noise, time, frequency, amplitude, stagger, breathing }: PathProps) {
-  const cycles = useAnimatableUniform(frequency);
-  const shift = useAnimatableUniform(stagger);
+function useBandPath({ path, time }: PathProps) {
+  const noise = path.kind === 'noisePath' ? path.options : undefined;
+  const amplitude = useAnimatableUniform(path.kind === 'waves' ? path.options.amplitude : 0);
+  const breathing = path.kind === 'waves' ? path.breathing : 0;
+  const cycles = useAnimatableUniform(path.options.frequency);
+  const shift = useAnimatableUniform(path.stagger);
   const heightScale = useAnimatableUniform(noise?.height ?? 0);
   const detail = useAnimatableUniform(noise?.detail ?? 0);
   const drift = useAnimatableUniform(noise?.drift ?? 0);

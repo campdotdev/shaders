@@ -1,25 +1,29 @@
-interface WaveOptions {
-  frequency: number;
-  amplitude: number;
-  speed: number;
-}
+import type {
+  WaveColor,
+  WaveOptions,
+  WaveWidth,
+} from '../../../../../packages/shaders/src/primitives/pattern/inputs';
+
+export type { WaveColor, WaveOptions, WaveWidth };
 
 export interface StaggeredWave {
-  wave: WaveOptions;
+  options: WaveOptions;
+  kind: 'waves';
+  breathing: number;
   stagger: number;
-}
-
-export interface WaveWidth {
-  wave: WaveOptions;
-  pixels: number;
-  min: number;
-  max: number;
 }
 
 export function waves(options: WaveOptions) {
   return {
-    stagger(shift: number): StaggeredWave {
-      return { wave: options, stagger: shift };
+    stagger(shift: number, { breathing = 0 } = {}): StaggeredWave {
+      return { kind: 'waves', options, stagger: shift, breathing };
+    },
+    below() {
+      return {
+        palette(colors: WaveColor['colors']): WaveColor {
+          return { wave: options, colors };
+        },
+      };
     },
     band(pixels: number) {
       return {

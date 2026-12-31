@@ -1,0 +1,163 @@
+import { printScene } from '@/compositions/generate';
+import { INDENT, printAttribute, printElement, printFlat } from '@/lib/print-jsx';
+
+import type { VoronoiProps } from '../lines/edge/voronoi';
+import type { BandPath } from '../lines/paths';
+import type { RidgeField, RidgeSize } from '../ridges/pattern';
+import type { Surface } from '../tidal-stone-copy/patterns';
+import type { WaveOptions, WaveWidth } from '../waves';
+import type { patternStack } from './editor';
+
+export type PrintableLayer =
+  | ReturnType<typeof patternStack>[number]
+  | { component: 'Voronoi'; props: VoronoiProps };
+
+function waveOf({ component, props }: PrintableLayer) {
+  if (component === 'Lines' && props.path.kind === 'waves') return props.path.options;
+  if (component === 'DotField' && 'wave' in props.size) return props.size.wave;
+  if (component === 'Fill') {
+    if ('wave' in props.color) return props.color.wave;
+    if ('field' in props.color) return props.color.options.width.wave;
+  }
+
+  return undefined;
+}
+
+export function printStack(title: string, stack: readonly PrintableLayer[]) {
+  const inputs = stack.map(waveOf);
+  const imports = new Set<string>();
+  const declarations: string[] = [];
+  const names = new Map<object, string>();
+  const indent = INDENT.repeat(3);
+  const inner = indent + INDENT;
+
+  function declare(key: object, name: string, expression: string) {
+    const existing = names.get(key);
+
+    if (existing !== undefined) return existing;
+    const id = [...names.values()].includes(name) ? name + String(names.size + 1) : name;
+
+    names.set(key, id);
+    declarations.push(`const ${id} = ${expression};`);
+
+    return id;
+  }
+
+  function waves(wave: WaveOptions, inline = false) {
+    const expression = `waves(${printFlat(wave)})`;
+
+    imports.add('waves');
+
+    if (inline && inputs.indexOf(wave) === inputs.lastIndexOf(wave)) return expression;
+
+    return declare(wave, 'tide', expression);
+  }
+
+  function printPath(path: BandPath) {
+    const shift = printFlat(path.stagger);
+
+    if (path.kind === 'noisePath') return `noisePath(${printFlat(path.options)}).stagger(${shift})`;
+
+    return `${waves(path.options, true)}.stagger(${shift}, ${printFlat({ breathing: path.breathing })})`;
+  }
+
+  function ridges(field: RidgeField, name = 'folds') {
+    imports.add('ridges');
+
+    return declare(field, name, `ridges(${printFlat(field.options)})`);
+  }
+
+  function remap(size: WaveWidth | RidgeSize, band?: string) {
+    const input =
+      band ??
+      ('wave' in size
+        ? `${waves(size.wave)}.band(${printFlat(size.pixels)})`
+        : ridges(size.ridges));
+
+    return `${input}.remap(${printFlat(size.min)}, ${printFlat(size.max)})`;
+  }
+
+  function veins(color: Surface) {
+    imports.add('mineralVeins');
+    const { width, ...options } = color.options;
+
+    const wave = waves(width.wave, true);
+    const band = declare(
+      width,
+      names.has(width.wave) ? 'band' : 'tide',
+      `${wave}.band(${printFlat(width.pixels)})`,
+    );
+
+    return [
+      `mineralVeins(${ridges(color.field, 'stone')}, {`,
+      ...Object.entries(options).map(([key, value]) => `  ${key}: ${printFlat(value)},`),
+      `  width: ${remap(width, band)},`,
+      '})',
+    ].join('\n');
+  }
+
+  function edgedSource({
+    component,
+    props,
+  }: Extract<PrintableLayer, { component: 'Lines' | 'Voronoi' }>) {
+    const { edge, ...style } = props;
+    const attributes: string[] = [];
+
+    if (component === 'Lines') {
+      const { path } = props;
+
+      imports.add(path.kind);
+      attributes.push(`${inner}path={${declare(path, 'path', printPath(path))}}`);
+    }
+    if (edge) {
+      imports.add('edgeGlow');
+      const rim = declare(edge, 'rim', `edgeGlow(${printFlat(edge.options)})`);
+
+      attributes.push(`${inner}edge={${rim}}`);
+    }
+    for (const [key, value] of Object.entries(style)) {
+      if (key !== 'path' && value !== undefined) attributes.push(printAttribute(key, value, inner));
+    }
+
+    return [`${indent}<${component}`, ...attributes, `${indent}/>`].join('\n');
+  }
+
+  const elements = stack.map((layer) => {
+    const { component, props } = layer;
+
+    imports.add(component);
+    switch (component) {
+      case 'Fill': {
+        const { color } = props;
+        let input: string;
+
+        if ('field' in color) {
+          input = veins(color);
+        } else {
+          input = 'wave' in color ? `${waves(color.wave)}.below()` : ridges(color.ridges);
+        }
+        const name = declare(color, 'surface', `${input}.palette(${printFlat(color.colors)})`);
+
+        return `${indent}<Fill color={${name}} />`;
+      }
+      case 'DotField': {
+        const { color, spacing, size } = props;
+        const name = declare(size, 'size', remap(size));
+
+        return `${indent}<DotField ${printAttribute('color', color)} ${printAttribute('spacing', spacing)} size={${name}} />`;
+      }
+      case 'Voronoi':
+      case 'Lines':
+        return edgedSource(layer);
+      case 'Bloom':
+        return printElement(component, Object.entries(props), indent);
+    }
+  });
+
+  return printScene({
+    title,
+    imports: [...imports],
+    declarations: declarations.length ? [...declarations, ''] : [],
+    elements,
+  });
+}

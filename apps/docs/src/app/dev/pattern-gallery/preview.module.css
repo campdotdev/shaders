@@ -1,0 +1,24 @@
+.gallery {
+  container: docs-main / inline-size;
+  max-width: calc(var(--container-4xl) + var(--container-2xs) + var(--spacing-12));
+  margin: var(--spacing-6) auto;
+  padding: var(--spacing-4);
+}
+
+.chrome {
+  composes: probe from '../pattern-probe.module.css';
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.canvas {
+  background: var(--black);
+}
+
+@media (max-width: 32rem) {
+  .chrome [role='group'] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}

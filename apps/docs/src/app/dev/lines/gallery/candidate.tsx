@@ -1,23 +1,28 @@
-import { useAnimatableSpeed, useStaticSceneHint } from '@camp-dev/shaders';
+import { useStaticSceneHint } from '@camp-dev/shaders';
 
+import { usePatternTime } from '../../use-pattern-time';
 import { useEdgeGlow } from '../use-edge-glow';
 import { WaveBands } from '../wave-bands';
 import type { LinesProps } from './patterns';
 
 export function Lines({ path, edge, ...style }: LinesProps) {
-  const { amplitude, frequency, speed } = path.wave;
-  const time = useAnimatableSpeed(speed);
+  const time = usePatternTime(path.options, path.options.speed);
   const rim = useEdgeGlow(edge?.options);
 
-  useStaticSceneHint(speed === 0);
+  useStaticSceneHint(path.options.speed === 0);
 
   return (
     <WaveBands
+      colorDrift={0}
+      colorSpace="oklab"
+      flare={0}
+      flareRadius={1}
+      front="first"
+      opacity={1}
+      width={0.075}
       {...style}
-      amplitude={amplitude}
       edge={rim}
-      frequency={frequency}
-      stagger={path.stagger}
+      path={path}
       time={time}
     />
   );

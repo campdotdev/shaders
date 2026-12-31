@@ -82,7 +82,7 @@ test('pausing holds the wave while edits redraw the seams and keep their speed i
   const held = await canvas.screenshot();
 
   expect(await changedPixels(page, held, await canvas.screenshot())).toBe(0);
-  await expect(page.locator('pre code')).toContainText('speed: 2');
+  await expect(page.locator('pre code')).toContainText('speed: 0.15');
   await page.getByRole('button', { name: 'Resume' }).click();
   await expect
     .poll(async () => changedPixels(page, held, await canvas.screenshot()))

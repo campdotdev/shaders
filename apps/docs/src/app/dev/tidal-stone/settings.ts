@@ -12,6 +12,7 @@ export const tidalDefaults = {
 
 export const waveFrequency = 0.85;
 export const waveSpeed = 2;
+export const tideSpeed = (speed: number) => speed * 0.075;
 export const waveWidth = 180;
 export const closedWidth = 0.001;
 

@@ -10,9 +10,9 @@ import { VisualTestPause } from '@/lib/visualTestHooks';
 import { ProbeHeader, Slider } from '../aurora-probe';
 import styles from '../aurora-probe.module.css';
 import { CopySource } from '../copy-source';
-import { Fill } from './candidate';
+import { Fill } from '../pattern-sources';
 import layout from './copy.module.css';
-import { copyReact, highlights, presets, type Settings, tidalStone } from './scene';
+import { highlights, presets, printStone, type Settings, tidalStone } from './scene';
 
 const views = [
   ['default', 'Original'],
@@ -26,7 +26,7 @@ export default function CopyPreview() {
   const [settings, setSettings] = useState<Settings>(presets.default);
   const [paused, setPaused] = useState(false);
   const surface = tidalStone(settings);
-  const source = copyReact(surface);
+  const source = printStone(surface);
 
   return (
     <div className={styles.probe}>

@@ -5,7 +5,9 @@ import { useAnimatableSpeed, useAnimatableUniform, useStaticSceneHint } from '@c
 import { INITIAL } from '@/app/components/wave-lines/params';
 
 import { WaveLinesShader } from '../../../../../../packages/shaders/src/components/wave-lines/shader';
+import { waves } from '../waves';
 import { CellField } from './cell-field';
+import { noisePath } from './paths';
 import { bandStyle, baseWidth, type Settings, type View } from './settings';
 import { useEdgeGlow } from './use-edge-glow';
 import { WaveBands } from './wave-bands';
@@ -40,16 +42,20 @@ export function Preview({ view, settings, paused, lit }: PreviewProps) {
     return <CellField {...settings.cells} edge={edge} time={time} />;
   }
 
+  const { frequency, stagger } = settings;
+  const { amplitude, breathing, speed } = INITIAL;
+  const path =
+    view === 'noise'
+      ? noisePath({ ...settings.noise, frequency, speed }).stagger(stagger)
+      : waves({ frequency, amplitude, speed }).stagger(stagger, { breathing });
+
   return (
     <WaveBands
       {...bandStyle}
-      amplitude={INITIAL.amplitude}
       edge={edge}
-      frequency={settings.frequency}
       front={settings.front}
       layers={layers}
-      noise={view === 'noise' ? settings.noise : undefined}
-      stagger={settings.stagger}
+      path={path}
       time={time}
     />
   );

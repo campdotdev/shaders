@@ -14,7 +14,7 @@ import { CopySource } from '../../copy-source';
 import layout from '../probe.module.css';
 import { Lines } from './candidate';
 import { composition } from './composition';
-import { activeStack, copyReact, preset } from './scene';
+import { activeStack, preset, printLines } from './scene';
 
 const { defaultPresetName, presets, title, controls } = composition;
 const views = [defaultPresetName, ...presets.map(({ name }) => name)].map(
@@ -22,11 +22,16 @@ const views = [defaultPresetName, ...presets.map(({ name }) => name)].map(
 );
 
 export default function GalleryPreview() {
-  const [store] = useState(() => createControlStore(preset(defaultPresetName)));
-  const [name, setName] = useState(defaultPresetName);
+  const [name, setName] = useState(() =>
+    new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search).get('path') ===
+    'noise'
+      ? 'Noise'
+      : defaultPresetName,
+  );
+  const [store] = useState(() => createControlStore(preset(name)));
   const [paused, setPaused] = useState(false);
   const settings = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
-  const source = copyReact(settings);
+  const source = printLines(settings);
 
   return (
     <div className={styles.probe}>

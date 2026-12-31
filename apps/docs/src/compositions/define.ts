@@ -69,7 +69,7 @@ interface PresetOf<TStack extends readonly DocumentEntry[]> {
   };
 }
 
-type MaxPathDepth = 4;
+type MaxPathDepth = 5;
 
 type PathEntries<T, Depth extends unknown[] = []> = Depth['length'] extends MaxPathDepth
   ? never
@@ -175,7 +175,7 @@ type SelectControlsOf<Id extends string, Props> = {
   >;
 }[SelectPaths<Props> & string];
 
-type ControlsOfEntry<Id extends string, Props> =
+export type ControlsOfEntry<Id extends string, Props> =
   | SliderControl<Id, NumberPaths<Props> & string>
   | NumberControl<Id, NumberPaths<Props> & string>
   | ColorControl<Id, ColorPaths<Props> & string>

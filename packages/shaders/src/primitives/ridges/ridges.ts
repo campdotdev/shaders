@@ -5,6 +5,12 @@ import type { TSLNode } from '../color-ramp/color-ramp.js';
 
 type TSLValue = ShaderNodeObject<Node>;
 
+const OCTAVES = 5;
+const INITIAL_GAIN = 1.8;
+const DECAY = 0.42;
+
+export const RIDGE_MAX = (0.5 * INITIAL_GAIN * DECAY * (1 - DECAY ** OCTAVES)) / (1 - DECAY);
+
 const triangleWave = (value: TSLNode): TSLValue => fract(value).sub(0.5).abs();
 
 const triangleWave2 = (point: TSLValue): TSLValue =>
@@ -31,13 +37,13 @@ export function ridges(phase: TSLNode, waviness: TSLNode) {
   const domainRotation = { cosine: cos(domainPhase).toVar(), sine: sin(domainPhase).toVar() };
 
   return (coords: TSLValue): TSLValue => {
-    let ridgeGain = 1.8;
+    let ridgeGain = INITIAL_GAIN;
     let warpGain = 2.5;
     let sum: TSLValue = float(0);
     let point = rotate2d(coords, coords.x.mul(0.06));
     let warpPoint = point;
 
-    for (let octave = 0; octave < 5; octave += 1) {
+    for (let octave = 0; octave < OCTAVES; octave += 1) {
       const warp = rotateBy(
         triangleWave2(warpPoint.mul(1.85)).mul(0.75).mul(waviness),
         warpRotation,
@@ -47,7 +53,7 @@ export function ridges(phase: TSLNode, waviness: TSLNode) {
 
       warpPoint = warpPoint.mul(1.3);
       warpGain *= 0.45;
-      ridgeGain *= 0.42;
+      ridgeGain *= DECAY;
       point = point.mul(sum.sub(1).mul(0.02).add(1.21));
 
       sum = sum.add(triangleWave(point.x.add(triangleWave(point.y))).mul(ridgeGain));
