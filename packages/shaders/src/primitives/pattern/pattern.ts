@@ -21,11 +21,11 @@ export function normalizedPattern(sample: Sampler) {
         position: index / (colors.length - 1),
       }));
 
-      return (position: Position) => colorRamp(sample(position), stops);
+      return (position: Position) => colorRamp(sample(position), stops, 'linear');
     },
   };
 }
 
 export function bandWeight(offset: TSLNode, radius: TSLNode | number) {
-  return smoothstep(float(0), float(radius), abs(offset)).oneMinus();
+  return smoothstep(float(0), float(radius).max(1e-6), abs(offset)).oneMinus();
 }
