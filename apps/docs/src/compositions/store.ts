@@ -3,7 +3,12 @@ import { isRecord } from '@/lib/is-record';
 
 import type { ComponentName, Composition, EntryProps, StackEntry } from './define';
 
-export function presetNames(composition: Composition): string[] {
+export interface PresetList {
+  readonly defaultPresetName: string;
+  readonly presets: ReadonlyArray<{ readonly name: string }>;
+}
+
+export function presetNames(composition: PresetList): string[] {
   return [composition.defaultPresetName, ...composition.presets.map(({ name }) => name)];
 }
 
@@ -72,7 +77,7 @@ export interface CompositionStore extends ControlStore<CompositionState> {
 }
 
 export function isCompositionStore(store: ControlStore<object>): store is CompositionStore {
-  return 'getPreset' in store && 'loadPreset' in store;
+  return 'getPreset' in store && 'loadPreset' in store && 'seed' in store;
 }
 
 export type SeedFields = (
@@ -93,14 +98,21 @@ export function createCompositionStore(
     );
   };
 
-  let preset = composition.defaultPresetName;
-  const store = createControlStore(loadedProps(preset));
+  return { ...createPresetStore(composition.defaultPresetName, loadedProps), seed };
+}
+
+export function createPresetStore<T extends object>(
+  initial: string,
+  loadedProps: (name: string) => T,
+  options?: { preserveSharing?: boolean },
+) {
+  let preset = initial;
+  const store = createControlStore(loadedProps(preset), options);
 
   return {
     ...store,
     getPreset: () => preset,
-    seed,
-    loadPreset: (presetName) => {
+    loadPreset: (presetName: string) => {
       const loaded = loadedProps(presetName);
 
       preset = presetName;

@@ -1,0 +1,120 @@
+.probe {
+  composes: probe from './pattern-probe.module.css';
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+}
+
+.views {
+  composes: views from './pattern-probe.module.css';
+  margin-left: auto;
+}
+
+.playback,
+.tuning button {
+  min-width: 6rem;
+  background: var(--white-a5);
+}
+
+.playback:hover,
+.tuning button:hover {
+  background: var(--white-a10);
+}
+
+.canvas {
+  composes: canvas from './pattern-probe.module.css';
+  height: clamp(18rem, 52svh, 30rem);
+}
+
+.labels {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  place-items: start;
+  pointer-events: none;
+}
+
+.labels::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: var(--spacing-1);
+  margin: auto;
+  background: var(--black);
+}
+
+.labels span {
+  margin: var(--spacing-3);
+  padding: var(--spacing-1) var(--spacing-2);
+  border-radius: var(--radius-md);
+  background: var(--black-a80);
+  font-size: var(--font-size-xs);
+}
+
+.controls {
+  composes: controls from './pattern-probe.module.css';
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--spacing-6);
+}
+
+.tuning summary {
+  width: fit-content;
+  color: var(--white-a70);
+  cursor: pointer;
+}
+
+.tuning .controls,
+.tuning button {
+  margin-top: var(--spacing-4);
+}
+
+@media (max-width: 48rem) {
+  .header {
+    flex-wrap: wrap;
+    row-gap: var(--spacing-4);
+  }
+
+  .views {
+    order: 1;
+    width: 100%;
+  }
+
+  .views button {
+    flex: 1 0 auto;
+    padding-inline: var(--spacing-1);
+  }
+}
+
+@media (max-width: 40rem) {
+  .probe {
+    gap: var(--spacing-4);
+    margin-block: var(--spacing-2);
+    padding-bottom: var(--spacing-16);
+  }
+
+  .header h1 {
+    font-size: var(--font-size-xl);
+  }
+
+  .canvas {
+    height: max(45svh, 100vw);
+  }
+
+  .labels,
+  .controls {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(2, 1fr);
+    gap: var(--spacing-4);
+  }
+
+  .labels::after {
+    width: auto;
+    height: var(--spacing-1);
+  }
+}

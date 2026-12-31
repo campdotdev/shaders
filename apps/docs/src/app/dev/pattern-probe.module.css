@@ -1,0 +1,61 @@
+.probe {
+  display: grid;
+  gap: var(--spacing-6);
+  max-width: 72rem;
+  margin: var(--spacing-6) auto;
+  padding: var(--spacing-4);
+  font-size: var(--font-size-sm);
+}
+
+.probe h1 {
+  font-size: var(--font-size-2xl);
+}
+
+.probe button {
+  padding: var(--spacing-2) var(--spacing-4);
+  border: 0;
+  border-radius: var(--radius-lg);
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.canvas {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background: var(--black);
+}
+
+.controls label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--spacing-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.controls input {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: var(--lime-50);
+}
+
+.views {
+  display: flex;
+  gap: var(--spacing-1);
+  padding: var(--spacing-1);
+  border-radius: var(--radius-xl);
+  background: var(--white-a5);
+}
+
+.views button {
+  background: transparent;
+}
+
+.views button:hover {
+  background: var(--white-a5);
+}
+
+.views button[aria-pressed='true'] {
+  background: var(--white-a10);
+}

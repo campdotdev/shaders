@@ -14,16 +14,18 @@ import { PathPrefixProvider } from '@/components/controls/context';
 import { SelectField } from '@/components/controls/SelectInput';
 import { normalizePath } from '@/components/controls/store';
 import type { Composition, CompositionControl } from '@/compositions/define';
-import { type CompositionStore, presetNames } from '@/compositions/store';
+import { type CompositionStore, type PresetList, presetNames } from '@/compositions/store';
 
 import { useLoadedPreset } from './use-loaded-preset';
+
+type EditorStore = Pick<CompositionStore, 'subscribe' | 'getPreset' | 'loadPreset' | 'getAtPath'>;
 
 export function CustomizePanel({
   composition,
   store,
 }: {
-  composition: Composition;
-  store: CompositionStore;
+  composition: PresetList & Pick<Composition, 'controls'>;
+  store: EditorStore;
 }) {
   return (
     <ControlPanel title="Customize">
@@ -43,13 +45,7 @@ export function CustomizePanel({
   );
 }
 
-function PresetPicker({
-  composition,
-  store,
-}: {
-  composition: Composition;
-  store: CompositionStore;
-}) {
+function PresetPicker({ composition, store }: { composition: PresetList; store: EditorStore }) {
   const preset = useLoadedPreset(store);
   const options = presetNames(composition).map((name) => ({
     label: name,
@@ -61,13 +57,7 @@ function PresetPicker({
   );
 }
 
-function CuratedControl({
-  control,
-  store,
-}: {
-  control: CompositionControl;
-  store: CompositionStore;
-}) {
+function CuratedControl({ control, store }: { control: CompositionControl; store: EditorStore }) {
   const target = useMemo(
     () => [control.entry, ...normalizePath(control.path)],
     [control.entry, control.path],

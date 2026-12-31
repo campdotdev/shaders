@@ -80,9 +80,72 @@ function writeAtPath(target: unknown, path: ControlPath, value: unknown): unknow
   return write(target, path);
 }
 
+function replaceAliases(root: object, target: object, replacement: object) {
+  const copies = new WeakMap<object, object>([[target, replacement]]);
+
+  function visit(node: object): object {
+    const cached = copies.get(node);
+
+    if (cached) return cached;
+
+    let next = node;
+
+    for (const key of Object.keys(node)) {
+      const child: unknown = Reflect.get(node, key);
+
+      if (child === null || typeof child !== 'object') continue;
+
+      const updated = visit(child);
+
+      if (updated === child) continue;
+      if (next === node) next = Array.isArray(node) ? node.slice() : { ...node };
+      Reflect.set(next, key, updated);
+    }
+    copies.set(node, next);
+
+    return next;
+  }
+
+  return visit(root);
+}
+
+function writeShared(target: object, path: ControlPath, value: unknown) {
+  let parent: unknown = target;
+  const key = path.at(-1);
+
+  for (const segment of path.slice(0, -1)) {
+    if (parent === null || typeof parent !== 'object' || !Object.hasOwn(parent, segment)) {
+      throw new Error(`Invalid shared control path "${describePath(path)}".`);
+    }
+    parent = Reflect.get(parent, segment);
+  }
+
+  if (
+    key === undefined ||
+    parent === null ||
+    typeof parent !== 'object' ||
+    !Object.hasOwn(parent, key)
+  ) {
+    throw new Error(`Invalid shared control path "${describePath(path)}".`);
+  }
+  const current: unknown = Reflect.get(parent, key);
+
+  if ((typeof value !== 'string' && !Number.isFinite(value)) || typeof value !== typeof current) {
+    throw new Error(`Expected a matching literal at "${describePath(path)}".`);
+  }
+  if (Object.is(current, value)) return target;
+  const replacement = Array.isArray(parent) ? parent.slice() : { ...parent };
+
+  Reflect.set(replacement, key, value);
+
+  return replaceAliases(target, parent, replacement);
+}
+
 export function createControlStore<TParams extends object>(
   initial: TParams,
+  { preserveSharing = false } = {},
 ): ControlStore<TParams> {
+  const write = preserveSharing ? writeShared : writeAtPath;
   let pristine = structuredClone(initial);
   const listeners = new Set<() => void>();
 
@@ -107,7 +170,7 @@ export function createControlStore<TParams extends object>(
 
     setAtPath: (path, value) => {
       // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-      snapshot = writeAtPath(snapshot, path, value) as TParams;
+      snapshot = write(snapshot, path, value) as TParams;
       emit();
     },
 

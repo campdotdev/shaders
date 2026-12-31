@@ -18,8 +18,9 @@ import {
 import { Mesh, MeshBasicNodeMaterial, type Node, PlaneGeometry } from 'three/webgpu';
 
 import { colorRamp, type ColorSpace } from '../../engine.js';
+import { waveCurve } from '../../primitives/wave-curve/wave-curve.js';
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
-import { useAnimatableSpeed } from '../../react/hooks/use-animatable-speed/use-animatable-speed.js';
+import type { useAnimatableSpeed } from '../../react/hooks/use-animatable-speed/use-animatable-speed.js';
 import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/use-animatable-uniform.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { parseColor, toColorRampStops } from '../shared/color.js';
@@ -32,7 +33,7 @@ export interface WaveLinesShaderProps {
   lines: WaveLinesShaderLine[];
   amplitude: AnimatableProp<number>;
   frequency: AnimatableProp<number>;
-  speed: AnimatableProp<number>;
+  phase: ReturnType<typeof useAnimatableSpeed>;
   softness: AnimatableProp<number>;
   brightness: AnimatableProp<number>;
   opacity: AnimatableProp<number>;
@@ -56,7 +57,6 @@ const EXPONENT_HAZY = 1;
 const DRIVE_SCALE = 2;
 const BODY_EDGE = 0.004;
 
-const SCROLL_RATE = 2;
 const LINE_STAGGER = 0.35;
 const BRAID_RATE = 0.35;
 const PULSE_STAGGER = 0.35;
@@ -66,7 +66,7 @@ export function WaveLinesShader({
   lines,
   amplitude,
   frequency,
-  speed,
+  phase: time,
   softness,
   brightness,
   opacity,
@@ -83,7 +83,6 @@ export function WaveLinesShader({
 
   const ampUniform = useAnimatableUniform<number>(amplitude);
   const freqUniform = useAnimatableUniform<number>(frequency);
-  const phaseUniform = useAnimatableSpeed(speed);
   const softnessUniform = useAnimatableUniform<number>(softness);
   const brightnessUniform = useAnimatableUniform<number>(brightness);
   const opacityUniform = useAnimatableUniform<number>(opacity);
@@ -106,8 +105,10 @@ export function WaveLinesShader({
 
     const yBase = samplePosition.y.add(baselineUniform);
 
-    const time = phaseUniform;
-    const wavePhase = samplePosition.x.mul(freqUniform).mul(Math.PI).sub(time.mul(SCROLL_RATE));
+    const curve = waveCurve(samplePosition.x, time, {
+      frequency: freqUniform,
+      amplitude: ampUniform,
+    });
 
     const flareInput = samplePosition.x.abs().div(max(flareRadiusUniform, 0.05));
     const flareRamp = smoothstep(float(FLARE_START), float(1), flareInput);
@@ -147,13 +148,11 @@ export function WaveLinesShader({
         .mul(time)
         .add(LINE_STAGGER)
         .mul(layerIndex);
-      const wave = sin(wavePhase.add(lineStagger));
-
       const depthWeight = 1 - layerIndex / lines.length;
       const pulseBase = sin(time.add(layerIndex * PULSE_STAGGER));
       const pulse = sin(pulseBase.mul(Math.PI / 2));
       const envelope = pulse.mul(breathingUniform).mul(depthWeight).add(1);
-      const layerY = yBase.add(wave.mul(ampUniform).mul(envelope));
+      const layerY = yBase.add(curve.offset(lineStagger).mul(envelope));
 
       const distanceFromLine = layerY.abs();
       const distanceOutside = distanceFromLine.sub(halfWidth).max(0);
@@ -191,7 +190,7 @@ export function WaveLinesShader({
     linesKey,
     ampUniform,
     freqUniform,
-    phaseUniform,
+    time,
     softnessUniform,
     brightnessUniform,
     opacityUniform,

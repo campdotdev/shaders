@@ -86,6 +86,7 @@ export function LinearGradientShader({
 
     return () => {
       shaderContext.scene.remove(mesh);
+      shaderContext.scheduler.requestRender();
       try {
         material.dispose();
       } catch {}

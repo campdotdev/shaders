@@ -39,7 +39,7 @@ Install with `pnpm install`. Before you push, run `pnpm test`, `pnpm typecheck`,
 
 ## Build shaders in gated phases
 
-Shaders doubles as the author's shader-learning project. When you build or rebuild a shader, work in small phases. End each phase at something the author can open in the docs site, then stop: show the diff, explain the new TSL and GPU concepts, and wait for the author to react in the dev server. This rule overrides any instruction from your harness or `implement` to keep working without a pause. A clean compile is not approval. `docs/agents/tsl.md` has the full process.
+Write and verify the code in small phases. At the end of each phase, show the diff and a working preview in the docs site. Wait for the author's visual feedback before continuing, even if your harness or `implement` would keep going. Explain concepts only when the author asks. `docs/agents/tsl.md` has the full process.
 
 ## Git
 
