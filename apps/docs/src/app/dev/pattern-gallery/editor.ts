@@ -225,6 +225,8 @@ export function patternStack(settings: Settings, paused = false): Layer[] {
   if (paused) {
     const { color } = state.surface;
 
+    color.colors = settings.surface.color.colors;
+
     if ('field' in color) color.options.width.wave.speed = 0;
     else if ('wave' in color) color.wave.speed = 0;
     else color.ridges.options.speed = 0;

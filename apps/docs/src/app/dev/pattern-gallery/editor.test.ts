@@ -98,3 +98,22 @@ it.each(documents)('$title has cloneable presets and every control edits a liter
     }
   }
 });
+
+it.each([
+  ['tide', 'dots.size.max', 'surface.color.colors'],
+  ['ridges', 'dots.size.max', 'surface.color.colors'],
+  ['wave-lines', 'bands.width', 'bands.layers'],
+  ['tidal-stone', 'surface.color.options.width.max', 'surface.color.colors'],
+])('keeps unaffected arrays stable when editing %s', (slug, target, unchanged) => {
+  const { store } = open(slug);
+  const path = normalizePath(unchanged);
+  const before = store.getAtPath(path);
+
+  store.setAtPath(normalizePath(target), 0.05);
+  expect(store.getAtPath(path)).toBe(before);
+  const [layer] = patternStack(store.getSnapshot(), true);
+
+  if (layer?.component === 'Fill') expect(layer.props.color.colors).toBe(before);
+  else if (layer?.component === 'Lines') expect(layer.props.layers).toBe(before);
+  else throw new Error('Expected Fill or Lines');
+});

@@ -80,9 +80,37 @@ function writeAtPath(target: unknown, path: ControlPath, value: unknown): unknow
   return write(target, path);
 }
 
-function writeShared<T extends object>(target: T, path: ControlPath, value: unknown): T {
-  const next = structuredClone(target);
-  let parent: unknown = next;
+function replaceAliases(root: object, target: object, replacement: object) {
+  const copies = new WeakMap<object, object>([[target, replacement]]);
+
+  function visit(node: object): object {
+    const cached = copies.get(node);
+
+    if (cached) return cached;
+
+    let next = node;
+
+    for (const key of Object.keys(node)) {
+      const child: unknown = Reflect.get(node, key);
+
+      if (child === null || typeof child !== 'object') continue;
+
+      const updated = visit(child);
+
+      if (updated === child) continue;
+      if (next === node) next = Array.isArray(node) ? node.slice() : { ...node };
+      Reflect.set(next, key, updated);
+    }
+    copies.set(node, next);
+
+    return next;
+  }
+
+  return visit(root);
+}
+
+function writeShared(target: object, path: ControlPath, value: unknown) {
+  let parent: unknown = target;
   const key = path.at(-1);
 
   for (const segment of path.slice(0, -1)) {
@@ -105,9 +133,12 @@ function writeShared<T extends object>(target: T, path: ControlPath, value: unkn
   if ((typeof value !== 'string' && !Number.isFinite(value)) || typeof value !== typeof current) {
     throw new Error(`Expected a matching literal at "${describePath(path)}".`);
   }
-  Reflect.set(parent, key, value);
+  if (Object.is(current, value)) return target;
+  const replacement = Array.isArray(parent) ? parent.slice() : { ...parent };
 
-  return next;
+  Reflect.set(replacement, key, value);
+
+  return replaceAliases(target, parent, replacement);
 }
 
 export function createControlStore<TParams extends object>(
