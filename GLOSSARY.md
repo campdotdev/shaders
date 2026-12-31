@@ -184,8 +184,11 @@ One complete set of a composition's props, which a visitor can pick as a startin
 _Avoid_: Variant, theme
 
 **Control**:
-One input in a control panel, such as a demo's or a composition's. A composition's control sets exactly one prop of one Source or Effect in its stack.
+One input in a control panel, such as a demo's or a composition's. A composition's control edits one literal value, either a prop or an argument inside a supported prop. When two Sources share a wave, one frequency edit affects both.
 _Avoid_: Knob, setting
+
+**Shared pattern**:
+One pattern that several inputs sample. For example, Fill can color the pixels below a wave while Dot Field uses the same wave to size its marks. Two waves created separately with equal settings are independent.
 
 ### Docs site
 
