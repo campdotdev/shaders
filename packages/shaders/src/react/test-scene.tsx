@@ -8,7 +8,14 @@ import { ShaderContext, type ShaderContextValue } from './context/shader-context
 
 const FRAME_MS = 16;
 
-function stubFrameQueue() {
+interface FrameQueue {
+  isFrameQueued: () => boolean;
+  stepFrame: () => void;
+}
+
+let sharedQueue: FrameQueue | null = null;
+
+function stubFrameQueue(): FrameQueue {
   const queue = new Map<number, FrameRequestCallback>();
   let lastId = 0;
   let now = 0;
@@ -35,8 +42,20 @@ function stubFrameQueue() {
   };
 }
 
+function shareFrameQueue(): FrameQueue {
+  if (sharedQueue !== null) return sharedQueue;
+
+  sharedQueue = stubFrameQueue();
+  onTestFinished(() => {
+    sharedQueue = null;
+    vi.unstubAllGlobals();
+  });
+
+  return sharedQueue;
+}
+
 export function createTestScene() {
-  const { isFrameQueued, stepFrame } = stubFrameQueue();
+  const { isFrameQueued, stepFrame } = shareFrameQueue();
 
   const scene = new Scene();
   const camera = new OrthographicCamera();
@@ -70,7 +89,6 @@ export function createTestScene() {
   onTestFinished(() => {
     scheduler.dispose();
     cursorInput.dispose();
-    vi.unstubAllGlobals();
   });
 
   function Wrapper({ children }: { children: ReactNode }) {

@@ -37,7 +37,7 @@ The hook rebuilds when `bakedKey` or the scene changes, and at no other time. Ev
 
 ### Test a Source on a real scene
 
-`createTestScene` in `react/test-scene.tsx` gives a test a real three `Scene` and a real `FrameScheduler`, with a stub renderer and a frame queue you step by hand. For Strict Mode, pass `reactStrictMode: true` to `render` or `renderHook`. React skips the double mount when `<StrictMode>` sits inside the wrapper component, so the test would pass without checking anything.
+`createTestScene` in `react/test-scene.tsx` gives a test a real three `Scene` and a real `FrameScheduler`, with a stub renderer and a frame queue you step by hand. Scenes in the same test share one queue, as scenes on a page do, so `stepFrame` steps them all. For Strict Mode, pass `reactStrictMode: true` to `render` or `renderHook`. React skips the double mount when `<StrictMode>` sits inside the wrapper component, so the test would pass without checking anything.
 
 ## Keep the material stable
 
