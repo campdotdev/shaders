@@ -9,7 +9,6 @@ import {
 } from '@camp-dev/shaders';
 import { floor, fract, mix, sin, smoothstep, uint, uv } from 'three/tsl';
 
-import { toColorRampStops } from '../../../../../../packages/shaders/src/components/shared/color';
 import type {
   LinePath,
   LineStack,
@@ -19,6 +18,7 @@ import type {
   Position,
 } from '../../../../../../packages/shaders/src/primitives/pattern/pattern';
 import { waves } from '../../../../../../packages/shaders/src/primitives/wave-curve/wave-curve';
+import { fixedStops } from './fixed-stops';
 import { Lines } from './lines';
 import type { BandPath } from './paths';
 
@@ -115,11 +115,7 @@ export function WaveBands({
 
     return layers.map(({ colors, width: override }) => ({
       width: widening.mul(override ?? lineWidth),
-      color: colorRamp(
-        gradient,
-        toColorRampStops(colors.map((stop) => ({ color: stop }))),
-        colorSpace,
-      ),
+      color: colorRamp(gradient, fixedStops(colors), colorSpace),
     }));
   }, [colorDrift, colorSpace, flare, flareRadius, layers, lineWidth, time]);
 

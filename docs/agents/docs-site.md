@@ -42,7 +42,7 @@ A composition is a typed document, as ADR 0005 decides. Write it at `apps/docs/s
 
 ### Colors commit on release, numbers commit live
 
-The `colorRamp` components rebuild their material when a color changes, so a color drag that wrote on every move would recompile the shader every frame. `ColorPopoverContents` holds a draft and writes to the store on pointer release. `SliderInput` writes on every change, because numeric props ride stable uniforms.
+`ColorPopoverContents` holds a draft and writes to the store on pointer release. `SliderInput` writes on every change. Colors and most numbers ride stable uniforms, so those writes don't compile a shader. A stop's position does, because `colorRamp` takes literal positions. Don't put a prop in a scene's React `key`: that remounts the component and compiles its shader again.
 
 ### Color values are `oklch()` strings
 

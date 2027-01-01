@@ -8,10 +8,10 @@ import { ditherThreshold } from '../../engine.js';
 import { linearToOklab } from '../../primitives/color-space/oklab.js';
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
 import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/use-animatable-uniform.js';
+import { useColorUniforms } from '../../react/hooks/use-color-uniforms/use-color-uniforms.js';
 import { useResample } from '../../react/hooks/use-resample/use-resample.js';
 import { useResize } from '../../react/hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
-import { parseColor } from '../shared/color.js';
 
 export interface PaletteMapShaderProps {
   colors: string[];
@@ -25,7 +25,7 @@ export function PaletteMapShader({ colors, pixelSize, spread }: PaletteMapShader
   const pixelSizeUniform = useAnimatableUniform(pixelSize);
   const spreadUniform = useAnimatableUniform(spread);
 
-  const colorsKey = colors.join('|');
+  const { colorUniforms } = useColorUniforms(colors);
 
   const shaderContext = useShaderContext();
   const resize = useResize();
@@ -69,7 +69,7 @@ export function PaletteMapShader({ colors, pixelSize, spread }: PaletteMapShader
       const lastIndex = colors.length - 1;
       const level = lightness.mul(lastIndex).add(rounding).floor().clamp(0, lastIndex);
 
-      const palette = colors.map((entry) => vec3(...parseColor(entry)));
+      const palette = colorUniforms().map((entry) => vec3(entry));
       let picked = palette[0] ?? vec3(0, 0, 0);
 
       for (let index = 1; index < palette.length; index += 1) {
@@ -82,7 +82,7 @@ export function PaletteMapShader({ colors, pixelSize, spread }: PaletteMapShader
 
       return vec4(picked.mul(beneath.a), beneath.a);
     },
-    [colorsKey, pixelSizeUniform, spreadUniform, dprUniform],
+    [colors.length, pixelSizeUniform, spreadUniform, dprUniform],
   );
 
   return null;

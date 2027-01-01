@@ -33,7 +33,8 @@ import { useAspectUniform } from '../../react/hooks/use-aspect-uniform/use-aspec
 import { useColorUniform } from '../../react/hooks/use-color-uniform/use-color-uniform.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { useStaticSceneHint } from '../../react/hooks/use-static-hint/use-static-hint.js';
-import { type ColorStop, colorStopsKey, toColorRampStops } from '../shared/color.js';
+import type { ColorStop } from '../shared/color.js';
+import { useColorStops } from '../shared/use-color-stops.js';
 
 const MAX_BORDER_GAP = 0.1;
 const MAX_BORDER_SOFTNESS = 0.1;
@@ -91,7 +92,7 @@ export function VoronoiShader({
   const stepsUniform = useAnimatableUniform<number>(steps);
   const shadingUniform = useAnimatableUniform<number>(shading);
 
-  const stopsKey = colorStopsKey(stops);
+  const { stopsKey, rampStops } = useColorStops(stops);
 
   const seedVec = useMemo(() => new Vector2(0, 0), []);
   const seedUniform = useMemo(() => uniform(seedVec), [seedVec]);
@@ -134,7 +135,7 @@ export function VoronoiShader({
       const radialShift = borderDepth.sub(0.5).mul(shadingUniform);
       const rampInput = clamp(cellValue.add(radialShift), 0, 1);
 
-      const cellColor = colorRamp(rampInput, toColorRampStops(stops), colorSpace, hueInterpolation);
+      const cellColor = colorRamp(rampInput, rampStops(), colorSpace, hueInterpolation);
 
       const gap = borderWidthUniform.mul(MAX_BORDER_GAP);
       const band = fwidth(cells.edgeDistance).add(borderSoftnessUniform.mul(MAX_BORDER_SOFTNESS));
@@ -151,12 +152,7 @@ export function VoronoiShader({
         hueInterpolation,
       );
 
-      const baseCellColor = colorRamp(
-        cellValue,
-        toColorRampStops(stops),
-        colorSpace,
-        hueInterpolation,
-      );
+      const baseCellColor = colorRamp(cellValue, rampStops(), colorSpace, hueInterpolation);
 
       if (edge) {
         const rim = edge(cells.edgeDistance, scaleUniform.div(screenSize.y));

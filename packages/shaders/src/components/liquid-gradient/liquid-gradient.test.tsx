@@ -189,6 +189,21 @@ describe('LiquidGradient with half-float targets', () => {
     expect(drawCounts(renderer, passes)).toEqual({ flow: 0, paint: 0, ramp: 0, average: 0 });
   });
 
+  it('redraws only the ramp and the average once when a color changes', () => {
+    const renderer = makeRenderer();
+    const scene = makeScene(renderer);
+    const blue = { color: '#0000ff' };
+    const { rerender } = render(<LiquidGradient speed={0} stops={[{ color: '#ff0000' }, blue]} />, {
+      wrapper: scene.Wrapper,
+    });
+    const passes = drawFirstFrame(renderer, scene.livePrePasses());
+
+    rerender(<LiquidGradient speed={0} stops={[{ color: '#00ff00' }, blue]} />);
+
+    expect(drawCounts(renderer, passes)).toEqual({ flow: 0, paint: 0, ramp: 1, average: 1 });
+    expect(drawCounts(renderer, passes)).toEqual({ flow: 0, paint: 0, ramp: 0, average: 0 });
+  });
+
   it('redraws only the flow on each frame the flow moves', () => {
     const renderer = makeRenderer();
     const scene = makeScene(renderer);
