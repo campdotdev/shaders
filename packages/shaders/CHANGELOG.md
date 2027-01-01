@@ -1,5 +1,17 @@
 # @camp-dev/shaders
 
+## 0.24.1
+
+### Patch Changes
+
+- 23ed1ba: `LinearGradient` now mounts through an internal hook that every Source will share. Its props and its image are unchanged.
+- 50d9de5: Changing a color no longer compiles a new shader, so colors can change on every frame without freezing the page. This covers every component that takes colors. Adding, removing, or moving a stop still compiles a new one.
+
+  `ConicGradient` and `RadialGradient` now repaint a still scene when a stop moves, or when `colorSpace` or `hueInterpolation` changes.
+
+- 2fd59ed: A parked scene now redraws when a `LinearGradient`, `Voronoi`, or `DotField` unmounts, or when `stops`, `colorSpace`, or `hueInterpolation` changes on `LinearGradient` or `Voronoi`. Before, the old image stayed on screen until something else asked for a frame. A scene frozen with `paused` still holds its frame.
+- 2fd59ed: `DotField` now draws nothing when `dotSize` is 0 or less. Before, a mark could still show where a grid point landed on or near the center of a pixel.
+
 ## 0.24.0
 
 ### Minor Changes
