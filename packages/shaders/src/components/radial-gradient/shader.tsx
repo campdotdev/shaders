@@ -16,7 +16,8 @@ import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/u
 import { useAspectUniform } from '../../react/hooks/use-aspect-uniform/use-aspect-uniform.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { useStaticSceneHint } from '../../react/hooks/use-static-hint/use-static-hint.js';
-import { type ColorStop, colorStopsKey, toColorRampStops } from '../shared/color.js';
+import type { ColorStop } from '../shared/color.js';
+import { useColorStops } from '../shared/use-color-stops.js';
 
 export interface RadialGradientShaderProps {
   stops: ColorStop[];
@@ -51,7 +52,7 @@ export function RadialGradientShader({
 
   useStaticSceneHint(isStatic);
 
-  const stopsKey = colorStopsKey(stops);
+  const { stopsKey, rampStops } = useColorStops(stops);
 
   const radiusUniform = useAnimatableUniform<number>(radius);
   const stretchUniform = useAnimatableUniform<number>(stretch);
@@ -65,8 +66,6 @@ export function RadialGradientShader({
 
   useEffect(() => {
     if (!shaderContext) return;
-
-    const rampStops = toColorRampStops(stops);
 
     const centered = uv().sub(centerUniform);
 
@@ -96,11 +95,12 @@ export function RadialGradientShader({
 
     const material = new MeshBasicNodeMaterial();
 
-    material.colorNode = colorRamp(rampCoord, rampStops, colorSpace, hueInterpolation);
+    material.colorNode = colorRamp(rampCoord, rampStops(), colorSpace, hueInterpolation);
 
     const mesh = new Mesh(new PlaneGeometry(2, 2), material);
 
     shaderContext.scene.add(mesh);
+    shaderContext.scheduler.requestRender();
 
     return () => {
       shaderContext.scene.remove(mesh);
@@ -110,6 +110,7 @@ export function RadialGradientShader({
       try {
         mesh.geometry.dispose();
       } catch {}
+      shaderContext.scheduler.requestRender();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [

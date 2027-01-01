@@ -21,7 +21,7 @@ const parkGradient = () => {
 
 describe('LinearGradient at speed 0', () => {
   it.each<[string, LinearGradientProps]>([
-    ['stops', { stops: [{ color: '#00ff00' }, { color: '#0000ff' }] }],
+    ['stops', { stops: [{ color: '#ff0000' }, { color: '#0000ff', position: 0.5 }] }],
     ['colorSpace', { colorSpace: 'oklch' }],
     ['hueInterpolation', { hueInterpolation: 'longer' }],
   ])('repaints a parked scene with a new material when %s changes', (_prop, change) => {

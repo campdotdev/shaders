@@ -64,7 +64,7 @@ export function createTestScene() {
   const cursorInput = new CursorInput({ element: canvas });
   const render = vi.fn();
   const renderer = {
-    three: { domElement: canvas, render },
+    three: { domElement: canvas, render, getPixelRatio: () => 1 },
     backend: 'webgl2',
     dispose: () => undefined,
     resize: () => undefined,

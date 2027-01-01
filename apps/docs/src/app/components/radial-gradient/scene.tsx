@@ -15,10 +15,6 @@ export default function RadialGradientScene({
   params?: Params;
   children?: ReactNode;
 } = {}) {
-  const remountKey = `${params.colorSpace}-${params.hueInterpolation}-${params.stops
-    .map((stop) => `${stop.color}@${stop.position}`)
-    .join(',')}`;
-
   return (
     <ShaderScene maxFPS={PREVIEW_FPS}>
       <RadialGradient
@@ -26,7 +22,6 @@ export default function RadialGradientScene({
         center={params.center}
         colorSpace={params.colorSpace}
         hueInterpolation={params.hueInterpolation}
-        key={remountKey}
         radius={params.radius}
         repeat={params.repeat}
         speed={params.speed}

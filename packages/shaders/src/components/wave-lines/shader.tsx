@@ -2,28 +2,16 @@
 
 import { useEffect } from 'react';
 
-import {
-  float,
-  fract,
-  max,
-  mix,
-  type ShaderNodeObject,
-  sin,
-  smoothstep,
-  uv,
-  vec2,
-  vec3,
-  vec4,
-} from 'three/tsl';
-import { Mesh, MeshBasicNodeMaterial, type Node, PlaneGeometry } from 'three/webgpu';
+import { float, fract, max, mix, sin, smoothstep, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Mesh, MeshBasicNodeMaterial, PlaneGeometry } from 'three/webgpu';
 
 import { colorRamp, type ColorSpace } from '../../engine.js';
 import { waveCurve } from '../../primitives/wave-curve/wave-curve.js';
 import type { AnimatableProp } from '../../react/hooks/animatable-signal/animatable-signal.js';
 import type { useAnimatableSpeed } from '../../react/hooks/use-animatable-speed/use-animatable-speed.js';
 import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/use-animatable-uniform.js';
+import { useColorUniforms } from '../../react/hooks/use-color-uniforms/use-color-uniforms.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
-import { parseColor, toColorRampStops } from '../shared/color.js';
 
 export interface WaveLinesShaderLine {
   color?: string | string[];
@@ -62,6 +50,12 @@ const BRAID_RATE = 0.35;
 const PULSE_STAGGER = 0.35;
 const FLARE_START = 0;
 
+function lineColorList({ color = DEFAULT_LAYER_COLOR }: WaveLinesShaderLine): string[] {
+  if (!Array.isArray(color)) return [color];
+
+  return color.length > 0 ? color : [DEFAULT_LAYER_COLOR];
+}
+
 export function WaveLinesShader({
   lines,
   amplitude,
@@ -94,9 +88,9 @@ export function WaveLinesShader({
   const flareRadiusUniform = useAnimatableUniform<number>(flareRadius);
   const colorDriftUniform = useAnimatableUniform<number>(colorDrift);
 
-  const linesKey = lines
-    .map((line) => (Array.isArray(line.color) ? line.color.join(',') : (line.color ?? '')))
-    .join('||');
+  const lineColors = lines.map(lineColorList);
+  const linesKey = lineColors.map(({ length }) => length).join('|');
+  const { colorUniforms } = useColorUniforms(lineColors.flat());
 
   useEffect(() => {
     if (!shaderContext) return;
@@ -123,25 +117,19 @@ export function WaveLinesShader({
     const drive = brightnessUniform.mul(DRIVE_SCALE).max(0);
     const bodyOpacity = opacityUniform.clamp(0, 1);
 
+    const uniforms = colorUniforms();
     let waveColor = vec3(0, 0, 0);
 
-    for (const [layerIndex, layer] of [...lines.entries()].reverse()) {
-      const layerColor = layer.color ?? DEFAULT_LAYER_COLOR;
-
-      let lineColor: ShaderNodeObject<Node>;
-
-      if (Array.isArray(layerColor) && layerColor.length > 1) {
-        const rampStops = toColorRampStops(layerColor.map((stopColor) => ({ color: stopColor })));
-
-        lineColor = colorRamp(rampT, rampStops, colorSpace);
-      } else {
-        const singleColor = Array.isArray(layerColor)
-          ? (layerColor[0] ?? DEFAULT_LAYER_COLOR)
-          : layerColor;
-        const [redChannel, greenChannel, blueChannel] = parseColor(singleColor);
-
-        lineColor = vec3(redChannel, greenChannel, blueChannel);
-      }
+    for (const [layerIndex, colors] of [...lineColors.entries()].reverse()) {
+      const firstIndex = lineColors.slice(0, layerIndex).flat().length;
+      const rampStops = uniforms
+        .slice(firstIndex, firstIndex + colors.length)
+        .map((color, index) => ({ color, position: index / Math.max(colors.length - 1, 1) }));
+      const [firstStop] = rampStops;
+      const lineColor =
+        firstStop !== undefined && rampStops.length === 1
+          ? vec3(firstStop.color)
+          : colorRamp(rampT, rampStops, colorSpace);
 
       const lineStagger = braidingUniform
         .mul(BRAID_RATE)

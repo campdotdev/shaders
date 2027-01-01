@@ -55,9 +55,9 @@ import type {
 import { useAnimatablePoint } from '../../react/hooks/use-animatable-point/use-animatable-point.js';
 import { useAnimatableSpeed } from '../../react/hooks/use-animatable-speed/use-animatable-speed.js';
 import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/use-animatable-uniform.js';
+import { useColorUniform } from '../../react/hooks/use-color-uniform/use-color-uniform.js';
 import { type ResizeValue, useResize } from '../../react/hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
-import { parseColor } from '../shared/color.js';
 import { type DotShape, resolveMarkEntries } from './marks.js';
 
 export type { DotShape } from './marks.js';
@@ -75,6 +75,8 @@ export interface DotFieldShaderProps {
   decay: AnimatableProp<number>;
   center: PositionProp;
 }
+
+const UNUSED_COLOR = '#000000';
 
 const CROSS_ARM_THICKNESS = 0.317;
 
@@ -95,7 +97,7 @@ interface DotFieldMaterialInputs {
   decayUniform: TSLNode;
   centerUniform: TSLNode;
   resUniform: TSLNode;
-  color: readonly [number, number, number] | SampleAtPosition;
+  color: TSLNode | SampleAtPosition;
 }
 
 function buildDotFieldMaterial({
@@ -137,7 +139,7 @@ function buildDotFieldMaterial({
 
   const center = cellIndex.mul(spacingUniform).div(resUniform).add(0.5);
   const diameter = typeof dotSize === 'function' ? dotSize(center) : dotSize;
-  const ink = typeof color === 'function' ? color(center) : vec3(...color);
+  const ink = typeof color === 'function' ? color(center) : vec3(color);
   const zeroScalar = vec2(0).x;
   const halfSize = zeroScalar.add(diameter).div(zeroScalar.add(spacingUniform).mul(2));
 
@@ -240,6 +242,12 @@ function pickMarkMask(
   return mask;
 }
 
+function useInk(color: string | SampleAtPosition): TSLNode | SampleAtPosition {
+  const colorUniform = useColorUniform(typeof color === 'string' ? color : UNUSED_COLOR);
+
+  return typeof color === 'string' ? colorUniform : color;
+}
+
 export function DotFieldShader({
   shape,
   spacing,
@@ -325,10 +333,7 @@ export function DotFieldShader({
   const wavelengthUniform = useAnimatableUniform<number>(wavelength);
   const decayUniform = useAnimatableUniform<number>(decay);
 
-  const parsedColor = useMemo(
-    () => (typeof color === 'string' ? parseColor(color) : color),
-    [color],
-  );
+  const ink = useInk(color);
 
   const centerUniform = useAnimatablePoint(center, { screenOrigin: true });
 
@@ -373,7 +378,7 @@ export function DotFieldShader({
       decayUniform,
       centerUniform,
       resUniform,
-      color: parsedColor,
+      color: ink,
     });
     const mesh = new Mesh(new PlaneGeometry(2, 2), material);
 
@@ -396,7 +401,7 @@ export function DotFieldShader({
     shapeKey,
     plan,
     atlasNode,
-    parsedColor,
+    ink,
     spacingUniform,
     dprUniform,
     diameter,

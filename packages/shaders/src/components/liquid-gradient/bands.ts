@@ -24,6 +24,7 @@ import {
   type TSLNode,
 } from '../../engine.js';
 import type { ShaderContextValue } from '../../react/context/shader-context.js';
+import type { ColorRevision } from '../../react/hooks/use-color-uniforms/use-color-uniforms.js';
 
 const MIN_BLEND_WIDTH = 1e-4;
 
@@ -33,6 +34,7 @@ const INLINE_AVERAGE_SAMPLES = 16;
 
 export interface BandPalette {
   stops: ColorRampStop[];
+  revision: ColorRevision;
   colorSpace: ColorSpace;
   hueInterpolation: HueInterpolation;
 }
@@ -121,11 +123,11 @@ export function createRampPass(shaderContext: ShaderContextValue, palette: BandP
 
   if (rampTexture === null) return inline;
 
-  let drawn = false;
+  let drawnRevision = Number.NaN;
   const removePrePass = shaderContext.registerPrePass(() => {
-    if (drawn) return;
+    if (palette.revision.current === drawnRevision) return;
+    drawnRevision = palette.revision.current;
     pass.render();
-    drawn = true;
   });
 
   return {
@@ -184,9 +186,11 @@ export function createAveragePass(
   }
 
   let drawnSoftness = Number.NaN;
+  let drawnRevision = Number.NaN;
   const removePrePass = shaderContext.registerPrePass(() => {
-    if (softness.value === drawnSoftness) return;
+    if (softness.value === drawnSoftness && palette.revision.current === drawnRevision) return;
     drawnSoftness = softness.value;
+    drawnRevision = palette.revision.current;
     pass.render();
   });
 

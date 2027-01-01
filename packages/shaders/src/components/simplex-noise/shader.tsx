@@ -17,7 +17,8 @@ import { useAnimatableSpeed } from '../../react/hooks/use-animatable-speed/use-a
 import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/use-animatable-uniform.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { useStaticSceneHint } from '../../react/hooks/use-static-hint/use-static-hint.js';
-import { type ColorStop, colorStopsKey, toColorRampStops } from '../shared/color.js';
+import type { ColorStop } from '../shared/color.js';
+import { useColorStops } from '../shared/use-color-stops.js';
 
 export interface SimplexNoiseShaderProps {
   scale: AnimatableProp<number>;
@@ -54,7 +55,7 @@ export function SimplexNoiseShader({
   const balanceUniform = useAnimatableUniform<number>(balance);
   const softnessUniform = useAnimatableUniform<number>(softness);
 
-  const stopsKey = colorStopsKey(stops);
+  const { stopsKey, rampStops } = useColorStops(stops);
 
   const seedVec = useMemo(() => new Vector2(0, 0), []);
   const seedUniform = useMemo(() => uniform(seedVec), [seedVec]);
@@ -83,11 +84,9 @@ export function SimplexNoiseShader({
       const quantized = quantize(contrastedValue, stepCount);
       const bandedValue = mix(quantized, contrastedValue, softnessUniform);
 
-      const rampStops = toColorRampStops(stops);
-
       const material = new MeshBasicNodeMaterial();
 
-      material.colorNode = colorRamp(bandedValue, rampStops, colorSpace, hueInterpolation);
+      material.colorNode = colorRamp(bandedValue, rampStops(), colorSpace, hueInterpolation);
 
       const mesh = new Mesh(new PlaneGeometry(2, 2), material);
 

@@ -16,7 +16,8 @@ import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/u
 import { useAspectUniform } from '../../react/hooks/use-aspect-uniform/use-aspect-uniform.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { useStaticSceneHint } from '../../react/hooks/use-static-hint/use-static-hint.js';
-import { type ColorStop, colorStopsKey, toColorRampStops } from '../shared/color.js';
+import type { ColorStop } from '../shared/color.js';
+import { useColorStops } from '../shared/use-color-stops.js';
 
 const THRESHOLD = 0.4;
 const MAX_SOFTNESS = 0.35;
@@ -74,7 +75,7 @@ export function BlobsShader({
     shaderContext?.scheduler.requestRender();
   }, [shaderContext, seedUniform, seed]);
 
-  const stopsKey = colorStopsKey(stops);
+  const { stopsKey, rampStops } = useColorStops(stops);
 
   const aspectNode = useAspectUniform();
 
@@ -102,7 +103,7 @@ export function BlobsShader({
       const depth = clamp(balls.field.sub(THRESHOLD).mul(DEPTH_RANGE), 0, 1);
       const rampInput = clamp(balls.blend.add(depth.sub(0.5).mul(shadingUniform)), 0, 1);
 
-      const gooColor = colorRamp(rampInput, toColorRampStops(stops), colorSpace, hueInterpolation);
+      const gooColor = colorRamp(rampInput, rampStops(), colorSpace, hueInterpolation);
 
       material.transparent = true;
       material.colorNode = vec4(gooColor, mask);

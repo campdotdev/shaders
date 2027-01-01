@@ -12,8 +12,8 @@ import { Fn, mix, screenSize, smoothstep, uv, vec4 } from 'three/tsl';
 import { addPlaneMesh } from '@/lib/meshUtils';
 import { paletteOklch } from '@/lib/palette';
 
-import { toColorRampStops } from '../../../../../../packages/shaders/src/components/shared/color';
 import type { edgeGlow } from '../../../../../../packages/shaders/src/primitives/edge-glow/edge-glow';
+import { fixedStops } from './fixed-stops';
 import type { cellDefaults } from './settings';
 
 const colors = [paletteOklch.sky[9], paletteOklch.blue[7], paletteOklch.violet[9]];
@@ -36,11 +36,7 @@ export function CellField({ scale, irregularity, drift, filled, edge, time }: Ce
     const color = Fn(() => {
       const point = uv().sub(0.5).mul(screenSize.div(screenSize.y)).mul(density);
       const cells = voronoiCells(point, { time, jitter, drift: motion });
-      const tint = colorRamp(
-        mix(uv().x, uv().y, 0.35),
-        toColorRampStops(colors.map((stop) => ({ color: stop }))),
-        'oklab',
-      ).max(0);
+      const tint = colorRamp(mix(uv().x, uv().y, 0.35), fixedStops(colors), 'oklab').max(0);
       const unitsPerPixel = density.div(screenSize.y);
       const outline = smoothstep(0, unitsPerPixel, cells.edgeDistance).oneMinus();
       const coverage = mix(outline, 0.92, fill);

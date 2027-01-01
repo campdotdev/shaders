@@ -117,18 +117,27 @@ function drawPrePass(renderer: WebGPURenderer, prePass: PrePass) {
   return target.texture;
 }
 
+function findFieldPass(renderer: WebGPURenderer, prePasses: PrePass[]) {
+  const fieldPass = prePasses.at(-1);
+
+  if (!fieldPass || drawPrePass(renderer, fieldPass).format !== RedFormat)
+    throw new Error('expected the field pass to run last');
+
+  return fieldPass;
+}
+
 const texelCount = (texture: { image: { width: number; height: number } }) =>
   texture.image.width * texture.image.height;
 
 describe('Aurora with a field pass', () => {
-  it('draws its field in one pre-pass, into a one-channel half-float texture', () => {
+  it('draws its field in one pre-pass beside the palette, into a one-channel half-float texture', () => {
     const renderer = makeRenderer();
     const scene = makeScene(renderer);
     const { unmount } = render(<Aurora />, { wrapper: scene.Wrapper });
     const live = scene.livePrePasses();
 
-    expect(live).toHaveLength(1);
-    const field = drawPrePass(renderer, live[0]!);
+    expect(live).toHaveLength(2);
+    const field = drawPrePass(renderer, findFieldPass(renderer, live));
 
     expect(field.type).toBe(HalfFloatType);
     expect(field.format).toBe(RedFormat);
@@ -144,13 +153,37 @@ describe('Aurora with a field pass', () => {
     const scene = makeScene(renderer);
 
     render(<Aurora />, { wrapper: scene.Wrapper });
-    const [prePass] = scene.livePrePasses();
-    const before = texelCount(drawPrePass(renderer, prePass!));
+    const fieldPass = findFieldPass(renderer, scene.livePrePasses());
+    const before = texelCount(drawPrePass(renderer, fieldPass));
 
     scene.resizeCanvas([1600, 800, 2]);
-    const after = texelCount(drawPrePass(renderer, prePass!));
+    const after = texelCount(drawPrePass(renderer, fieldPass));
 
     expect(after / before).toBeCloseTo(4, 1);
+  });
+
+  it('draws its palette once, and again only after a color changes', () => {
+    const renderer = makeRenderer();
+    const scene = makeScene(renderer);
+    const blue = { color: '#0000ff' };
+    const { rerender } = render(<Aurora stops={[{ color: '#ff0000' }, blue]} />, {
+      wrapper: scene.Wrapper,
+    });
+    const [palettePass] = scene.livePrePasses();
+    const drawsPalette = () => {
+      vi.mocked(renderer.setRenderTarget).mockClear();
+      palettePass!();
+
+      return vi.mocked(renderer.setRenderTarget).mock.calls.length > 0;
+    };
+
+    expect(drawsPalette()).toBe(true);
+    expect(drawsPalette()).toBe(false);
+
+    rerender(<Aurora stops={[{ color: '#00ff00' }, blue]} />);
+    expect(scene.livePrePasses()[0]).toBe(palettePass);
+    expect(drawsPalette()).toBe(true);
+    expect(drawsPalette()).toBe(false);
   });
 
   it('asks for a frame after it refits the field', () => {

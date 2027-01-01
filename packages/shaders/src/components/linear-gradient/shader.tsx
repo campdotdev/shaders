@@ -11,7 +11,8 @@ import { useAnimatablePoint } from '../../react/hooks/use-animatable-point/use-a
 import { useAnimatableSpeed } from '../../react/hooks/use-animatable-speed/use-animatable-speed.js';
 import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/use-animatable-uniform.js';
 import { useSourceMount } from '../../react/hooks/use-source-mount/use-source-mount.js';
-import { type ColorStop, colorStopsKey, toColorRampStops } from '../shared/color.js';
+import type { ColorStop } from '../shared/color.js';
+import { useColorStops } from '../shared/use-color-stops.js';
 
 export interface LinearGradientShaderProps {
   stops: ColorStop[];
@@ -41,10 +42,10 @@ export function LinearGradientShader({
 
   const repeatUniform = useAnimatableUniform<number>(repeat);
 
+  const { stopsKey, rampStops } = useColorStops(stops);
+
   useSourceMount({
     build: () => {
-      const rampStops = toColorRampStops(stops);
-
       const angleRadians = angleUniform.mul(Math.PI / 180);
       const direction = vec2(cos(angleRadians), sin(angleRadians));
 
@@ -61,9 +62,9 @@ export function LinearGradientShader({
 
       const rampCoord = mix(animatedGradientCoord, tiled, smoothstep(1, 1.01, repeatUniform));
 
-      return colorRamp(rampCoord, rampStops, colorSpace, hueInterpolation);
+      return colorRamp(rampCoord, rampStops(), colorSpace, hueInterpolation);
     },
-    bakedKey: `${colorStopsKey(stops)}|${colorSpace}|${hueInterpolation}`,
+    bakedKey: `${stopsKey}|${colorSpace}|${hueInterpolation}`,
     speeds: [speed],
   });
 

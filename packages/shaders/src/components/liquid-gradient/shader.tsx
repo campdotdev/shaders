@@ -24,7 +24,8 @@ import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/u
 import { useAspectUniform } from '../../react/hooks/use-aspect-uniform/use-aspect-uniform.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { useStaticSceneHint } from '../../react/hooks/use-static-hint/use-static-hint.js';
-import { type ColorStop, colorStopsKey, toColorRampStops } from '../shared/color.js';
+import type { ColorStop } from '../shared/color.js';
+import { useColorStops } from '../shared/use-color-stops.js';
 import { type BandPalette, createAveragePass, createRampPass } from './bands.js';
 import { createFlowPass, inlineVelocity, type PathSampler, traceFlow } from './flow.js';
 import { createPaintPass } from './paint.js';
@@ -87,7 +88,7 @@ export function LiquidGradientShader({
     shaderContext?.scheduler.requestRender();
   }, [shaderContext, seedUniform, seed]);
 
-  const stopsKey = colorStopsKey(stops);
+  const { stopsKey, rampStops, revision } = useColorStops(stops);
 
   useEffect(
     () => {
@@ -125,7 +126,8 @@ export function LiquidGradientShader({
           .oneMinus();
 
       const palette: BandPalette = {
-        stops: toColorRampStops(stops),
+        stops: rampStops(),
+        revision,
         colorSpace,
         hueInterpolation,
       };

@@ -32,9 +32,9 @@ import { useAnimatablePoint } from '../../react/hooks/use-animatable-point/use-a
 import { useAnimatableSpeed } from '../../react/hooks/use-animatable-speed/use-animatable-speed.js';
 import { useAnimatableUniform } from '../../react/hooks/use-animatable-uniform/use-animatable-uniform.js';
 import { useAspectUniform } from '../../react/hooks/use-aspect-uniform/use-aspect-uniform.js';
+import { useColorUniforms } from '../../react/hooks/use-color-uniforms/use-color-uniforms.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
 import { useStaticSceneHint } from '../../react/hooks/use-static-hint/use-static-hint.js';
-import { parseColor } from '../shared/color.js';
 
 type TSLValue = ShaderNodeObject<Node>;
 
@@ -138,7 +138,7 @@ export function GodRaysShader({
 }: GodRaysShaderProps) {
   const shaderContext = useShaderContext();
 
-  const colorsKey = colors.join('|');
+  const { colorUniforms } = useColorUniforms(colors);
 
   const isStatic = typeof speed === 'number' && speed === 0;
 
@@ -167,7 +167,7 @@ export function GodRaysShader({
 
     const material = new MeshBasicNodeMaterial();
 
-    const layerColors = colors.map(parseColor);
+    const layerColors = colorUniforms();
 
     material.transparent = true;
     material.premultipliedAlpha = true;
@@ -211,7 +211,7 @@ export function GodRaysShader({
       let accumRgb: TSLValue = vec3(0);
       let accumAlpha: TSLValue = float(0);
 
-      layerColors.forEach(([red, green, blue], layerIndex) => {
+      layerColors.forEach((layerColor, layerIndex) => {
         const layerTheta = theta.add(layerIndex * LAYER_ROTATION);
         const frequencyJitter = LAYER_FREQ_JITTER[layerIndex] ?? 1;
         const circleA = densityUniform.mul(FIELD_A_ANGULAR * frequencyJitter * DENSITY_TO_CIRCLE);
@@ -242,7 +242,7 @@ export function GodRaysShader({
           .clamp(0, 1);
         const ray = glowingRay.mul(beamMask);
 
-        const sourceRgb = vec3(red, green, blue).mul(ray);
+        const sourceRgb = vec3(layerColor).mul(ray);
 
         accumRgb = accumRgb.add(sourceRgb);
         accumAlpha = accumAlpha.add(ray.mul(accumAlpha.oneMinus()));
@@ -275,7 +275,7 @@ export function GodRaysShader({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     shaderContext,
-    colorsKey,
+    colors.length,
     angleUniform,
     spreadUniform,
     radiusUniform,

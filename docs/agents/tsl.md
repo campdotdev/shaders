@@ -21,7 +21,7 @@ A Source mounts through `useSourceMount`, an internal hook in `react/hooks/use-s
 The hook takes one options object:
 
 - `build` returns what the Source draws. It runs only inside a scene and receives the scene's shader context.
-- `bakedKey` is a string that names every prop compiled into the shader as a literal, such as `colorStopsKey(stops)`, the color space, and the hue interpolation.
+- `bakedKey` is a string that names every prop compiled into the shader as a literal, such as the `stopsKey` from `useColorStops`, the color space, and the hue interpolation.
 - `speeds` lists the Source's speed dials. The Source votes idle only when every one is a literal 0. A signal counts as moving even while it reads 0. Pass `'always'` for a Source that moves with no speed dial.
 - `alpha` is `'opaque'`, `'straight'`, or `'premultiplied'`, and defaults to `'opaque'`. Give each Source one fixed value, because a change to `alpha` alone doesn't rebuild.
 
@@ -45,11 +45,19 @@ The hook rebuilds when `bakedKey` or the scene changes, and at no other time. Ev
 
 Hold a live value in a stable `Vector2` or `Vector3` from `useMemo(..., [])`, wrap it once in `uniform(vec)`, and write the prop into it with `vec.set(...)` in a light effect. The material effect then depends only on stable references and runs once per mount.
 
-The exceptions are props baked into the shader as literals. Every `colorRamp` consumer, such as `LinearGradient`, `WaveLines`, and `Voronoi`, rebuilds the material when `colors` or `stops` change, because `colorRamp` takes literal stop positions and the components pass literal colors. `GodRays` rebuilds on its baked layer colors, and `DotField` on its mark shapes. On `WaveLines`, the largest ramp at 16 colors, one rebuild is a brief but visible stutter. The demo panels commit colors on pointer release to keep that acceptable, as `docs/agents/docs-site.md` describes.
+Colors follow the same rule, because a color written into the shader as a literal compiles a new shader on every change. Dragging a color then freezes the page, for up to 0.4 seconds a step on `Voronoi`.
+
+- `useColorStops` in `components/shared/` takes a `stops` prop. Its `rampStops()` returns stops for `colorRamp`, and its `stopsKey` changes only when a stop is added, removed, or moved.
+- `useColorUniforms` takes a plain list of colors, as `GodRays` and `WaveLines` do. Rebuild on the list's length.
+- `useColorUniform` takes one color.
+
+The exceptions are props that shape the shader's code. Every `colorRamp` consumer rebuilds when a stop is added, removed, or moved, because `colorRamp` takes literal stop positions. `DotField` rebuilds on its mark shapes.
+
+A pass that draws colors into a texture once, such as the ramp in `LiquidGradient` or the palette in `Aurora`, must draw again when a color changes. Both hooks that take a list return a `revision` for this. Compare `revision.current` in the pre-pass with the value it last drew.
 
 ### The array-props gotcha: give arrays a stable proxy in effect deps
 
-A wrapper default such as `center = [0.5, 0.5]` allocates a new array on every render, and so does an inline array in JSX. Never list a raw array in a heavy effect's deps. Stringify it, as in `colors.join('|')`, or route a fixed-size tuple through a `Vector2` or `Vector3` uniform. `useAnimatablePoint`, which vignette's `center` goes through, is the model for the second form.
+A wrapper default such as `center = [0.5, 0.5]` allocates a new array on every render, and so does an inline array in JSX. Never list a raw array in a heavy effect's deps. Stringify it, as `useColorStops` does with stop positions, or route a fixed-size tuple through a `Vector2` or `Vector3` uniform. `useAnimatablePoint`, which vignette's `center` goes through, is the model for the second form. Don't put colors in the string, because each change would compile a shader. Use the color hooks above.
 
 ### The build-callback gotcha: `useShaderMaterial(build)` rebuilds when `build` changes
 

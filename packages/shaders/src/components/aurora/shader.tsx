@@ -48,7 +48,8 @@ import {
   useResize,
 } from '../../react/hooks/use-resize/use-resize.js';
 import { useShaderContext } from '../../react/hooks/use-shader-context/use-shader-context.js';
-import { type ColorStop, colorStopsKey, toColorRampStops } from '../shared/color.js';
+import type { ColorStop } from '../shared/color.js';
+import { useColorStops } from '../shared/use-color-stops.js';
 import { integrateCurtains } from './curtains.js';
 import {
   BEND_OFFSET,
@@ -170,20 +171,21 @@ export function AuroraShader({
   const wavinessUniform = useAnimatableUniform<number>(waviness);
   const coverageUniform = useAnimatableUniform<number>(coverage);
 
-  const stopsKey = colorStopsKey(stops);
+  const { stopsKey, rampStops, revision } = useColorStops(stops);
 
   const aspectNode = useAspectUniform();
   const resize = useResize();
 
   useEffect(() => {
     const material = new MeshBasicNodeMaterial();
-    const rampStops = toColorRampStops(stops);
 
     material.transparent = true;
     material.premultipliedAlpha = true;
 
+    const paletteStops = rampStops();
+
     const rampColorAt = (stepIndex: TSLValue) =>
-      colorRamp(stepIndex.div(STEP_COUNT).pow(0.6), rampStops, colorSpace, hueInterpolation);
+      colorRamp(stepIndex.div(STEP_COUNT).pow(0.6), paletteStops, colorSpace, hueInterpolation);
 
     const slicePalette = shaderContext
       ? createTexturePass(
@@ -193,9 +195,17 @@ export function AuroraShader({
         )
       : null;
 
-    slicePalette?.render();
-
     const paletteTexture = slicePalette?.texture ?? null;
+
+    let drawnRevision = Number.NaN;
+    const removePalettePass =
+      paletteTexture === null
+        ? undefined
+        : shaderContext?.registerPrePass(() => {
+            if (revision.current === drawnRevision) return;
+            drawnRevision = revision.current;
+            slicePalette?.render();
+          });
 
     const sliceColorAt = (stepIndex: TSLValue) =>
       paletteTexture === null
@@ -272,6 +282,7 @@ export function AuroraShader({
       try {
         material.dispose();
       } catch {}
+      removePalettePass?.();
       slicePalette?.dispose();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
